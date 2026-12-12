@@ -96,3 +96,9 @@ nav:
       - CI/CD e Workflows: CICD_AND_WORKFLOWS.md
       - Análise Técnica: BRHealth_Analise_Tecnica.md
       - Manifesto Conceitual: architecture/ideia.md
+      - 🏆 Plano Mestre de Melhorias: ROADMAP_MELHORIAS.md
+  - 🤖 IA, MCP & Agentes:
+      - 🎮 Playbook Antigravity: ai/ANTIGRAVITY_DEV_PLAYBOOK.md
+      - 🐝 Agentes Independentes: ai/AGENTES_INDEPENDENTES.md
+      - 🔌 Especificação brhealth-mcp: ai/BRHEALTH_MCP_SPEC.md
+      - 🛡️ Segurança & Guardrails: ai/DATA_SAFETY_AND_GUARDRAILS.md

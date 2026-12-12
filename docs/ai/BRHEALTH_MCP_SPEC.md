@@ -7,22 +7,28 @@
 
 ---
 
-## 1. Arquitetura Dual-Mode (`stdio` + `Streamable HTTP`)
+## 1. Arquitetura Unificada: 1 Núcleo (`brhealth-core`), Múltiplas Portas
 
-O mesmo binário Rust (`brhealth mcp`) atende aos dois cenários de uso sem duplicar lógica:
+O **MCP** não é um sistema separado da API — ambos consomem exatamente a mesma "cozinha" (`brhealth-core` + DataFusion + Guardrails + Cache Hive-Parquet), evitando qualquer duplicação de código. Em modo HTTP (`brhealth serve` / `brhealth mcp --http`), **um único binário Rust (`axum`)** expõe três portas integradas na mesma URL:
+
+- **`POST /mcp`** — Protocolo **MCP (`Streamable HTTP`)** para **Google Gemini Web** e **ChatGPT Web** (`@BRHealth`);
+- **`GET /api/v1/*`** — **API REST** para sites, dashboards, sistemas hospitalares e **`BRHealth Studio`**;
+- **`GET /receipt/{id}`** — **Recibo de Auditoria 1-Clique** (HTML / `.xlsx` + manifesto W3C PROV-O) gerado 100% em Rust, sem passar pelo LLM.
 
 ```mermaid
 flowchart LR
-    subgraph "Uso Remoto (Zero Instalação)"
-        G["Google Gemini Web (@BRHealth)"] -->|HTTPS Streamable HTTP| HTTP["brhealth mcp --http"]
-        C["ChatGPT Web (@BRHealth)"] -->|HTTPS Streamable HTTP| HTTP
+    subgraph "Uso Remoto (Zero Instalação — Mesmo Servidor Rust)"
+        G["Google Gemini Web (@BRHealth)"] -->|HTTPS POST /mcp| HTTP["Servidor Unificado Rust (axum)"]
+        C["ChatGPT Web (@BRHealth)"] -->|HTTPS POST /mcp| HTTP
+        W["Apps / Dashboards / BRHealth Studio"] -->|HTTPS GET /api/v1| HTTP
+        R["Recibo 1-Clique (HTML / Excel)"] -->|HTTPS GET /receipt/id| HTTP
     end
 
     subgraph "Uso Local (LGPD / Offline)"
         CL["Claude Desktop / Antigravity / Ollama"] -->|stdin/stdout| STDIO["brhealth mcp --stdio"]
     end
 
-    HTTP --> CORE["brhealth-core + DataFusion SQL + Guardrails"]
+    HTTP --> CORE["brhealth-core + DataFusion SQL + Guardrails + i18n (PT/EN/ES)"]
     STDIO --> CORE
     CORE --> DATA["Cache Local Hive-Parquet / Espelho brhealth-data"]
 ```

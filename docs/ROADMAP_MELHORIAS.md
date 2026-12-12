@@ -8,6 +8,8 @@
 > 3. **Caráter Educacional (Ensino de Epidemiologia, Bioestatística e Ciência de Dados em Saúde):** Servir como ferramenta didática para graduação, iniciação científica, residência e pós-graduação — ensinando o *porquê* de cada método estatístico em linguagem acessível (`PT/EN/ES`) e criando uma ponte suave do **No-Code para o Código** para quem quiser aprender Python, R ou SQL no próprio ritmo.
 > 4. **Pesquisa Aplicada, Geral e Focada em Tecnologia (Ciência de Dados, IA/ML e Engenharia de Sistemas):** Servir como infraestrutura de altíssima performance para pesquisadores de computação, cientistas de dados, engenheiros de ML e healthtechs — com Rust 2024, Apache Arrow Zero-Copy, tensores PyTorch via DLPack, Apache DataFusion SQL, geoprocessamento H3/S2, bindings nativos (Python, R, C++20, Java 21+ Panama), interoperabilidade FHIR/RNDS e protocolos abertos de IA (MCP).
 >
+> **Política de Evolução Pré-v1.0 (Liberdade Total de Reinvenção):** Enquanto o projeto estiver em fase `0.x`, **não há obrigação de manter retrocompatibilidade** com APIs ou schemas anteriores. Priorizamos sempre o design mais limpo, seguro, ergonômico e cientificamente rigoroso — mesmo que isso exija refatorar ou reinventar módulos inteiros.
+>
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  
 > *Licenciado sob a GNU Affero General Public License v3 (AGPLv3) com opção de licenciamento comercial exclusivo.*
 
@@ -207,7 +209,7 @@ Concorrentes como `healthbR`, `microdatasus` e `Base dos Dados` brilham porque o
 | **Sprint 1** | Disponibilidade (P0) + Inovação | `MultiProtocolTransport`, fix cache Hive-Parquet (`month` + filtros), fix mirror fallback, SHA-256 real + `pipeline_steps` no FAIR, encoding CP1252 no DBF, testes golden reais. |
 | **Sprint 2** | Disponibilidade + Utilidade | Decodificadores CSV/JSON/Parquet/ZIP reais, fontes **SISAB/e-SUS, VIGITEL, PNS, ANS, ANVISA** + APIs reais (SIDRA, WHO GHO, OpenAQ) + validadores **CNS/CNES/CBO/CRM**. |
 | **Sprint 3** | Desempenho + Disponibilidade + Usabilidade de APIs | **Apache DataFusion SQL**, espelho Parquet **`brhealth-data`**, tabelas completas (CID-10, 5.570 municípios, populações IBGE), **API 1-linha + 4 verbos (`info`, `variables`, `dictionary`, `available_periods`) + `labels=True` + geração automática do `docs/CATALOGO_BASES.md`**. |
-| **Sprint 4** | Usabilidade + Inovação + Utilidade | **`crates/brhealth-mcp`** (IA determinística) + **Piloto Automático Bioestatístico** (guardrails + tradutor em português simples) + **`export_research_bundle`** (Excel + Gráfico + Métodos + FAIR). |
+| **Sprint 4** | Usabilidade + Inovação + Utilidade | **Servidor Unificado Rust (`crates/brhealth-mcp`: `/mcp` + `/api/v1` + `/receipt/{id}`)** com suporte a **Gemini Web / ChatGPT Web / Claude / Ollama**, **Piloto Automático Bioestatístico (`PT/EN/ES`)**, **Tool 7 (`analyze_research_survey` para TCC/TCP)** e **`export_research_bundle`** (Excel + Gráfico + Métodos + FAIR). |
 | **Sprint 5** | Desempenho + Inovação | **`crates/brhealth-r`** (R nativo via `extendr`), IC 95%, SMR, Excesso de Mortalidade, Bayesiano Empírico, Moran's I, Linkage Local e **Benchmark Público ("Corrida do DATASUS")**. |
 | **Sprint 6** | Usabilidade + Utilidade + Escala | **`BRHealth Studio`** (App Desktop Tauri No-Code com as 6 Receitas Prontas do SUS) + ponte TUSS/FHIR + publicação PyPI/CRAN/crates.io/Homebrew/WinGet + artigo científico (JOSS/CSP). |
 

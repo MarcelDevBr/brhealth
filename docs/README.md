@@ -100,8 +100,7 @@ or a commercial license agreement directly with the author.
     - [⚡ Guia Rápido de Python (Quickstart & Cookbook)](PYTHON_QUICKSTART.md): Receitas práticas de 3 linhas, "Como faço para..." e Cheat Sheet de bolso.
     - [📘 Guia Definitivo do BRHealth em Python](PYTHON_GUIDE.md): Manual exaustivo com arquitetura de memória, Google Colab e benchmarks.
     - [📋 API de Dados para Pesquisadores](BRHealth_API_Python_Ciencia_de_Dados.md): Especificação dos esquemas tabulares e manipulação de `RecordBatchWrapper`.
-    - [💛 Notebook Demonstrativo no Google Colab](https://colab.research.google.com/github/MarcelDevBr/brhealth/blob/main/examples/setembro_amarelo_perfil_epidemiologico.ipynb): Estudo epidemiológico de lesões autoprovocadas no Brasil.
-    - [📂 Scripts de Exemplo na pasta examples/](https://github.com/MarcelDevBr/brhealth/tree/main/examples): Códigos executáveis prontos para uso.
+    - [📂 Scripts de Exemplo na pasta examples/](https://github.com/MarcelDevBr/brhealth/tree/main/examples): Códigos executáveis prontos para uso (Python e Rust).
 
 ???+ note "🏥 2. Bioestatística, Epidemiologia e Economia da Saúde"
     - [📑 Manual Geral de Utilização e Métricas Científicas](USAGE_GUIDE.md): Formulações em LaTeX da Portaria MS/SAS nº 221/2008, ROI em saúde coletiva, APVP e padronização direta da OMS.

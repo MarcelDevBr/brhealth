@@ -7,7 +7,7 @@
 [![CI/CD](https://github.com/MarcelDevBr/brhealth/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcelDevBr/brhealth/actions)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL_3.0--or--later-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Rust: 2024 Edition](https://img.shields.io/badge/Rust-2024_Edition-orange.svg)](https://www.rust-lang.org/)
-[![Apache Arrow](https://img.shields.io/badge/Apache_Arrow-53.0-brightgreen.svg)](https://arrow.apache.org/)
+[![Apache Arrow](https://img.shields.io/badge/Apache_Arrow-54.3-brightgreen.svg)](https://arrow.apache.org/)
 [![W3C PROV-O](https://img.shields.io/badge/FAIR-W3C_PROV--O-blueviolet.svg)](https://www.w3.org/TR/prov-o/)
 [![Clippy: Zero Warnings](https://img.shields.io/badge/Clippy-Strict_Zero_Warnings-success.svg)](https://github.com/rust-lang/rust-clippy)
 
@@ -25,6 +25,8 @@
 | 🚀 **[Manual de Utilização Geral](docs/USAGE_GUIDE.md)** | Bioestatísticos, Gestores | Manual prático completo: CLI, Python, R (Arrow Zero-Copy), Rust e formulações científicas em LaTeX. |
 | 🧩 **[Guia de Extensão e SPI](docs/EXTENDING_BRHEALTH.md)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
 | 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
+| 🏆 **[Plano Mestre de Melhorias (6 Frentes)](docs/ROADMAP_MELHORIAS.md)** | **Visão & Futuro** | Placar competitivo, Estratégia Superset, i18n (`PT/EN/ES`), apoio a TCC/Educação e Roadmap pré-v1.0. |
+| 🤖 **[Hub de IA, MCP & Agentes Autônomos](docs/ai/ANTIGRAVITY_DEV_PLAYBOOK.md)** | **IA & Pesquisadores** | Servidor MCP unificado (ChatGPT/Gemini Web), Guardrails Anti-Alucinação e 8 Agentes Independentes no Antigravity. |
 
 ---
 
@@ -190,10 +192,7 @@ print(f"Custo Hospitalar Evitável: R$ {metricas['avoidable_cost']:.2f}")
 sih_batch.export_fair_manifest("manifesto_extracao.jsonld")
 ```
 
-> Para a documentação exaustiva com todos os exemplos executáveis em Google Colab e Jupyter, consulte o [Guia Completo de Python](docs/PYTHON_GUIDE.md).
-> 
-> 💛 **Notebook Demonstrativo (Setembro Amarelo - Perfil de Lesões Autoprovocadas)**:  
-> [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/MarcelDevBr/brhealth/blob/main/examples/setembro_amarelo_perfil_epidemiologico.ipynb) [`examples/setembro_amarelo_perfil_epidemiologico.ipynb`](examples/setembro_amarelo_perfil_epidemiologico.ipynb)
+> Para a documentação exaustiva com todos os exemplos executáveis em Google Colab e Jupyter, consulte o [Guia Completo de Python](docs/PYTHON_GUIDE.md) e a pasta [`examples/`](examples/README.md).
 
 ---
 
