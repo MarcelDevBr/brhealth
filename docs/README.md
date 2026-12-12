@@ -132,6 +132,19 @@ or a commercial license agreement directly with the author.
     - [🌐 Linhagem Criptográfica FAIR (W3C PROV-O)](architecture/sdd_brhealth.md#manifesto-fair-e-grafo-w3c-prov-o): Geração de manifestos JSON-LD com hashes SHA-256 de dados brutos.
     - [🔄 CI/CD e Automação](CICD_AND_WORKFLOWS.md): Pipelines de testes automatizados e empacotamento.
     - [💡 Manifesto Conceitual](architecture/ideia.md): Proposta de valor e fundamentos da plataforma.
+    - [🏆 Plano Mestre de Melhorias (5 Frentes)](ROADMAP_MELHORIAS.md): Placar competitivo, correções P0 e sprints de evolução do BRHealth.
+
+???+ note "🤖 7. Desenvolvimento com IA, Agentes Autônomos & MCP"
+    - [🎮 Playbook de Desenvolvimento com IA no Antigravity](ai/ANTIGRAVITY_DEV_PLAYBOOK.md): Como dominar Skills, Rules, Hooks, MCPs e Slash Commands (`/teamwork`, `/plan`, `/goal`, `/learn`) no projeto.
+    - [🐝 Catálogo de Agentes Independentes](ai/AGENTES_INDEPENDENTES.md): 8 agentes especialistas prontos para lançar em paralelo e acompanhar nas 5 Frentes do BRHealth (abraçando 100% dos concorrentes).
+    - [🔌 Especificação Técnica do `brhealth-mcp`](ai/BRHEALTH_MCP_SPEC.md): Servidor MCP Dual-Mode (`stdio` local + `Streamable HTTP` para **Google Gemini Web** e **ChatGPT Web**) com Piloto Automático Bioestatístico.
+    - [🛡️ Segurança dos Dados & Guardrails Anti-Alucinação](ai/DATA_SAFETY_AND_GUARDRAILS.md): Blindagem em 4 camadas (zero defaults fictícios, `DataQualityReport`, consistência biológica/temporal/OMS, *Fail-Closed* na IA e $k$-anonimato LGPD).
+
+???+ note "🤖 7. Desenvolvimento com IA, Agentes Autônomos & MCP"
+    - [🎮 Playbook de Desenvolvimento com IA no Antigravity](ai/ANTIGRAVITY_DEV_PLAYBOOK.md): Como dominar Skills, Rules, Hooks, MCPs e Slash Commands (`/teamwork`, `/plan`, `/goal`, `/learn`) no projeto.
+    - [🐝 Catálogo de Agentes Independentes](ai/AGENTES_INDEPENDENTES.md): 8 agentes especialistas prontos para lançar em paralelo e acompanhar nas 5 Frentes do BRHealth (abraçando 100% dos concorrentes).
+    - [🔌 Especificação Técnica do `brhealth-mcp`](ai/BRHEALTH_MCP_SPEC.md): Servidor MCP Dual-Mode (`stdio` local + `Streamable HTTP` para **Google Gemini Web** e **ChatGPT Web**) com Piloto Automático Bioestatístico.
+    - [🛡️ Segurança dos Dados & Guardrails Anti-Alucinação](ai/DATA_SAFETY_AND_GUARDRAILS.md): Blindagem em 4 camadas (zero defaults fictícios, `DataQualityReport`, consistência biológica/temporal/OMS, *Fail-Closed* na IA e $k$-anonimato LGPD).
 
 ---
 
