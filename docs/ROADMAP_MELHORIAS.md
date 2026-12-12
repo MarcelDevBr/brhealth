@@ -2,9 +2,11 @@
 
 > **Missão:** Tornar o **BRHealth** inquestionavelmente a melhor ferramenta de dados de saúde coletiva do Brasil — deixando todos os concorrentes para trás sem perder o foco no que realmente importa: **disponibilidade dos dados, desempenho extremo, usabilidade radical para quem não sabe TI nem estatística, segurança e consistência à prova de dados inventados, inovação de ponta e utilidade prática imediata.**
 >
-> **Origem & Propósito Real:** O BRHealth nasceu de duas dores concretas da saúde pública brasileira:
-> 1. **Economia da Atenção Primária (GMOC/IFSC + FECAM):** Responder não apenas *"quanto se gasta na Atenção Primária"*, mas o contrafactual *"e se NÃO investir na APS? Quanto o SUS paga em internações evitáveis (CSAP)?"*.
+> **Origem & Propósito Real (Pesquisa + Gestão + Educação + Tecnologia):** O BRHealth une quatro propósitos complementares em um único motor:
+> 1. **Economia da Atenção Primária e Gestão do SUS (GMOC/IFSC + FECAM):** Responder não apenas *"quanto se gasta na Atenção Primária"*, mas o contrafactual *"e se NÃO investir na APS? Quanto o SUS paga em internações evitáveis (CSAP)?"*.
 > 2. **Pesquisa Real em Saúde sem Sofrer com Programação (NUCRON/UFSC — TCC e Pós-Graduação):** Permitir que enfermeiros, médicos e pesquisadores da saúde (que não têm obrigação de saber o que é variável, loop ou Pandas) analisem dados oficiais do SUS/IBGE e seus próprios formulários de pesquisa usando **linguagem natural direto no Google Gemini ou ChatGPT**, com **zero alucinação numérica** e rigor pronto para publicação científica.
+> 3. **Caráter Educacional (Ensino de Epidemiologia, Bioestatística e Ciência de Dados em Saúde):** Servir como ferramenta didática para graduação, iniciação científica, residência e pós-graduação — ensinando o *porquê* de cada método estatístico em linguagem acessível (`PT/EN/ES`) e criando uma ponte suave do **No-Code para o Código** para quem quiser aprender Python, R ou SQL no próprio ritmo.
+> 4. **Pesquisa Aplicada, Geral e Focada em Tecnologia (Ciência de Dados, IA/ML e Engenharia de Sistemas):** Servir como infraestrutura de altíssima performance para pesquisadores de computação, cientistas de dados, engenheiros de ML e healthtechs — com Rust 2024, Apache Arrow Zero-Copy, tensores PyTorch via DLPack, Apache DataFusion SQL, geoprocessamento H3/S2, bindings nativos (Python, R, C++20, Java 21+ Panama), interoperabilidade FHIR/RNDS e protocolos abertos de IA (MCP).
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  
 > *Licenciado sob a GNU Affero General Public License v3 (AGPLv3) com opção de licenciamento comercial exclusivo.*
@@ -190,6 +192,10 @@ Concorrentes como `healthbR`, `microdatasus` e `Base dos Dados` brilham porque o
   5. **Saúde Mental / Setembro Amarelo:** Perfil de lesões autoprovocadas e tendências;
   6. **Relatório Anual de Gestão (RAG) Municipal:** Consolidação automática de indicadores para secretarias de saúde.
 - [ ] **Suite Completa de Validadores Brasileiros (`domain/transforms/validators.rs`):** Validadores zero-alocação em Rust para **CNS** (Módulo 11), **CNES**, **CBO**, **CRM/COREN** (somando-se a IBGE e SIGTAP).
+- [ ] **Modo Educacional & Ponte do No-Code para o Código (Ensino Universitário e Formação em Saúde):**
+  - **Modo Didático (`explain_mode="didactic"` no MCP, Studio e APIs):** Além do resultado, explica passo a passo *por que* aquele método foi escolhido (ex.: *"Por que usamos Mann-Whitney e não teste t?"*, *"Como interpretar o Alfa de Cronbach da sua escala?"*, *"Por que padronizar pela OMS?"*) com fórmula + analogia clínica em `PT-BR`, `EN` ou `ES`;
+  - **Ponte Suave para Programação (`show_code=True`):** Em qualquer análise feita em linguagem natural ou no Studio, exibe opcionalmente o **código equivalente em 3 linhas (Python, R ou SQL)** comentado linha a linha — permitindo aprender ciência de dados no próprio ritmo, sem a barreira traumática inicial;
+  - **Cadernos Didáticos Prontos para Sala de Aula:** Roteiros guiados com dados reais do SUS + exercícios + gabarito auditável para disciplinas de Epidemiologia, Bioestatística, Enfermagem e Saúde Coletiva.
 - [ ] **Ponte para Saúde Suplementar & Healthtechs (Sustentabilidade Comercial):** Tabelas **TUSS / TISS**, dados **ANS** e mapeamento **HL7 FHIR / RNDS** — conectando pesquisa pública e mercado privado sob o modelo de duplo licenciamento comercial.
 
 ---

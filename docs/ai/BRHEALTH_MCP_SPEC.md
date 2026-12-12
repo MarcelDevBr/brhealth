@@ -42,7 +42,7 @@ flowchart LR
 **Princípio de Segurança Científica & Multilíngue (`pt`, `en`, `es`):** O LLM nunca calcula taxas, somas ou classificações CID-10 "de cabeça", e as tools são **estritamente tipadas** (nada de SQL livre sujeito a erro de `JOIN`/`GROUP BY`). Todas as tools aceitam `"lang"?: "pt" | "en" | "es"` (padrão detectado pelo idioma da pergunta do usuário) e toda resposta traz:
 1. `result` — Todos os números derivados já calculados e formatados pelo Rust + rótulos no idioma escolhido (`pt`, `en` ou `es`);
 2. `verified_markdown_table` — Tabela Markdown pronta gerada pelo Rust (instruindo o LLM a reproduzi-la *verbatim*, sem alterar números);
-3. `plain_explanation` — Explicação em 2 frases para quem não sabe estatística (em `pt`, `en` ou `es`), reforçando *associação ≠ causalidade*;
+3. `plain_explanation` — Explicação em 2 frases para quem não sabe estatística (em `pt`, `en` ou `es`), reforçando *associação ≠ causalidade* — com opção `"explain_mode": "didactic"` (Modo Educacional, que detalha passo a passo o porquê da escolha do teste/fórmula e oferece `equivalent_code` em Python/R/SQL comentado para quem quiser aprender programação no próprio ritmo);
 4. `guardrails` — Alertas metodológicos automáticos (viés etário, $N < 20$, dados preliminares, causas mal definidas) e política *Fail-Closed* (`DATA_UNAVAILABLE`);
 5. `verification_receipt` & `provenance` — Link/ID do **Recibo de Auditoria 1-Clique** (HTML/`.xlsx` gerado 100% em Rust, zero LLM no meio) + fonte oficial, $N$ analisado e hash **SHA-256** (W3C PROV-O).
 
