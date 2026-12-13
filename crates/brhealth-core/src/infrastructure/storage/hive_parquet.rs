@@ -7,6 +7,7 @@
 //! Implementa versionamento imutável de dados analíticos com linhagem auditável,
 //! permitindo leituras históricas determinísticas (`as_of_snapshot`).
 
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
@@ -32,6 +33,12 @@ pub struct SnapshotRecord {
     pub uf: String,
     /// Ano de competência da partição.
     pub year: i32,
+    /// Mês de competência da partição (1..=12), ou `None` para fontes anuais/consolidadas.
+    #[serde(default)]
+    pub month: Option<u8>,
+    /// Hash determinístico curto (8 hex) dos `extra_filters`, ou `None` quando sem filtros extras.
+    #[serde(default)]
+    pub filter_hash: Option<String>,
     /// Carimbo temporal UTC no momento da gravação.
     pub created_at: DateTime<Utc>,
     /// Quantidade de registros tabulares no lote.
@@ -40,6 +47,34 @@ pub struct SnapshotRecord {
     pub file_path: String,
     /// Hash criptográfico SHA-256 do arquivo Parquet gerado.
     pub sha256_parquet: String,
+}
+
+/// Calcula um hash determinístico curto (8 dígitos hexadecimais) para um conjunto de filtros extras.
+///
+/// Retorna `None` quando `extra_filters` é `None` ou vazio, garantindo que consultas sem filtros
+/// usem a partição `filters=default`.
+#[must_use]
+pub fn compute_filters_hash(extra_filters: Option<&HashMap<String, String>>) -> Option<String> {
+    let filters = extra_filters?;
+    if filters.is_empty() {
+        return None;
+    }
+
+    let ordered: BTreeMap<&str, &str> = filters
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+
+    let mut canonical = String::new();
+    for (k, v) in ordered {
+        canonical.push_str(k);
+        canonical.push('=');
+        canonical.push_str(v);
+        canonical.push('\n');
+    }
+
+    let full_hex = compute_sha256(canonical.as_bytes());
+    Some(full_hex.chars().take(8).collect())
 }
 
 /// Catálogo de snapshots persistido no diretório `_metadata/snapshots.json`.
@@ -65,15 +100,17 @@ impl HiveParquetStore {
         })
     }
 
-    /// Grava um `RecordBatch` Apache Arrow em partição Hive com novo snapshot imutável.
+    /// Grava um `RecordBatch` Apache Arrow em partição Hive completa (com mês e filtros) e novo snapshot imutável.
     ///
-    /// O caminho gerado obedece à convenção Hive:
-    /// `{base_dir}/{dataset_id}/uf={uf}/year={year}/snapshot={snapshot_id}/data.parquet`
-    pub fn save_batch(
+    /// O caminho gerado obedece à convenção Hive livre de colisões:
+    /// `{base_dir}/{dataset_id}/uf={uf}/year={year}/month={MM|ALL}/filters={hex8|default}/snapshot={snapshot_id}/data.parquet`
+    pub fn save_batch_partitioned(
         &self,
         dataset_id: &str,
         uf: &str,
         year: i32,
+        month: Option<u8>,
+        extra_filters: Option<&HashMap<String, String>>,
         batch: &RecordBatch,
     ) -> Result<SnapshotRecord, PortError> {
         let _guard = self.lock.write().map_err(|_| {
@@ -81,9 +118,21 @@ impl HiveParquetStore {
         })?;
 
         let snapshot_id = Uuid::new_v4();
+        let filter_hash = compute_filters_hash(extra_filters);
+        let month_part = match month {
+            Some(m) => format!("month={m:02}"),
+            None => "month=ALL".to_string(),
+        };
+        let filter_part = match filter_hash.as_deref() {
+            Some(h) => format!("filters={h}"),
+            None => "filters=default".to_string(),
+        };
+
         let relative_dir = PathBuf::from(dataset_id)
             .join(format!("uf={}", uf.to_uppercase()))
             .join(format!("year={year}"))
+            .join(month_part)
+            .join(filter_part)
             .join(format!("snapshot={snapshot_id}"));
 
         let full_dir = self.base_dir.join(&relative_dir);
@@ -114,6 +163,8 @@ impl HiveParquetStore {
             dataset_id: dataset_id.to_string(),
             uf: uf.to_uppercase(),
             year,
+            month,
+            filter_hash,
             created_at: Utc::now(),
             num_rows: batch.num_rows(),
             file_path: relative_file.to_string_lossy().to_string(),
@@ -124,6 +175,17 @@ impl HiveParquetStore {
         self.append_to_catalog(dataset_id, &record)?;
 
         Ok(record)
+    }
+
+    /// Grava um `RecordBatch` Apache Arrow em partição Hive anual sem filtros extras (atalho de conveniência).
+    pub fn save_batch(
+        &self,
+        dataset_id: &str,
+        uf: &str,
+        year: i32,
+        batch: &RecordBatch,
+    ) -> Result<SnapshotRecord, PortError> {
+        self.save_batch_partitioned(dataset_id, uf, year, None, None, batch)
     }
 
     /// Lê diretamente o `RecordBatch` associado a um `snapshot_id` específico.
@@ -161,22 +223,32 @@ impl HiveParquetStore {
         })
     }
 
-    /// Lê a versão mais recente dos dados que existia até o momento temporal `as_of` (Time-Travel).
-    pub fn read_as_of(
+    /// Lê a versão mais recente dos dados para uma partição específica (`uf`, `year`, `month`, `extra_filters`)
+    /// que existia até o momento temporal `as_of` (Time-Travel sem colisão de chaves).
+    pub fn read_as_of_partitioned(
         &self,
         dataset_id: &str,
         uf: &str,
         year: i32,
+        month: Option<u8>,
+        extra_filters: Option<&HashMap<String, String>>,
         as_of: DateTime<Utc>,
     ) -> Result<Option<RecordBatch>, PortError> {
         let catalog = self.load_catalog(dataset_id)?;
         let upper_uf = uf.to_uppercase();
+        let target_filter_hash = compute_filters_hash(extra_filters);
 
-        // Encontrar o snapshot mais recente que foi criado antes ou exatamente em `as_of`
+        // Encontrar o snapshot mais recente da mesma partição criado antes ou exatamente em `as_of`
         let matching_snapshot = catalog
             .snapshots
             .iter()
-            .filter(|s| s.uf == upper_uf && s.year == year && s.created_at <= as_of)
+            .filter(|s| {
+                s.uf == upper_uf
+                    && s.year == year
+                    && s.month == month
+                    && s.filter_hash == target_filter_hash
+                    && s.created_at <= as_of
+            })
             .max_by_key(|s| s.created_at);
 
         match matching_snapshot {
@@ -186,6 +258,17 @@ impl HiveParquetStore {
             }
             None => Ok(None),
         }
+    }
+
+    /// Lê a versão mais recente dos dados anuais sem filtros extras até o momento temporal `as_of` (atalho de conveniência).
+    pub fn read_as_of(
+        &self,
+        dataset_id: &str,
+        uf: &str,
+        year: i32,
+        as_of: DateTime<Utc>,
+    ) -> Result<Option<RecordBatch>, PortError> {
+        self.read_as_of_partitioned(dataset_id, uf, year, None, None, as_of)
     }
 
     /// Lista todos os snapshots registrados para o conjunto de dados especificado.
@@ -477,5 +560,134 @@ mod tests {
 
         let status_empty = store.status(None).unwrap();
         assert_eq!(status_empty.snapshot_count, 0);
+    }
+
+    #[test]
+    fn test_hive_parquet_monthly_and_filter_isolation_no_collision() {
+        let temp = tempdir().unwrap();
+        let store = HiveParquetStore::new(temp.path()).unwrap();
+
+        let schema = Arc::new(Schema::new(vec![
+            Field::new("label", DataType::Utf8, false),
+            Field::new("val", DataType::UInt32, false),
+        ]));
+        let batch_jan = RecordBatch::try_new(
+            schema.clone(),
+            vec![
+                Arc::new(StringArray::from(vec!["JAN"])),
+                Arc::new(UInt32Array::from(vec![1])),
+            ],
+        )
+        .unwrap();
+        let batch_feb = RecordBatch::try_new(
+            schema.clone(),
+            vec![
+                Arc::new(StringArray::from(vec!["FEB"])),
+                Arc::new(UInt32Array::from(vec![2])),
+            ],
+        )
+        .unwrap();
+        let batch_deng = RecordBatch::try_new(
+            schema.clone(),
+            vec![
+                Arc::new(StringArray::from(vec!["DENG"])),
+                Arc::new(UInt32Array::from(vec![10])),
+            ],
+        )
+        .unwrap();
+        let batch_chik = RecordBatch::try_new(
+            schema,
+            vec![
+                Arc::new(StringArray::from(vec!["CHIK"])),
+                Arc::new(UInt32Array::from(vec![20])),
+            ],
+        )
+        .unwrap();
+
+        let snap_jan = store
+            .save_batch_partitioned("datasus.sih", "SP", 2023, Some(1), None, &batch_jan)
+            .unwrap();
+        let snap_feb = store
+            .save_batch_partitioned("datasus.sih", "SP", 2023, Some(2), None, &batch_feb)
+            .unwrap();
+
+        assert!(snap_jan.file_path.contains("month=01"));
+        assert!(snap_feb.file_path.contains("month=02"));
+
+        let now = Utc::now() + chrono::Duration::seconds(5);
+        let read_jan = store
+            .read_as_of_partitioned("datasus.sih", "SP", 2023, Some(1), None, now)
+            .unwrap()
+            .unwrap();
+        let read_feb = store
+            .read_as_of_partitioned("datasus.sih", "SP", 2023, Some(2), None, now)
+            .unwrap()
+            .unwrap();
+        let read_mar = store
+            .read_as_of_partitioned("datasus.sih", "SP", 2023, Some(3), None, now)
+            .unwrap();
+
+        assert_eq!(
+            read_jan
+                .column(0)
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .value(0),
+            "JAN"
+        );
+        assert_eq!(
+            read_feb
+                .column(0)
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .value(0),
+            "FEB"
+        );
+        assert!(read_mar.is_none());
+
+        // Isolamento por extra_filters (ex: SINAN disease=DENG vs disease=CHIK)
+        let mut f_deng = HashMap::new();
+        f_deng.insert("disease".to_string(), "DENG".to_string());
+        let mut f_chik = HashMap::new();
+        f_chik.insert("disease".to_string(), "CHIK".to_string());
+
+        let snap_deng = store
+            .save_batch_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_deng), &batch_deng)
+            .unwrap();
+        let snap_chik = store
+            .save_batch_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_chik), &batch_chik)
+            .unwrap();
+
+        assert_ne!(snap_deng.filter_hash, snap_chik.filter_hash);
+
+        let read_deng = store
+            .read_as_of_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_deng), now)
+            .unwrap()
+            .unwrap();
+        let read_chik = store
+            .read_as_of_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_chik), now)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(
+            read_deng
+                .column(0)
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .value(0),
+            "DENG"
+        );
+        assert_eq!(
+            read_chik
+                .column(0)
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .value(0),
+            "CHIK"
+        );
     }
 }

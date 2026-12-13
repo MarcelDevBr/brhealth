@@ -11,7 +11,7 @@
 
 - **Sprint Ativa:** `Sprint 1 — Blindagem P0 & Fundação` *(pré-v1.0 — liberdade total de reinvenção)*
 - **Objetivo de Produto (PO):** Eliminar todos os pontos fracos críticos de disponibilidade, cache, encoding e dados fictícios para deixar o núcleo 100% confiável antes de plugar o `brhealth-mcp` no Gemini/ChatGPT.
-- **Status Geral:** 🟡 **Pronta para Iniciar** *(0% concluído — aguardando disparo dos primeiros agentes)*
+- **Status Geral:** 🔵 **Em Execução** *(2 agentes rodando em paralelo: `core-hardening-agent` e `epi-guardrails-agent`)*
 
 ---
 
@@ -19,9 +19,9 @@
 
 | # | Agente | Frente | Status | Tarefa Atual | Progresso | Bloqueios / Decisão Necessária | Último Commit |
 | :-: | :--- | :--- | :---: | :--- | :-: | :--- | :---: |
-| **1** | `core-hardening-agent` | Disponibilidade (P0) & Segurança | ⚪ Ocioso | Pronto para Sprint 1 (`MultiProtocolTransport`, cache `month`, mirror, SHA-256, CP1252) | 0% | Nenhum | — |
+| **1** | `core-hardening-agent` | Disponibilidade (P0) & Segurança | 🔵 Em Execução | Sprint 1: `MultiProtocolTransport`, cache `month` + filtros, mirror fallback, SHA-256 real + `pipeline_steps`, DBF CP1252, zero defaults fictícios | 10% | Nenhum | — |
 | **2** | `sources-integrator-agent` | Disponibilidade & Fontes | ⚪ Ocioso | Decodificadores CSV/JSON + fontes reais + `SISAB/e-SUS` | 0% | Aguarda Sprint 1 (`MultiProtocolTransport`) | — |
-| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | ⚪ Ocioso | `i18n.rs` (`PT/EN/ES`), `guardrails.rs`, IC 95%, validadores CNS/CNES/CBO/CRM, `survey.rs` (TCC) | 0% | Nenhum (pode rodar em paralelo!) | — |
+| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | 🔵 Em Execução | Sprint 1: `i18n.rs` (`PT/EN/ES`), `guardrails.rs` + `DataQualityReport`, IC 95% (Poisson/Byar), validadores CNS/CNES/CBO/CRM, `survey.rs` (TCC/Cronbach) | 10% | Nenhum (paralelo com Agente 1) | — |
 | **4** | `mcp-server-agent` | IA (`Gemini`/`ChatGPT`) | ⚪ Ocioso | `crates/brhealth-mcp` unificado (`/mcp` + `/api/v1` + `/receipt/{id}`) | 0% | Aguarda Sprint 1 + `guardrails.rs` | — |
 | **5** | `benchmark-rival-agent` | Desempenho | ⚪ Ocioso | Benchmark "Corrida do DATASUS" vs. `healthbR` / `PySUS` / `microdatasus` | 0% | Nenhum | — |
 | **6** | `scientific-qa-agent` | Qualidade & Rigor | ⚪ Ocioso | Auditoria contínua (zero `unwrap`, Hexagonal DOD, LaTeX, `proptest`) | 0% | Nenhum | — |

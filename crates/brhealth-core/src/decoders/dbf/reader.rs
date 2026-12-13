@@ -49,8 +49,8 @@ impl ColumnBuilder {
     fn append_value(&mut self, raw_bytes: &[u8]) {
         match self {
             Self::Utf8(builder) => {
-                let text = String::from_utf8_lossy(raw_bytes);
-                let trimmed = text.trim_end();
+                let (text, _, _) = encoding_rs::WINDOWS_1252.decode(raw_bytes);
+                let trimmed = text.trim_end_matches('\0').trim_end();
                 if trimmed.is_empty() {
                     builder.append_null();
                 } else {
@@ -218,5 +218,77 @@ impl DbfDecoder {
                 "Falha na criação do RecordBatch Apache Arrow a partir do DBF: {e}"
             ))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::array::{Array, StringArray};
+
+    fn build_single_char_field_dbf(field_name: &str, field_len: u8, rows: &[&[u8]]) -> Vec<u8> {
+        let header_size: u16 = 32 + 32 + 1; // 32B header + 1 field descriptor + 0x0D terminator
+        let record_size: u16 = 1 + u16::from(field_len); // 1B delete flag + field bytes
+        let records_count = rows.len() as u32;
+
+        let mut buf = vec![0u8; usize::from(header_size)];
+        buf[0] = 0x03; // dBase III
+        buf[4..8].copy_from_slice(&records_count.to_le_bytes());
+        buf[8..10].copy_from_slice(&header_size.to_le_bytes());
+        buf[10..12].copy_from_slice(&record_size.to_le_bytes());
+
+        // Field descriptor at offset 32..64
+        let name_bytes = field_name.as_bytes();
+        let copy_len = name_bytes.len().min(11);
+        buf[32..32 + copy_len].copy_from_slice(&name_bytes[..copy_len]);
+        buf[32 + 11] = b'C';
+        buf[32 + 16] = field_len;
+        buf[64] = 0x0D; // Header terminator
+
+        for row in rows {
+            buf.push(b' '); // Active record
+            let mut field_buf = vec![b' '; usize::from(field_len)];
+            let n = row.len().min(usize::from(field_len));
+            field_buf[..n].copy_from_slice(&row[..n]);
+            buf.extend_from_slice(&field_buf);
+        }
+
+        buf
+    }
+
+    #[test]
+    fn test_dbf_decodes_windows_1252_portuguese_accents() {
+        // Bytes reais em Windows-1252 / ISO-8859-1 (DATASUS legado):
+        // "São Paulo" -> S, 0xE3 ('ã'), o, ' ', P, a, u, l, o
+        // "Coração"   -> C, o, r, a, 0xE7 ('ç'), 0xE3 ('ã'), o
+        // "Atenção"   -> A, t, e, n, 0xE7 ('ç'), 0xE3 ('ã'), o
+        // "Óbito"     -> 0xD3 ('Ó'), b, i, t, o
+        let rows: Vec<&[u8]> = vec![
+            b"S\xE3o Paulo",
+            b"Cora\xE7\xE3o",
+            b"Aten\xE7\xE3o",
+            b"\xD3bito",
+        ];
+
+        let dbf_bytes = build_single_char_field_dbf("DESCRICAO", 16, &rows);
+        let decoder = DbfDecoder::new();
+        let batch = decoder.decode_to_record_batch(&dbf_bytes).unwrap();
+
+        assert_eq!(batch.num_rows(), 4);
+        let col = batch
+            .column(0)
+            .as_any()
+            .downcast_ref::<StringArray>()
+            .unwrap();
+
+        assert_eq!(col.value(0), "São Paulo");
+        assert_eq!(col.value(1), "Coração");
+        assert_eq!(col.value(2), "Atenção");
+        assert_eq!(col.value(3), "Óbito");
+
+        // Garantir ausência total de caracteres de substituição U+FFFD
+        for i in 0..col.len() {
+            assert!(!col.value(i).contains('\u{FFFD}'));
+        }
     }
 }

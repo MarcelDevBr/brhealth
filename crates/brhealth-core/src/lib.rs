@@ -34,7 +34,7 @@ pub use domain::transforms::pipeline::{BatchTransformationStep, TransformationPi
 pub use infrastructure::cache::{default_cache_dir, default_data_dir};
 pub use infrastructure::storage::hive_parquet::{CacheStorageStatus, HiveParquetStore};
 pub use infrastructure::transport::{
-    DataFreshness, FetchOutcome, HealthReport, ResiliencePolicy, ResilientTransport,
-    SourceHealthChecker, SourceHealthEntry, SourceStatus,
+    DataFreshness, FetchOutcome, HealthReport, MultiProtocolTransport, ResiliencePolicy,
+    ResilientTransport, SourceHealthChecker, SourceHealthEntry, SourceStatus,
 };
 pub use sources::{create_pack_brasil, create_pack_global};

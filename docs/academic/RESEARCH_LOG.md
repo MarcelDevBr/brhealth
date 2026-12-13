@@ -1,0 +1,33 @@
+# Diário de Bordo Científico — BRHealth (Mestrado & Doutorado)
+
+> **Objetivo:** Registrar, de forma sistemática e auditável desde a Sprint 1, os dados empíricos do produto (benchmarks, métricas de qualidade, arquiteturas) e do processo de engenharia multi-agente *Human-in-the-Loop* (PO/Arquiteto + Agentes Especialistas + Gates Formais) para fundamentar dissertação, tese e artigos científicos.
+>
+> *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*
+
+---
+
+## 1. Trilhas de Publicação Planejadas
+
+| Trilha | Foco Científico | Veículos Alvo (Qualis A1/A2) |
+| :--- | :--- | :--- |
+| **T1 — Software Paper** | Arquitetura Hexagonal DOD em Rust + Apache Arrow Zero-Copy + Descompressor `.dbc` nativo + Proveniência W3C PROV-O | JOSS, SoftwareX, Cadernos de Saúde Pública (CSP), RESS |
+| **T2 — IA Determinística em Saúde** | Mitigação de alucinações de LLMs em epidemiologia via MCP determinístico, Guardrails Bioestatísticos e Recibo W3C PROV-O | JAMIA, JMIR Medical Informatics, JBI, CBIS (SBIS) |
+| **T3 — Pesquisa Aplicada em Saúde** | Economia da Atenção Primária (`SISAB × SIH` — CSAP & ROI) e estudos interdisciplinares (ex.: Enfermagem/Feridas/TCP × DATASUS) | Revista de Saúde Pública, Ciência & Saúde Coletiva, Lancet Regional Health – Americas |
+| **T4 — Engenharia de Software Multi-Agente** | Estudo empírico de desenvolvimento de software científico crítico com agentes autônomos + Human-in-the-Loop + Gates Formais | SBES, EMSE, ICSE/FSE/ASE (Agentic SE) |
+
+---
+
+## 2. Métricas Empíricas por Sprint (Processo & Produto)
+
+| Sprint | Data | Agentes Executados | Intervenções do PO | Testes Adicionados | Falhas Capturadas pelo Gate (`clippy`/`test`/`proptest`) | Commit(s) | Trilha(s) |
+| :--- | :--- | :--- | :-: | :-: | :--- | :---: | :---: |
+| **Baseline (Pré-Sprint 1)** | 2026-12-12 | Auditoria completa do repositório + mapeamento de 8 concorrentes | Definição das 6 Frentes, Estratégia Superset, i18n (`PT/EN/ES`), Guardrails Anti-Alucinação, TCC/Educação e protocolo PO | — | Identificados 6 bugs P0 (transporte, cache `month`, mirror fallback, SHA-256 URL, DBF UTF-8 lossy, defaults fictícios) | `34b056b` | T1, T2, T4 |
+| **Sprint 1** | *Em andamento* | `core-hardening-agent`, `epi-guardrails-agent` | Aprovação do plano paralelo (2 agentes, zero conflito de arquivos) | *em coleta* | *em coleta* | *pendente* | T1, T2, T4 |
+
+---
+
+## 3. Registro de Observações Metodológicas (Notas para Artigos)
+
+### 2026-12-12 — Descoberta na Auditoria Inicial (Evidência para T1 e T2)
+- A auditoria de código revelou uma classe silenciosa de risco científico: **defaults fictícios em adaptadores de dados** (ex.: coordenadas de São Paulo e timestamp fixo `2024-01-01` para valores ausentes no INMET; `Z00`/`R99` para CIDs ausentes; `RecordBatch::new_empty` silencioso em falhas de decodificação).
+- **Decisão metodológica:** Instituir a regra de **Nulidade Estrita (Arrow Nullable)** + `DataQualityReport` obrigatório em todo lote, garantindo que ausências na fonte jamais virem dados sintéticos silenciosos.

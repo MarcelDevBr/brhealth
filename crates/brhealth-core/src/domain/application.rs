@@ -20,14 +20,15 @@ use crate::domain::ports::inbound::{
     ProvenanceExtractionPort, SnapshotTimeTravelPort, SpatialJoinEnginePort,
 };
 use crate::domain::ports::outbound::{PortError, SyncStatePort};
-use crate::domain::provenance::{FairManifest, SourceProvenance};
+use crate::domain::provenance::{FairManifest, PipelineStep, SourceProvenance, compute_sha256};
 use crate::domain::registry::SourceRegistry;
 use crate::domain::source_spi::{DataQueryParams, SourceExecutionContext};
 use crate::domain::spatial::h3::append_h3_column;
 use crate::domain::transforms::ibge::harmonize_ibge_code;
 use crate::domain::transforms::ontology::MedicalOntologyHarmonizer;
 use crate::domain::transforms::pipeline::{
-    BatchTransformationStep, CsapEnrichmentStep, H3SpatialIndexingStep, TransformationPipeline,
+    BatchTransformationStep, CsapEnrichmentStep, H3SpatialIndexingStep, IbgeHarmonizationStep,
+    TransformationPipeline,
 };
 
 use crate::infrastructure::storage::hive_parquet::HiveParquetStore;
@@ -103,14 +104,19 @@ impl BRHealthApplicationService {
     }
 
     /// Constrói uma instância padrão pronta para produção com pacotes oficiais (Brasil e Global),
-    /// transporte DATASUS FTP resiliente, descompressor nativo DBC, cache em memória e controle de estado.
+    /// transporte multiprotocolo (FTP/HTTP/HTTPS/file), descompressor nativo DBC, cache em memória
+    /// e controle de estado persistente em disco (com fallback seguro para memória).
     pub fn standard_in_memory() -> Result<Self, PortError> {
         let registry = Arc::new(SourceRegistry::standard());
         let transport =
-            Arc::new(crate::infrastructure::transport::AsyncFtpTransport::new_datasus());
+            Arc::new(crate::infrastructure::transport::MultiProtocolTransport::new_standard()?);
         let decompressor = Arc::new(crate::decoders::dbc::DbcDecompressor::new()?);
+        let state_path = crate::infrastructure::cache::default_cache_dir().join("sync_state.json");
         let sync_state: Arc<dyn SyncStatePort> =
-            Arc::new(crate::infrastructure::state::MemorySyncState::new());
+            match crate::infrastructure::state::DiskSyncState::open(&state_path) {
+                Ok(disk_state) => Arc::new(disk_state),
+                Err(_) => Arc::new(crate::infrastructure::state::MemorySyncState::new()),
+            };
         let cache = Arc::new(crate::infrastructure::cache::MemoryCache::new());
 
         let context = Arc::new(SourceExecutionContext {
@@ -183,189 +189,259 @@ impl BRHealthApplicationService {
             .clone()
             .unwrap_or_else(crate::infrastructure::cache::default_cache_dir);
         let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
+        let as_of = params.as_of_snapshot.unwrap_or_else(Utc::now);
 
-        // 1. Verificação prioritária de Cache Local Hive-Parquet
-        if let Ok(store) = HiveParquetStore::new(&cache_dir)
-            && let Ok(Some(cached_batch)) =
-                store.read_as_of(source_id, uf, params.year as i32, Utc::now())
-        {
-            let raw_batches = vec![cached_batch];
-            let data_freshness = DataFreshness::Fresh;
-
-            let raw_bytes_sha256 = self
-                .sync_state
-                .get_snapshot_version(source_id)
-                .unwrap_or_else(|| {
-                    use sha2::{Digest, Sha256};
-                    let mut hasher = Sha256::new();
-                    hasher.update(locator.as_bytes());
-                    format!("{:x}", hasher.finalize())
-                });
-
-            let mut pipeline = TransformationPipeline::new();
-
-            if let (Some(res), Some((lat_col, lon_col))) = (
-                options.assign_h3_resolution,
-                options.h3_coord_columns.as_ref(),
-            ) {
-                pipeline = pipeline.add_step(H3SpatialIndexingStep::new(
-                    lat_col,
-                    lon_col,
-                    format!("h3_res{res}"),
-                    res,
-                ));
-            }
-
-            if options.enrich_csap {
-                pipeline = pipeline.add_step(CsapEnrichmentStep::new());
-            }
-
-            for custom_step in &options.custom_steps {
-                pipeline = pipeline.add_shared_step(custom_step.clone());
-            }
-
-            let processed_batches = pipeline.execute_batches(raw_batches)?;
-
-            let csap_summary = if options.enrich_csap || source_id.contains("sih") {
-                self.evaluate_hospital_csap(&processed_batches).ok()
+        // 1. Verificação prioritária de Cache Local Hive-Parquet particionado (uf, year, month, extra_filters)
+        let (raw_batches, data_freshness, effective_locator, raw_payload_sha256, from_cache) =
+            if let Ok(store) = HiveParquetStore::new(&cache_dir)
+                && let Ok(Some(cached_batch)) = store.read_as_of_partitioned(
+                    source_id,
+                    uf,
+                    params.year as i32,
+                    params.month,
+                    Some(&params.extra_filters),
+                    as_of,
+                )
+            {
+                (
+                    vec![cached_batch],
+                    DataFreshness::Fresh,
+                    locator.clone(),
+                    None,
+                    true,
+                )
             } else {
-                None
-            };
+                // 2. Cache miss: Ingestão remota com fallback resiliente em espelhos (mirrors)
+                match self.execute_query(source_id, params).await {
+                    Ok(batches) => (
+                        batches,
+                        DataFreshness::Fresh,
+                        locator.clone(),
+                        None,
+                        false,
+                    ),
+                    Err(primary_err) => {
+                        let mut mirror_result: Option<(Vec<RecordBatch>, String, String)> = None;
+                        for (idx, mirror_uri) in mirror_uris.iter().enumerate() {
+                            eprintln!(
+                                "ℹ [BRHealth] Tentando espelho de contingência #{}/{} para '{}': {}",
+                                idx + 1,
+                                mirror_uris.len(),
+                                source_id,
+                                mirror_uri
+                            );
+                            if let Ok(bytes) = self.context.transport.fetch_bytes(mirror_uri).await
+                            {
+                                eprintln!(
+                                    "✓ [BRHealth] Espelho conectado com sucesso. Descomprimindo e decodificando payload..."
+                                );
+                                let mirror_sha256 = compute_sha256(&bytes);
+                                let dbf_decoder = crate::decoders::dbf::DbfDecoder::new();
+                                let decoded_batch = match self.context.decompressor.decompress(&bytes)
+                                {
+                                    Ok(decompressed) => {
+                                        dbf_decoder.decode_to_record_batch(&decompressed)
+                                    }
+                                    Err(_) => dbf_decoder.decode_to_record_batch(&bytes),
+                                };
 
-            let manifest = self.generate_manifest(&[locator], &[raw_bytes_sha256])?;
-
-            return Ok(PipelineExecutionResult {
-                batches: processed_batches,
-                manifest,
-                csap_summary,
-                persisted_snapshot_id: None,
-                data_freshness,
-            });
-        }
-
-        // 2. Cache miss: Ingestão remota com fallback resiliente
-        let (raw_batches, data_freshness) = match self.execute_query(source_id, params).await {
-            Ok(batches) => (batches, DataFreshness::Fresh),
-            Err(primary_err) => {
-                // Tentar mirrors
-                let mut mirror_result = None;
-                for (idx, mirror_uri) in mirror_uris.iter().enumerate() {
-                    eprintln!(
-                        "ℹ [BRHealth] Tentando espelho de contingência #{}/{} para '{}': {}",
-                        idx + 1,
-                        mirror_uris.len(),
-                        source_id,
-                        mirror_uri
-                    );
-                    let mirror_bytes = self.context.transport.fetch_bytes(mirror_uri).await;
-                    if let Ok(bytes) = mirror_bytes {
-                        eprintln!(
-                            "✓ [BRHealth] Espelho conectado com sucesso. Descomprimindo e decodificando payload..."
-                        );
-                        let decompressed = self.context.decompressor.decompress(&bytes)?;
-                        let dbf_decoder = crate::decoders::dbf::DbfDecoder::new();
-                        let raw_batch = dbf_decoder.decode_to_record_batch(&decompressed)?;
-                        let canonical = source.fetch_and_decode(params, &self.context).await;
-                        if let Ok(batches) = canonical {
-                            mirror_result = Some(batches);
-                            break;
+                                if let Ok(raw_batch) = decoded_batch {
+                                    mirror_result =
+                                        Some((vec![raw_batch], mirror_uri.clone(), mirror_sha256));
+                                    break;
+                                }
+                            }
                         }
-                        let _ = mirror_result.insert(vec![raw_batch]);
-                        break;
+
+                        if let Some((batches, mirror_uri, mirror_sha256)) = mirror_result {
+                            (
+                                batches,
+                                DataFreshness::Stale {
+                                    cached_at: Utc::now(),
+                                    reason: format!(
+                                        "Obtido via mirror após falha primária: {primary_err}"
+                                    ),
+                                },
+                                mirror_uri,
+                                Some(mirror_sha256),
+                                false,
+                            )
+                        } else if let Ok(store) = HiveParquetStore::new(&cache_dir)
+                            && let Ok(Some(cached_batch)) = store.read_as_of_partitioned(
+                                source_id,
+                                uf,
+                                params.year as i32,
+                                params.month,
+                                Some(&params.extra_filters),
+                                Utc::now(),
+                            )
+                        {
+                            eprintln!(
+                                "⚠ [BRHealth] Rede indisponível. Servindo snapshot local em cache para '{}'.",
+                                source_id
+                            );
+                            (
+                                vec![cached_batch],
+                                DataFreshness::Stale {
+                                    cached_at: Utc::now(),
+                                    reason: format!(
+                                        "Cache stale após falha de todas as fontes: {primary_err}"
+                                    ),
+                                },
+                                locator.clone(),
+                                None,
+                                true,
+                            )
+                        } else {
+                            return Err(PortError::DegradedSource(format!(
+                                "A fonte oficial '{}' está temporariamente inacessível e não há dados em cache local.\nDetalhes técnicos: {}\nSugestão: Verifique sua conexão à internet ou execute a limpeza do cache se aplicável.",
+                                source_id, primary_err
+                            )));
+                        }
                     }
                 }
+            };
 
-                if let Some(batches) = mirror_result {
-                    (
-                        batches,
-                        DataFreshness::Stale {
-                            cached_at: Utc::now(),
-                            reason: format!("Obtido via mirror após falha primária: {primary_err}"),
-                        },
-                    )
-                } else if let Ok(store) = HiveParquetStore::new(&cache_dir)
-                    && let Ok(Some(cached_batch)) =
-                        store.read_as_of(source_id, uf, params.year as i32, Utc::now())
-                {
-                    eprintln!(
-                        "⚠ [BRHealth] Rede indisponível. Servindo snapshot local em cache para '{}'.",
-                        source_id
-                    );
-                    (
-                        vec![cached_batch],
-                        DataFreshness::Stale {
-                            cached_at: Utc::now(),
-                            reason: format!(
-                                "Cache stale após falha de todas as fontes: {primary_err}"
-                            ),
-                        },
-                    )
-                } else {
-                    return Err(PortError::DegradedSource(format!(
-                        "A fonte oficial '{}' está temporariamente inacessível e não há dados em cache local.\nDetalhes técnicos: {}\nSugestão: Verifique sua conexão à internet ou execute a limpeza do cache se aplicável.",
-                        source_id, primary_err
-                    )));
-                }
-            }
+        // 3. Resolver hash criptográfico real SHA-256 sobre os bytes do conteúdo (nunca sobre a URL)
+        let raw_bytes_sha256 = if let Some(hash) = raw_payload_sha256 {
+            hash
+        } else if let Some(state_ver) = self.sync_state.get_snapshot_version(source_id)
+            && is_valid_sha256_hex(&state_ver)
+        {
+            state_ver
+        } else {
+            compute_batches_sha256(&raw_batches)?
         };
 
-        // 2. Resolver hash para o manifesto FAIR
-        let raw_bytes_sha256 = self
-            .sync_state
-            .get_snapshot_version(source_id)
-            .unwrap_or_else(|| {
-                use sha2::{Digest, Sha256};
-                let mut hasher = Sha256::new();
-                hasher.update(locator.as_bytes());
-                format!("{:x}", hasher.finalize())
-            });
-
-        // 3. Processamento de transformações colunares via Chain of Responsibility
+        // 4. Processamento de transformações colunares via Chain of Responsibility + registro de auditoria FAIR
         let mut pipeline = TransformationPipeline::new();
+        let mut pipeline_steps: Vec<PipelineStep> = Vec::new();
+        let mut step_counter = 1usize;
+
+        pipeline_steps.push(PipelineStep {
+            step: step_counter,
+            operator: "ingestion".into(),
+            details: serde_json::json!({
+                "source_id": source_id,
+                "uri": effective_locator,
+                "from_cache": from_cache,
+                "year": params.year,
+                "month": params.month,
+            }),
+        });
+        step_counter += 1;
+
+        if options.harmonize_ibge {
+            pipeline = pipeline.add_step(IbgeHarmonizationStep::new(vec![
+                "municipality_code".into(),
+                "residence_municipality_code".into(),
+                "occurrence_municipality_code".into(),
+                "CODMUNRES".into(),
+                "CODMUNOCOR".into(),
+                "MUNIC_RES".into(),
+                "MUNIC_MOV".into(),
+            ]));
+            pipeline_steps.push(PipelineStep {
+                step: step_counter,
+                operator: "ibge_harmonization".into(),
+                details: serde_json::json!({ "standard": "IBGE-7-LuhnMod10" }),
+            });
+            step_counter += 1;
+        }
 
         if let (Some(res), Some((lat_col, lon_col))) = (
             options.assign_h3_resolution,
             options.h3_coord_columns.as_ref(),
         ) {
+            let out_col = format!("h3_res{res}");
             pipeline = pipeline.add_step(H3SpatialIndexingStep::new(
                 lat_col,
                 lon_col,
-                format!("h3_res{res}"),
+                out_col.clone(),
                 res,
             ));
+            pipeline_steps.push(PipelineStep {
+                step: step_counter,
+                operator: "h3_indexing".into(),
+                details: serde_json::json!({
+                    "resolution": res,
+                    "lat_col": lat_col,
+                    "lon_col": lon_col,
+                    "out_col": out_col,
+                }),
+            });
+            step_counter += 1;
         }
 
         if options.enrich_csap {
             pipeline = pipeline.add_step(CsapEnrichmentStep::new());
+            pipeline_steps.push(PipelineStep {
+                step: step_counter,
+                operator: "csap_enrichment".into(),
+                details: serde_json::json!({
+                    "portaria": "MS/SAS 221/2008",
+                    "reference_population": options.reference_population,
+                }),
+            });
+            step_counter += 1;
         }
 
         for custom_step in &options.custom_steps {
+            let step_name = custom_step.name().to_string();
             pipeline = pipeline.add_shared_step(custom_step.clone());
+            pipeline_steps.push(PipelineStep {
+                step: step_counter,
+                operator: step_name,
+                details: serde_json::json!({ "kind": "custom_step" }),
+            });
+            step_counter += 1;
         }
 
         let processed_batches = pipeline.execute_batches(raw_batches)?;
 
-        // 4. Sumário de CSAP (se aplicável)
+        // 5. Sumário de CSAP (se aplicável)
         let csap_summary = if options.enrich_csap || source_id.contains("sih") {
             self.evaluate_hospital_csap(&processed_batches).ok()
         } else {
             None
         };
 
-        // 5. Persistência em cache particionado Hive-Parquet
+        // 6. Persistência condicional em cache particionado Hive-Parquet (respeita `options.persist_to_cache`)
         let mut persisted_snapshot_id = None;
-        if let Ok(store) = HiveParquetStore::new(&cache_dir) {
-            let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
+        if !from_cache
+            && options.persist_to_cache
+            && let Ok(store) = HiveParquetStore::new(&cache_dir)
+        {
             for batch in &processed_batches {
-                if let Ok(snap_record) = store.save_batch(source_id, uf, params.year as i32, batch)
-                {
+                if let Ok(snap_record) = store.save_batch_partitioned(
+                    source_id,
+                    uf,
+                    params.year as i32,
+                    params.month,
+                    Some(&params.extra_filters),
+                    batch,
+                ) {
                     persisted_snapshot_id = Some(snap_record.snapshot_id.to_string());
                 }
             }
+            if let Some(ref snap_id) = persisted_snapshot_id {
+                pipeline_steps.push(PipelineStep {
+                    step: step_counter,
+                    operator: "hive_parquet_persist".into(),
+                    details: serde_json::json!({ "snapshot_id": snap_id }),
+                });
+            }
         }
 
-        // 6. Emissão do manifesto criptográfico FAIR W3C PROV-O
-        let manifest = self.generate_manifest(&[locator], &[raw_bytes_sha256])?;
+        // 7. Emissão do manifesto criptográfico FAIR W3C PROV-O completo com passos executados
+        let sources = vec![SourceProvenance {
+            source_name: source_id.to_string(),
+            scope: uf.to_string(),
+            uri: effective_locator,
+            sha256_raw_payload: raw_bytes_sha256,
+            retrieved_at: Utc::now(),
+        }];
+        let manifest = FairManifest::new(sources, pipeline_steps);
 
         Ok(PipelineExecutionResult {
             batches: processed_batches,
