@@ -26,7 +26,7 @@
 | 🧩 **[Guia de Extensão e SPI](docs/EXTENDING_BRHEALTH.md)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
 | 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
 | 🏆 **[Plano Mestre de Melhorias (6 Frentes)](docs/ROADMAP_MELHORIAS.md)** | **Visão & Futuro** | Placar competitivo, Estratégia Superset, i18n (`PT/EN/ES`), apoio a TCC/Educação e Roadmap pré-v1.0. |
-| 🤖 **[Hub de IA, MCP & Agentes Autônomos](docs/ai/ANTIGRAVITY_DEV_PLAYBOOK.md)** | **IA & Pesquisadores** | Servidor MCP unificado (ChatGPT/Gemini Web), Guardrails Anti-Alucinação e 8 Agentes Independentes no Antigravity. |
+| 🤖 **[Hub de IA, MCP & Agentes Autônomos](docs/ai/ANTIGRAVITY_DEV_PLAYBOOK.md)** | **IA & Pesquisadores** | Servidor MCP unificado (ChatGPT/Gemini Web), Guardrails Anti-Alucinação e 9 Agentes Independentes no Antigravity. |
 
 ---
 

@@ -1,26 +1,36 @@
 # Catálogo de Agentes Independentes — BRHealth
 
-> **Objetivo:** Definir **8 agentes especialistas independentes** que você pode lançar em paralelo (em workspaces/branches isoladas) e acompanhar no **Antigravity** para evoluir as 5 Frentes do BRHealth — abraçando 100% do que todos os concorrentes fazem de melhor e indo além, sem conflito de arquivos e com qualidade científica garantida.
+> **Objetivo:** Definir **9 agentes especialistas independentes** que você pode lançar em paralelo (em workspaces/branches isoladas) e acompanhar no **Antigravity** para evoluir as 6 Frentes do BRHealth — abraçando 100% do que todos os concorrentes fazem de melhor, mantendo a arquitetura interna sempre limpa e operando com autonomia total após o seu OK.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  
 > *Licenciado sob a GNU Affero General Public License v3 (AGPLv3) com opção de licenciamento comercial exclusivo.*
 
 ---
 
-## 1. Como Lançar e Acompanhar Agentes Independentes no Antigravity
+## 1. Protocolo Padrão de Autonomia ("Plano → OK → Teste → Commit & Push")
 
-Você tem **3 formas simples** de disparar esses agentes no chat:
+Todos os agentes deste catálogo seguem o mesmo fluxo enxuto (modo hobby, **sem burocracia de PR**):
 
-1. **Time Paralelo (`/teamwork`):** Ideal para lançar 2 a 4 agentes **ao mesmo tempo**, cada um em sua própria cópia/branch do repositório (`workspace: share` ou `branch`), trabalhando em frentes diferentes enquanto um coordenador integra tudo.
-2. **Delegação Direta no Chat:** Basta pedir ao agente principal: *"Lance um subagente independente para a tarefa X em uma branch isolada e me avise quando terminar"*.
-3. **Execução Profunda Autônoma (`/goal`):** Ideal quando você quer deixar 1 agente focado rodando até atingir 100% de conclusão (testes + Clippy + doc-tests passando).
+1. **Etapa 1 — Plano & Aprovação (Única Pausa):** O agente inspeciona o código, apresenta um plano objetivo (o que vai mudar, arquivos impactados e testes que vai rodar) e **aguarda o seu "OK"**.
+2. **Etapa 2 — Execução 100% Autônoma (Após o OK):**
+   - Implementa todas as alterações com liberdade pré-v1.0 (sem obrigação de retrocompatibilidade);
+   - Executa obrigatoriamente o **Gate de Validação Completo** antes de commitar:
+     ```bash
+     cargo fmt --all --check
+     cargo clippy --workspace --all-targets -- -D warnings
+     cargo test --workspace
+     cargo test --workspace --doc
+     ```
+   - **Somente se 100% dos checks passarem:** executa `git add`, `git commit` (seguindo *Conventional Commits*, ex.: `feat(mcp): ...`, `refactor(core): ...`, `fix(cache): ...`) e **`git push` direto** (sem precisar abrir PR);
+   - Se algum teste falhar, o agente corrige e retesta até ficar verde — **nunca faz push com teste quebrado**.
+3. **Etapa 3 — Relatório Final:** Entrega um resumo curto com o hash do commit enviado, testes executados e o que mudou.
 
 > [!TIP]
-> **Regra de Ouro para Paralelismo Sem Conflito:** Nunca coloque dois agentes editando o mesmo arquivo ao mesmo tempo! Os 6 agentes abaixo foram desenhados com **fronteiras claras de diretórios** exatamente para rodarem em paralelo com segurança.
+> **Como lançar:** Use **`/teamwork`** (para vários agentes em paralelo), peça diretamente no chat (*"Lance o Agente X..."*) ou use **`/goal`** para missões mais longas. **Regra de Ouro para Paralelismo:** Nunca coloque dois agentes editando o mesmo arquivo ao mesmo tempo — os 9 agentes abaixo têm fronteiras de diretórios separadas exatamente para isso.
 
 ---
 
-## 2. Os 8 Agentes Especialistas do BRHealth
+## 2. Os 9 Agentes Especialistas do BRHealth
 
 ### 🛡️ Agente 1 — Blindagem P0 (`core-hardening-agent`)
 - **Frente:** Disponibilidade dos Dados & Integridade
@@ -174,6 +184,27 @@ Lance um agente independente (Parquet Mirror & Healthtech Engineer) em workspace
 1) Criar o pipeline automatizado de espelho Parquet (brhealth-data) com geração de manifestos SHA-256;
 2) Implementar suporte a tabelas TUSS/TISS e ANS em domain/transforms/supplementary.rs;
 3) Implementar mapeadores HL7 FHIR R4 / RNDS em domain/transforms/fhir.rs com testes unitários e Clippy estrito.
+Siga o protocolo: apresente o plano e aguarde meu OK; após o OK, implemente, valide com fmt/clippy/test e faça commit + push direto.
+```
+
+---
+
+### 🏗️ Agente 9 — Arquiteto de Refatoração & Evolução Interna (`internal-refactor-agent`)
+- **Frente:** Qualidade Estrutural, Modularização & Reinvenção Pré-v1.0
+- **Dono dos arquivos:** Refatoração transversal coordenada (rodar preferencialmente sem outro agente editando os mesmos módulos em paralelo): modularização de arquivos grandes (ex.: `crates/brhealth-python/src/lib.rs` com 1.600+ linhas, `crates/brhealth-cli/src/main.rs` com 740+ linhas), unificação de código duplicado em `sources/`, limpeza de `domain/` (pureza Hexagonal DOD), atualização segura de dependências (`Cargo.toml`) e reorganização estrutural aproveitando a liberdade pré-v1.0.
+- **Missão:**
+  1. Identificar arquivos monolíticos, duplicação de lógica (ex.: builders manuais repetidos nos adaptadores de fontes) e dívida técnica estrutural.
+  2. Propor um plano claro de refatoração modular (quebrando em submódulos coesos seguindo SOLID / Hexagonal DOD) e **aguardar seu OK**.
+  3. Após o OK, executar a refatoração completa, atualizar imports/doc-tests/bindings, validar 100% do workspace (`fmt`, `clippy -D warnings`, `cargo test --workspace`, `cargo test --workspace --doc`) e fazer **commit + push direto**.
+- **Critério de Pronto (DoD):** Código mais simples, modular e rápido, zero regressões nos testes, zero avisos no Clippy e commit limpo enviado com push.
+
+**Prompt pronto para lançar:**
+```text
+Lance um agente independente (Internal Architecture & Refactoring Engineer) para revisar e modernizar a estrutura interna do BRHealth (temos liberdade total pré-v1.0, sem obrigação de retrocompatibilidade):
+1) Quebrar arquivos monolíticos (ex.: crates/brhealth-python/src/lib.rs e crates/brhealth-cli/src/main.rs) em submódulos coesos;
+2) Eliminar duplicação de código nos adaptadores de fontes e garantir pureza Hexagonal DOD em domain/;
+3) Limpar código morto e atualizar configurações do workspace quando seguro.
+Siga o protocolo obrigatório: primeiro apresente o plano detalhado e aguarde meu OK; após meu OK, execute tudo de forma autônoma, rode cargo fmt/clippy/test/--doc até 100% verde e faça commit + push direto (sem PR).
 ```
 
 ---
