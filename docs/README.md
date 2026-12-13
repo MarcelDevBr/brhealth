@@ -136,6 +136,7 @@ or a commercial license agreement directly with the author.
     - [📝 Registro de Atividades dos Agentes](logs/AGENT_ACTIVITY_LOG.md): Log cronológico auditável das ações, decisões e testes de cada agente autônomo.
     - [🎓 Diário de Bordo Científico (Mestrado/Doutorado)](academic/RESEARCH_LOG.md): Métricas empíricas de processo, benchmarks e trilhas de publicação científica.
     - [🧩 Framework Multi-Agente (O que Deu Certo vs. Errado)](academic/AGENTIC_FRAMEWORK_PLAYBOOK.md): Metodologia reutilizável de desenvolvimento científico com IA e retrospectiva viva de lições aprendidas.
+    - [🏎️ Benchmarks Científicos ("Corrida do DATASUS")](BENCHMARKS.md): Resultados Criterion reais (503k linhas/s `.dbc` → Arrow) e protocolo reproduzível contra `healthbR`, `PySUS` e `microdatasus`.
 
 ???+ note "🤖 7. Desenvolvimento com IA, Agentes Autônomos & MCP"
     - [🎮 Playbook de Desenvolvimento com IA no Antigravity](ai/ANTIGRAVITY_DEV_PLAYBOOK.md): Como dominar Skills, Rules, Hooks, MCPs e Slash Commands (`/teamwork`, `/plan`, `/goal`, `/learn`) no projeto.

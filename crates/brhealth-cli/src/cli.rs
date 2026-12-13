@@ -1,0 +1,160 @@
+// Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+// Licensed under the GNU Affero General Public License v3 (AGPLv3)
+// or a commercial license agreement directly with the author.
+
+//! Definições de argumentos e subcomandos Clap da CLI nativa do BRHealth.
+
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+use brhealth_core::domain::spatial::s2::DEFAULT_S2_MUNICIPAL_LEVEL;
+
+#[derive(Parser)]
+#[command(
+    name = "brhealth",
+    author = "Marcel <MarcelDevBr>",
+    version,
+    about = "BRHealth - Motor Analítico Colunar de Alta Performance para Saúde Coletiva",
+    long_about = "Motor colunar em Apache Arrow para processamento analítico de dados do SUS, IBGE e determinantes sociais."
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Commands,
+}
+
+#[derive(Subcommand)]
+pub enum Commands {
+    /// Exibe a versão e os metadados de licenciamento e copyright do BRHealth.
+    Version,
+
+    /// Lista todas as fontes de dados de saúde e determinantes sociais registradas.
+    Sources,
+
+    /// Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo de Luhn Módulo 10.
+    Dv {
+        /// Código municipal do IBGE com 6 dígitos (ex: 355030 para São Paulo).
+        code: String,
+    },
+
+    /// Classifica um código CID-10 conforme os 19 grupos de CSAP (Portaria MS/SAS nº 221/2008).
+    Csap {
+        /// Código CID-10 a ser classificado (ex: J45, I10, E10).
+        cid: String,
+    },
+
+    /// Calcula o Retorno sobre Investimento (ROI) em Saúde Coletiva na Atenção Primária.
+    Roi {
+        /// Custo hospitalar direto evitável em reais (R$).
+        #[arg(long)]
+        avoidable_cost: f64,
+
+        /// Investimento orçamentário na Estratégia Saúde da Família em reais (R$).
+        #[arg(long)]
+        investment: f64,
+
+        /// Fração de impacto atribuível (entre 0.0 e 1.0).
+        #[arg(long, default_value_t = 0.50)]
+        attributable_fraction: f64,
+    },
+
+    /// Executa pipeline analítico colunar completo (ingestão, H3, CSAP, FAIR W3C PROV-O).
+    Fetch {
+        /// Identificador da fonte de dados (ex: datasus.sim, datasus.sih, ibge.censo, global.copernicus_era5).
+        #[arg(short, long)]
+        source: String,
+
+        /// Sigla da Unidade Federativa (ex: AC, SP, RJ) ou código de jurisdição.
+        #[arg(short, long)]
+        uf: Option<String>,
+
+        /// Ano de competência dos dados (ex: 2022).
+        #[arg(short, long, default_value_t = 2022)]
+        year: u16,
+
+        /// Mês de competência dos dados (opcional, 1 a 12).
+        #[arg(short, long)]
+        month: Option<u8>,
+
+        /// Habilita harmonização de códigos municipais do IBGE para 7 dígitos canônicos.
+        #[arg(long, default_value_t = true)]
+        harmonize_ibge: bool,
+
+        /// Resolução Uber H3 para indexação espacial discreta (0 a 15).
+        #[arg(long)]
+        h3_resolution: Option<u8>,
+
+        /// Habilita enriquecimento de causas de internação sensíveis à atenção primária (CSAP).
+        #[arg(long, default_value_t = false)]
+        enrich_csap: bool,
+
+        /// Diretório base de cache persistente particionado Hive-Parquet (padrão: ~/.brhealth/cache).
+        #[arg(long)]
+        cache_dir: Option<PathBuf>,
+
+        /// Habilita persistência determinística no cache local Hive-Parquet na pasta HOME.
+        #[arg(long, default_value_t = false)]
+        persist_cache: bool,
+
+        /// Caminho para exportação do resultado colunar em formato Apache Parquet.
+        #[arg(short, long)]
+        out_parquet: Option<PathBuf>,
+    },
+
+    /// Calcula os Anos Potenciais de Vida Perdidos (APVP / YLL) para idades de óbito prematuro.
+    Apvp {
+        /// Idades de óbito separadas por espaço (ex: 35 42 18 55).
+        #[arg(required = true, num_args = 1..)]
+        ages: Vec<u16>,
+
+        /// Idade limite de corte de morte prematura (padrão: 70 anos).
+        #[arg(short, long, default_value_t = 70)]
+        cutoff: u16,
+
+        /// População de referência para cálculo da taxa por 100.000 hab.
+        #[arg(short, long)]
+        population: Option<u64>,
+    },
+
+    /// Converte latitude e longitude em um identificador S2 CellId de 64 bits.
+    S2 {
+        /// Latitude geográfica em graus decimais (-90 a 90).
+        #[arg(long, allow_hyphen_values = true)]
+        lat: f64,
+
+        /// Longitude geográfica em graus decimais (-180 a 180).
+        #[arg(long, allow_hyphen_values = true)]
+        lon: f64,
+
+        /// Nível de resolução da célula S2 (0 a 30, padrão: 10 - nível municipal).
+        #[arg(short, long, default_value_t = DEFAULT_S2_MUNICIPAL_LEVEL)]
+        level: u8,
+    },
+
+    /// Mapeia código histórico da CID-9 para o equivalente canônico na CID-10.
+    Cid9 {
+        /// Código CID-9 (ex: 250, 401, 410, 493, E819).
+        code: String,
+    },
+
+    /// Limpa os caches temporários analíticos e de teste do BRHealth de forma multiplataforma.
+    CleanCache {
+        /// Executa também 'cargo clean' para limpar a pasta target/ de compilação.
+        #[arg(long, default_value_t = false)]
+        cargo: bool,
+    },
+
+    /// Diagnóstico do ambiente, diretórios de armazenamento e status do motor.
+    CheckEnv,
+
+    /// Inicia o servidor MCP (Model Context Protocol) em modo local (--stdio) ou remoto (--http <ADDR>).
+    Mcp {
+        /// Executa o servidor MCP via stdin/stdout (local/offline LGPD: Claude Desktop, Antigravity, Ollama).
+        #[arg(long, default_value_t = false)]
+        stdio: bool,
+
+        /// Executa o servidor MCP Streamable HTTP via axum (ex: 0.0.0.0:8080 para Gemini Web / ChatGPT Web).
+        #[arg(long)]
+        http: Option<String>,
+    },
+}

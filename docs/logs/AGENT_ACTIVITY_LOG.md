@@ -82,3 +82,18 @@ Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
 
 ### [2026-12-13 14:54 UTC] `coordenador` — Integração Sprint 3 — 🟢 Concluído
 - **Gate integrado:** **1ª tentativa 100% verde** nos 6 crates (`fmt`, `clippy -D warnings` = 0, 136 unit + 43 integration + 36 doc-tests em `core` + 7 MCP + 5 CLI + 10 FFI + 2 JNI + 16 Python = 100% PASS, zero conflitos entre agentes).
+
+### [2026-12-13 15:01 UTC] `internal-refactor-agent` — Sprint 4 (Modularização SRP Pré-v1.0) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-python/src/` (monolito de 1.865 linhas quebrado em 5 módulos: `lib.rs` 156, `batch.rs` 406, `functions.rs` 488, `accessors.rs` 481, `engine.rs` 401)
+  - `crates/brhealth-cli/src/` (monolito de 771 linhas quebrado em 3 módulos: `main.rs` 21, `cli.rs` 160, `handlers.rs` 624)
+- **Decisões técnicas:** Re-exports explícitos em `lib.rs` preservando 100% da API pública Python/Rust; helper DRY `extract_ibge_string`, `map_port_error` e struct `FetchRequest` para clareza sob Clippy estrito.
+- **Gate de verificação:** 21/21 testes (16 Python + 5 CLI) PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 15:02 UTC] `benchmark-rival-agent` — Sprint 4 (Criterion & "Corrida do DATASUS") — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-core/benches/core_benchmarks.rs` (novos micro-benchmarks: DBC Blast + DBF CP1252, validadores IBGE/CNS/TUSS 10k, CSAP+Byar 10k, Survey Cronbach+Spearman $N=100, k=15$, FHIR R4/RNDS)
+  - `benchmarks/README.md`, `benchmarks/run_datasus_race.py`, `benchmarks/run_datasus_race.R` (harnesses reproduzíveis de tempo + pico RSS)
+  - `docs/BENCHMARKS.md` (metodologia + números reais medidos no Ryzen 9 7900X3D)
+- **Destaques reais medidos:** `.dbc` → Arrow `RecordBatch` **8,27 ms** (~503k linhas/s; DBF→Arrow **568,55 MiB/s**), IBGE/CNS/TUSS 10k em **88,8 / 90,5 / 232,0 µs**, CSAP+Byar 10k em **436,3 µs**, Cronbach+Spearman ($N=100, k=15$) em **4,17 µs**, FHIR `Patient`+`Condition` em **3,05 µs**.
+- **Gate de verificação:** `fmt` ✅ · `clippy --benches -D warnings` (0) ✅ · `cargo bench --no-run` ✅ · dry-run dos harnesses Python/R ✅.
