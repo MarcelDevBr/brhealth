@@ -1,0 +1,15 @@
+# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Licensed under the GNU Affero General Public License v3 (AGPLv3)
+# or a commercial license agreement directly with the author.
+
+useDynLib(brhealth, .registration = TRUE)
+
+export(is_csap)
+export(sih_data)
+export(sim_data)
+export(sisab_data)
+export(source_dictionary)
+export(source_info)
+export(source_variables)
+export(validate_cns)
+export(validate_ibge)

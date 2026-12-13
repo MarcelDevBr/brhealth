@@ -2,11 +2,13 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
+pub mod fhir;
 pub mod ibge;
 pub mod ontology;
 pub mod pharmacy;
 pub mod pipeline;
 pub mod sigtap;
+pub mod supplementary;
 pub mod validators;
 
 pub use ontology::{BiologicalSex, Icd10Chapter, Icd10Code, MedicalOntologyHarmonizer};

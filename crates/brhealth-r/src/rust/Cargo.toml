@@ -1,0 +1,19 @@
+[package]
+name = "brhealth-r"
+version = "0.1.0"
+edition = "2021"
+authors = ["Marcel <MarcelDevBr> and BRHealth Contributors"]
+license = "AGPL-3.0-or-later"
+description = "Native R/extendr bindings for the BRHealth columnar analytics engine"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+name = "brhealth"
+
+[dependencies]
+brhealth-core = { path = "../../../brhealth-core" }
+extendr-api = "0.7"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread"] }

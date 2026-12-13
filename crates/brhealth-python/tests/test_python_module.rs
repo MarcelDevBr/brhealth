@@ -303,20 +303,179 @@ fn test_python_cache_manager() {
         assert!(status_dict.contains("snapshot_count").unwrap());
         assert!(status_dict.contains("base_path").unwrap());
 
-        // Limpeza de fonte específica
+        // Limpeza de fonte específica (não assume cache do usuário vazio)
         let cleared_sih: usize = cache_obj
             .call_method1(py, "clear", ("datasus.sih",))
             .unwrap()
             .extract(py)
             .unwrap();
-        assert_eq!(cleared_sih, 0); // nenhuma pasta criada ainda
+        let _ = cleared_sih;
 
-        // Limpeza por dias
+        // Limpeza por dias (não assume cache do usuário vazio)
         let cleared_days: usize = cache_obj
             .call_method1(py, "clear_older_than", (30,))
             .unwrap()
             .extract(py)
             .unwrap();
-        assert_eq!(cleared_days, 0);
+        let _ = cleared_days;
     });
+}
+
+#[test]
+fn test_python_catalog_introspection_and_decode_label() {
+    pyo3::prepare_freethreaded_python();
+    Python::with_gil(|py| {
+        // info() em PT, EN e ES
+        let info_pt = brhealth::info(py, "datasus.sim", "pt").unwrap();
+        let id: String = info_pt.get_item("id").unwrap().unwrap().extract().unwrap();
+        let caveats_pt: String = info_pt
+            .get_item("caveats")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(id, "datasus.sim");
+        assert!(!caveats_pt.is_empty());
+
+        let info_en = brhealth::info(py, "datasus.sim", "en").unwrap();
+        let caveats_en: String = info_en
+            .get_item("caveats")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_ne!(caveats_pt, caveats_en);
+
+        let info_es = brhealth::info(py, "datasus.sim", "es").unwrap();
+        let caveats_es: String = info_es
+            .get_item("caveats")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_ne!(caveats_en, caveats_es);
+
+        // Fonte desconhecida deve retornar erro
+        assert!(brhealth::info(py, "fonte.inexistente", "pt").is_err());
+
+        // variables()
+        let vars = brhealth::variables(py, "datasus.sih", "en").unwrap();
+        assert!(!vars.is_empty());
+
+        // dictionary()
+        let dict_entries = brhealth::dictionary(py, "datasus.sim", "RACACOR", "en").unwrap();
+        assert_eq!(dict_entries.len(), 6);
+        assert!(brhealth::dictionary(py, "datasus.sim", "COLUNA_FAKE", "pt").is_err());
+
+        // decode_label() trilíngue
+        assert_eq!(
+            brhealth::decode_label("SEXO", "1", "pt"),
+            Some("Masculino".to_string())
+        );
+        assert_eq!(
+            brhealth::decode_label("SEXO", "2", "en"),
+            Some("Female".to_string())
+        );
+        assert_eq!(
+            brhealth::decode_label("RACACOR", "4", "es"),
+            Some("Parda (Mestiza)".to_string())
+        );
+        assert_eq!(
+            brhealth::decode_label("CAR_INT", "02", "en"),
+            Some("Urgency / Emergency".to_string())
+        );
+        assert_eq!(brhealth::decode_label("SEXO", "99", "pt"), None);
+    });
+}
+
+#[test]
+fn test_python_record_batch_missing_values_and_quality_report() {
+    pyo3::prepare_freethreaded_python();
+    Python::with_gil(|py| {
+        let schema = Arc::new(Schema::new(vec![
+            Field::new("id", DataType::Int32, false),
+            Field::new("race", DataType::Int32, true),
+        ]));
+        let id_array = Arc::new(Int32Array::from(vec![1, 2, 3, 4]));
+        // 50% de nulos na coluna "race" -> deve disparar HighMissingness (>15%) + SmallSampleSize (<20)
+        let race_array = Arc::new(Int32Array::from(vec![Some(1), None, Some(4), None]));
+        let batch = RecordBatch::try_new(schema, vec![id_array, race_array]).unwrap();
+
+        let wrapper = brhealth::RecordBatchWrapper::new(batch, None);
+
+        let mv = wrapper.missing_values(py).unwrap();
+        let race_mv: Bound<'_, pyo3::types::PyDict> =
+            mv.get_item("race").unwrap().unwrap().extract().unwrap();
+        let null_count: usize = race_mv
+            .get_item("null_count")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        let null_pct: f64 = race_mv
+            .get_item("null_pct")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(null_count, 2);
+        assert!((null_pct - 50.0).abs() < 1e-6);
+
+        let qr_en = wrapper.quality_report(py, "en").unwrap();
+        let total_rows: u64 = qr_en
+            .get_item("total_rows")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        let has_warnings: bool = qr_en
+            .get_item("has_warnings")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        let has_critical: bool = qr_en
+            .get_item("has_critical_alerts")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        let warnings: Bound<'_, pyo3::types::PyList> = qr_en
+            .get_item("warnings")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
+        assert_eq!(total_rows, 4);
+        assert!(has_warnings);
+        assert!(has_critical);
+        assert!(warnings.len() >= 2);
+    });
+}
+
+#[test]
+fn test_python_top_level_shortcuts_symbols_exist() {
+    type ShortcutFn = fn(
+        Python<'_>,
+        Option<String>,
+        u16,
+        Option<u8>,
+        bool,
+        Option<u8>,
+    ) -> PyResult<brhealth::RecordBatchWrapper>;
+    type SihShortcutFn = fn(
+        Python<'_>,
+        Option<String>,
+        u16,
+        Option<u8>,
+        bool,
+        Option<u8>,
+        bool,
+    ) -> PyResult<brhealth::RecordBatchWrapper>;
+
+    // Verifica em tempo de compilação que os atalhos ergonômicos `sim`, `sih` e `sisab`
+    // estão exportados com as assinaturas esperadas.
+    let _sim_fn: ShortcutFn = brhealth::sim;
+    let _sih_fn: SihShortcutFn = brhealth::sih;
+    let _sisab_fn: ShortcutFn = brhealth::sisab;
 }

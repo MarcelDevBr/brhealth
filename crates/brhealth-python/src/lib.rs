@@ -12,7 +12,7 @@
 #![allow(clippy::useless_conversion)]
 #![allow(unexpected_cfgs)]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ffi::CString;
 use std::sync::{Arc, OnceLock};
 
@@ -23,7 +23,7 @@ use arrow::record_batch::RecordBatch;
 use pyo3::create_exception;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3::types::{PyCapsule, PyDict};
+use pyo3::types::{PyCapsule, PyDict, PyList};
 
 create_exception!(brhealth, BRHealthError, pyo3::exceptions::PyException);
 create_exception!(brhealth, SourceNotFoundError, BRHealthError);
@@ -55,12 +55,18 @@ use brhealth_core::domain::analytics::csap::{
     classify_cid10 as core_classify_cid10, compute_csap_metrics, compute_primary_care_roi,
     is_csap as core_is_csap, CsapGroup,
 };
+use brhealth_core::domain::analytics::guardrails::{evaluate_guardrails, GuardrailInput};
 use brhealth_core::domain::analytics::mortality::{
     compute_age_standardized_mortality_rate as core_compute_age_standardized_mortality_rate,
     compute_apvp as core_compute_apvp, compute_apvp_rate as core_compute_apvp_rate,
     compute_batch_apvp as core_compute_batch_apvp,
 };
 use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::domain::catalog::{
+    decode_sus_label as core_decode_sus_label, source_dictionary as core_source_dictionary,
+    source_info as core_source_info, source_variables as core_source_variables,
+};
+use brhealth_core::domain::i18n::Locale;
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::spatial::h3::{
     coord_to_h3_index, h3_grid_disk as core_h3_grid_disk,
@@ -392,6 +398,83 @@ impl RecordBatchWrapper {
                 "Nenhum manifesto FAIR disponível neste lote",
             ))
         }
+    }
+
+    /// Calcula a contagem e o percentual de valores ausentes (nulos) para cada coluna do lote.
+    ///
+    /// Retorna um dicionário `{coluna: {"null_count": int, "null_pct": float}}`.
+    pub fn missing_values<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+        let total_rows = self.batch.num_rows();
+        let result = PyDict::new_bound(py);
+
+        for (idx, field) in self.batch.schema().fields().iter().enumerate() {
+            let null_count = self.batch.column(idx).null_count();
+            let null_pct = if total_rows == 0 {
+                0.0
+            } else {
+                (null_count as f64 / total_rows as f64) * 100.0
+            };
+
+            let col_dict = PyDict::new_bound(py);
+            col_dict.set_item("null_count", null_count)?;
+            col_dict.set_item("null_pct", null_pct)?;
+            result.set_item(field.name(), col_dict)?;
+        }
+
+        Ok(result)
+    }
+
+    /// Executa o Piloto Automático Bioestatístico sobre o lote e retorna alertas trilíngues.
+    ///
+    /// Avalia tamanho amostral e taxa de nulidade por coluna via `evaluate_guardrails`.
+    #[pyo3(signature = (lang="pt"))]
+    pub fn quality_report<'py>(&self, py: Python<'py>, lang: &str) -> PyResult<Bound<'py, PyDict>> {
+        let locale = Locale::from_code(lang);
+        let total_rows = self.batch.num_rows();
+        let mut null_rates = BTreeMap::new();
+
+        for (idx, field) in self.batch.schema().fields().iter().enumerate() {
+            let rate = if total_rows == 0 {
+                0.0
+            } else {
+                self.batch.column(idx).null_count() as f64 / total_rows as f64
+            };
+            null_rates.insert(field.name().clone(), rate);
+        }
+
+        let report = evaluate_guardrails(&GuardrailInput {
+            total_rows: total_rows as u64,
+            null_rates,
+            ..Default::default()
+        });
+
+        let null_rates_dict = PyDict::new_bound(py);
+        for (col, rate) in &report.null_rates {
+            null_rates_dict.set_item(col, *rate)?;
+        }
+
+        let warnings_list = PyList::empty_bound(py);
+        for alert in &report.warnings {
+            let w_dict = PyDict::new_bound(py);
+            w_dict.set_item("code", format!("{:?}", alert.code))?;
+            w_dict.set_item("severity", format!("{:?}", alert.severity))?;
+            w_dict.set_item("title", alert.title(locale))?;
+            w_dict.set_item("explanation", alert.plain_explanation(locale))?;
+            w_dict.set_item("recommendation", alert.recommendation(locale))?;
+            w_dict.set_item("metric_value", alert.metric_value)?;
+            w_dict.set_item("threshold", alert.threshold)?;
+            w_dict.set_item("context", alert.context.as_deref())?;
+            warnings_list.append(w_dict)?;
+        }
+
+        let dict = PyDict::new_bound(py);
+        dict.set_item("total_rows", report.total_rows)?;
+        dict.set_item("locale", locale.code())?;
+        dict.set_item("has_warnings", report.has_warnings())?;
+        dict.set_item("has_critical_alerts", report.has_critical_alerts())?;
+        dict.set_item("null_rates", null_rates_dict)?;
+        dict.set_item("warnings", warnings_list)?;
+        Ok(dict)
     }
 }
 
@@ -1511,6 +1594,171 @@ pub fn fetch(
     )
 }
 
+/// Atalho ergonômico de 1 linha para ingestão do SIM (Sistema de Informações sobre Mortalidade).
+#[pyfunction]
+#[pyo3(signature = (uf=None, year=2023, month=None, harmonize_ibge=true, assign_h3=None))]
+pub fn sim(
+    py: Python<'_>,
+    uf: Option<String>,
+    year: u16,
+    month: Option<u8>,
+    harmonize_ibge: bool,
+    assign_h3: Option<u8>,
+) -> PyResult<RecordBatchWrapper> {
+    let engine = get_global_engine()?;
+    engine.fetch(
+        py,
+        "datasus.sim",
+        uf,
+        year,
+        month,
+        harmonize_ibge,
+        assign_h3,
+        false,
+        None,
+    )
+}
+
+/// Atalho ergonômico de 1 linha para ingestão do SIH-SUS (Morbidade Hospitalar / AIH).
+#[pyfunction]
+#[pyo3(signature = (uf=None, year=2023, month=None, harmonize_ibge=true, assign_h3=None, enrich_csap=true))]
+pub fn sih(
+    py: Python<'_>,
+    uf: Option<String>,
+    year: u16,
+    month: Option<u8>,
+    harmonize_ibge: bool,
+    assign_h3: Option<u8>,
+    enrich_csap: bool,
+) -> PyResult<RecordBatchWrapper> {
+    let engine = get_global_engine()?;
+    engine.fetch(
+        py,
+        "datasus.sih",
+        uf,
+        year,
+        month,
+        harmonize_ibge,
+        assign_h3,
+        enrich_csap,
+        None,
+    )
+}
+
+/// Atalho ergonômico de 1 linha para ingestão do SISAB (Atenção Primária / e-SUS APS).
+#[pyfunction]
+#[pyo3(signature = (uf=None, year=2023, month=None, harmonize_ibge=true, assign_h3=None))]
+pub fn sisab(
+    py: Python<'_>,
+    uf: Option<String>,
+    year: u16,
+    month: Option<u8>,
+    harmonize_ibge: bool,
+    assign_h3: Option<u8>,
+) -> PyResult<RecordBatchWrapper> {
+    let engine = get_global_engine()?;
+    engine.fetch(
+        py,
+        "datasus.sisab",
+        uf,
+        year,
+        month,
+        harmonize_ibge,
+        assign_h3,
+        false,
+        None,
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo Auto-Documentado e Decodificador Semântico Trilíngue
+// ---------------------------------------------------------------------------
+
+/// Retorna metadados auto-documentados completos de uma fonte registrada (PT-BR, EN ou ES).
+#[pyfunction]
+#[pyo3(signature = (source_id, lang="pt"))]
+pub fn info<'py>(py: Python<'py>, source_id: &str, lang: &str) -> PyResult<Bound<'py, PyDict>> {
+    let locale = Locale::from_code(lang);
+    let catalog =
+        core_source_info(source_id).map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
+
+    let dict = PyDict::new_bound(py);
+    dict.set_item("id", &catalog.id)?;
+    dict.set_item("display_name", &catalog.display_name)?;
+    dict.set_item("agency", &catalog.agency)?;
+    dict.set_item("category", &catalog.category)?;
+    dict.set_item("maturity", &catalog.maturity)?;
+    dict.set_item("temporal_resolution", &catalog.temporal_resolution)?;
+    dict.set_item("spatial_resolution", &catalog.spatial_resolution)?;
+    dict.set_item("supported_years_start", catalog.supported_years_start)?;
+    dict.set_item("supported_years_end", catalog.supported_years_end)?;
+    dict.set_item("caveats", catalog.caveats(locale))?;
+    dict.set_item("caveats_pt", &catalog.caveats_pt)?;
+    dict.set_item("caveats_en", &catalog.caveats_en)?;
+    dict.set_item("caveats_es", &catalog.caveats_es)?;
+    dict.set_item("citation", &catalog.citation)?;
+    Ok(dict)
+}
+
+/// Lista as variáveis do schema canônico Arrow de uma fonte com descrições localizadas.
+#[pyfunction]
+#[pyo3(signature = (source_id, lang="pt"))]
+pub fn variables<'py>(
+    py: Python<'py>,
+    source_id: &str,
+    lang: &str,
+) -> PyResult<Bound<'py, PyList>> {
+    let locale = Locale::from_code(lang);
+    let vars = core_source_variables(source_id)
+        .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
+
+    let list = PyList::empty_bound(py);
+    for var in &vars {
+        let d = PyDict::new_bound(py);
+        d.set_item("name", &var.name)?;
+        d.set_item("canonical_name", &var.canonical_name)?;
+        d.set_item("arrow_type", &var.arrow_type)?;
+        d.set_item("description", var.description(locale))?;
+        d.set_item("nullable", var.nullable)?;
+        list.append(d)?;
+    }
+    Ok(list)
+}
+
+/// Retorna o dicionário controlado oficial de uma variável categórica (PT-BR, EN ou ES).
+#[pyfunction]
+#[pyo3(signature = (source_id, column, lang="pt"))]
+pub fn dictionary<'py>(
+    py: Python<'py>,
+    source_id: &str,
+    column: &str,
+    lang: &str,
+) -> PyResult<Bound<'py, PyList>> {
+    let locale = Locale::from_code(lang);
+    let entries = core_source_dictionary(source_id, column)
+        .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
+
+    let list = PyList::empty_bound(py);
+    for entry in &entries {
+        let d = PyDict::new_bound(py);
+        d.set_item("code", &entry.code)?;
+        d.set_item("label", entry.label(locale))?;
+        d.set_item("label_pt", &entry.label_pt)?;
+        d.set_item("label_en", &entry.label_en)?;
+        d.set_item("label_es", &entry.label_es)?;
+        list.append(d)?;
+    }
+    Ok(list)
+}
+
+/// Decodifica um código categórico bruto do SUS (`SEXO`, `RACACOR`, `ESC`, `CAR_INT`, `EVOLUCAO`, `CS_GESTANT`).
+#[pyfunction]
+#[pyo3(signature = (column, code, lang="pt"))]
+pub fn decode_label(column: &str, code: &str, lang: &str) -> Option<String> {
+    let locale = Locale::from_code(lang);
+    core_decode_sus_label(column, code, locale).map(str::to_string)
+}
+
 /// Diagnóstico do ambiente Python: verifica a disponibilidade das bibliotecas 'pyarrow', 'polars', 'pandas' e 'torch'.
 #[pyfunction]
 pub fn check_environment<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
@@ -1588,8 +1836,17 @@ fn brhealth(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(map_atc_to_rxnorm, m)?)?;
     m.add_function(wrap_pyfunction!(compute_roi, m)?)?;
 
-    // Ingestão Top-Level
+    // Ingestão Top-Level e Atalhos Ergonômicos
     m.add_function(wrap_pyfunction!(fetch, m)?)?;
+    m.add_function(wrap_pyfunction!(sim, m)?)?;
+    m.add_function(wrap_pyfunction!(sih, m)?)?;
+    m.add_function(wrap_pyfunction!(sisab, m)?)?;
+
+    // Catálogo Auto-Documentado e Decodificação Semântica Trilíngue
+    m.add_function(wrap_pyfunction!(info, m)?)?;
+    m.add_function(wrap_pyfunction!(variables, m)?)?;
+    m.add_function(wrap_pyfunction!(dictionary, m)?)?;
+    m.add_function(wrap_pyfunction!(decode_label, m)?)?;
 
     // Classes & Accessors
     m.add_class::<Engine>()?;

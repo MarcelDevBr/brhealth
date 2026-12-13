@@ -64,3 +64,21 @@ Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
 
 ### [2026-12-13 14:46 UTC] `coordenador` — Integração Sprint 2 — 🟢 Concluído
 - **Gate integrado:** Detectado teste cross-crate `test_python_engine_initialization_and_methods` esperando `26` fontes (atualizado para `27` + assert `datasus.sisab`). Após ajuste, **100% dos 6 crates** (`fmt`, `clippy -D warnings`, `cargo test --workspace`, `cargo test --workspace --doc`) passaram sem erros ou avisos.
+
+### [2026-12-13 14:52 UTC] `parquet-mirror-healthtech-agent` — Sprint 3 (Espelho `brhealth-data`, TUSS/TISS/ANS & HL7 FHIR/RNDS) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `.github/workflows/brhealth-data-mirror.yml` (novo — pipeline mensal `.dbc` → Parquet + manifesto SHA-256 + upload opcional R2/S3/HuggingFace)
+  - `crates/brhealth-core/src/domain/transforms/supplementary.rs` (novo — validadores TUSS 8 dígitos + grupos trilíngues, ANS 6 dígitos e TISS)
+  - `crates/brhealth-core/src/domain/transforms/fhir.rs` (novo — `FhirPatient`, `FhirCondition` com extensão CSAP, `FhirEncounter`, `FhirProcedure` SIGTAP/TUSS com perfis oficiais RNDS)
+  - `crates/brhealth-core/src/domain/transforms/mod.rs`
+- **Gate de verificação:** 14 unit/`proptest` + 9 doc-tests novos · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 14:53 UTC] `dx-sql-r-agent` — Sprint 3 (Superset DX, 4 Verbos, Rótulos `PT/EN/ES` & Esqueleto `brhealth-r`) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-core/src/domain/catalog.rs` (novo — `source_info`, `source_variables`, `source_dictionary` + `decode_sus_label` trilíngue para todas as 27 fontes) + `domain/mod.rs`
+  - `crates/brhealth-python/src/lib.rs`, `brhealth.pyi`, `tests/test_python_module.rs` (API 1-linha `sim`/`sih`/`sisab`, 4 verbos `info`/`variables`/`dictionary`/`decode_label`, `missing_values()`/`quality_report()` no `RecordBatchWrapper` e fix de resiliência de cache em `test_python_cache_manager`)
+  - `crates/brhealth-r/` (novo — pacote R/`extendr` standalone com `DESCRIPTION`, `NAMESPACE`, `R/brhealth.R`, `src/rust/` e `README.md`)
+- **Gate de verificação:** 5 unit + 4 doc-tests em `catalog.rs` + 16/16 testes Python PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 14:54 UTC] `coordenador` — Integração Sprint 3 — 🟢 Concluído
+- **Gate integrado:** **1ª tentativa 100% verde** nos 6 crates (`fmt`, `clippy -D warnings` = 0, 136 unit + 43 integration + 36 doc-tests em `core` + 7 MCP + 5 CLI + 10 FFI + 2 JNI + 16 Python = 100% PASS, zero conflitos entre agentes).

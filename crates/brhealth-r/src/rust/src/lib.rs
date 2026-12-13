@@ -1,0 +1,235 @@
+// Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+// Licensed under the GNU Affero General Public License v3 (AGPLv3)
+// or a commercial license agreement directly with the author.
+
+//! Bindings nativos para R via `extendr-api`, conectando o núcleo analítico
+//! `brhealth-core` (Hexagonal DOD + Apache Arrow) ao ecossistema R/Bioconductor.
+
+use std::collections::HashMap;
+
+use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
+use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::domain::catalog::{
+    source_dictionary as core_source_dictionary, source_info as core_source_info,
+    source_variables as core_source_variables,
+};
+use brhealth_core::domain::i18n::Locale;
+use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
+use brhealth_core::domain::transforms::ibge::validate_ibge_code as core_validate_ibge;
+use brhealth_core::domain::transforms::validators::validate_cns as core_validate_cns;
+use extendr_api::prelude::*;
+use serde::Serialize;
+
+#[derive(Serialize)]
+struct LocalizedSourceInfo<'a> {
+    id: &'a str,
+    display_name: &'a str,
+    agency: &'a str,
+    category: &'a str,
+    maturity: &'a str,
+    temporal_resolution: &'a str,
+    spatial_resolution: &'a str,
+    supported_years_start: u16,
+    supported_years_end: u16,
+    caveats: &'a str,
+    citation: &'a str,
+}
+
+#[derive(Serialize)]
+struct LocalizedVariable<'a> {
+    name: &'a str,
+    canonical_name: &'a str,
+    arrow_type: &'a str,
+    description: &'a str,
+    nullable: bool,
+}
+
+#[derive(Serialize)]
+struct LocalizedDictionaryEntry<'a> {
+    code: &'a str,
+    label: &'a str,
+    label_pt: &'a str,
+    label_en: &'a str,
+    label_es: &'a str,
+}
+
+#[derive(Serialize)]
+struct FetchSummary {
+    source_id: String,
+    year: u16,
+    num_batches: usize,
+    total_rows: usize,
+    columns: Vec<String>,
+    fair_manifest_json: String,
+}
+
+/// Retorna metadados auto-documentados de uma fonte em JSON localizado.
+#[extendr]
+fn source_info_json(source_id: &str, lang: &str) -> Result<String> {
+    let locale = Locale::from_code(lang);
+    let info = core_source_info(source_id).map_err(|e| Error::Other(e.to_string()))?;
+    let payload = LocalizedSourceInfo {
+        id: &info.id,
+        display_name: &info.display_name,
+        agency: &info.agency,
+        category: &info.category,
+        maturity: &info.maturity,
+        temporal_resolution: &info.temporal_resolution,
+        spatial_resolution: &info.spatial_resolution,
+        supported_years_start: info.supported_years_start,
+        supported_years_end: info.supported_years_end,
+        caveats: info.caveats(locale),
+        citation: &info.citation,
+    };
+    serde_json::to_string(&payload).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Retorna o schema de variáveis canônicas de uma fonte em JSON localizado.
+#[extendr]
+fn source_variables_json(source_id: &str, lang: &str) -> Result<String> {
+    let locale = Locale::from_code(lang);
+    let vars = core_source_variables(source_id).map_err(|e| Error::Other(e.to_string()))?;
+    let payload: Vec<LocalizedVariable<'_>> = vars
+        .iter()
+        .map(|v| LocalizedVariable {
+            name: &v.name,
+            canonical_name: &v.canonical_name,
+            arrow_type: &v.arrow_type,
+            description: v.description(locale),
+            nullable: v.nullable,
+        })
+        .collect();
+    serde_json::to_string(&payload).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Retorna o dicionário controlado oficial de uma variável em JSON localizado.
+#[extendr]
+fn source_dictionary_json(source_id: &str, column: &str, lang: &str) -> Result<String> {
+    let locale = Locale::from_code(lang);
+    let entries =
+        core_source_dictionary(source_id, column).map_err(|e| Error::Other(e.to_string()))?;
+    let payload: Vec<LocalizedDictionaryEntry<'_>> = entries
+        .iter()
+        .map(|e| LocalizedDictionaryEntry {
+            code: &e.code,
+            label: e.label(locale),
+            label_pt: &e.label_pt,
+            label_en: &e.label_en,
+            label_es: &e.label_es,
+        })
+        .collect();
+    serde_json::to_string(&payload).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Executa o pipeline completo para uma fonte registrada e retorna resumo estruturado + manifesto FAIR.
+#[extendr]
+fn fetch_source_json(
+    source_id: &str,
+    uf: &str,
+    year: i32,
+    month: i32,
+    harmonize_ibge: bool,
+    enrich_csap: bool,
+) -> Result<String> {
+    let year_u16 = u16::try_from(year)
+        .map_err(|_| Error::Other(format!("Ano inválido para consulta: {year}")))?;
+    let month_opt = if month > 0 {
+        Some(
+            u8::try_from(month)
+                .map_err(|_| Error::Other(format!("Mês inválido para consulta: {month}")))?,
+        )
+    } else {
+        None
+    };
+    let jurisdiction = if uf.trim().is_empty() {
+        None
+    } else {
+        Some(uf.trim().to_string())
+    };
+
+    let rt = tokio::runtime::Runtime::new()
+        .map_err(|e| Error::Other(format!("Falha ao inicializar runtime Tokio: {e}")))?;
+    let app = BRHealthApplicationService::standard_in_memory()
+        .map_err(|e| Error::Other(e.to_string()))?;
+
+    let params = DataQueryParams {
+        scope: GeographicScope::National {
+            iso_3166_alpha3: "BRA".into(),
+        },
+        jurisdiction_code: jurisdiction,
+        year: year_u16,
+        month: month_opt,
+        extra_filters: HashMap::new(),
+        as_of_snapshot: None,
+    };
+    let options = PipelineExecutionOptions {
+        harmonize_ibge,
+        assign_h3_resolution: None,
+        h3_coord_columns: None,
+        enrich_csap,
+        reference_population: None,
+        persist_to_cache: false,
+        cache_base_path: None,
+        custom_steps: Vec::new(),
+    };
+
+    let result = rt
+        .block_on(async { app.execute_full_pipeline(source_id, &params, &options).await })
+        .map_err(|e| Error::Other(e.to_string()))?;
+
+    let total_rows: usize = result.batches.iter().map(|b| b.num_rows()).sum();
+    let columns: Vec<String> = result
+        .batches
+        .first()
+        .map(|b| {
+            b.schema()
+                .fields()
+                .iter()
+                .map(|f| f.name().clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    let fair_manifest_json = result
+        .manifest
+        .to_json()
+        .map_err(|e| Error::Other(e.to_string()))?;
+
+    let summary = FetchSummary {
+        source_id: source_id.to_string(),
+        year: year_u16,
+        num_batches: result.batches.len(),
+        total_rows,
+        columns,
+        fair_manifest_json,
+    };
+    serde_json::to_string(&summary).map_err(|e| Error::Other(e.to_string()))
+}
+
+/// Verifica se um código CID-10 pertence à Lista Brasileira de CSAP (Portaria MS/SAS 221/2008).
+#[extendr]
+fn is_csap_r(cid: &str) -> bool {
+    core_is_csap(cid)
+}
+
+/// Valida um código municipal do IBGE (6 ou 7 dígitos, Luhn Módulo 10).
+#[extendr]
+fn validate_ibge_r(code: &str) -> bool {
+    core_validate_ibge(code)
+}
+
+/// Valida um número do Cartão Nacional de Saúde (CNS, 15 dígitos, Módulo 11).
+#[extendr]
+fn validate_cns_r(code: &str) -> bool {
+    core_validate_cns(code).is_ok()
+}
+
+extendr_module! {
+    mod brhealth;
+    fn source_info_json;
+    fn source_variables_json;
+    fn source_dictionary_json;
+    fn fetch_source_json;
+    fn is_csap_r;
+    fn validate_ibge_r;
+    fn validate_cns_r;
+}

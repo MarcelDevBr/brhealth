@@ -1,0 +1,232 @@
+# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Licensed under the GNU Affero General Public License v3 (AGPLv3)
+# or a commercial license agreement directly with the author.
+
+name: BRHealth Monthly Parquet Mirror
+
+on:
+  schedule:
+    # Runs at 04:00 UTC on the 5th day of every month (after DATASUS consolidation)
+    - cron: "0 4 5 * *"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Fonte oficial BRHealth (ex: datasus.sim, datasus.sih, datasus.sinasc)"
+        required: true
+        default: "datasus.sim"
+        type: string
+      uf:
+        description: "Sigla da Unidade Federativa (ex: AC, SP, RJ)"
+        required: true
+        default: "AC"
+        type: string
+      year:
+        description: "Ano de competência dos dados (ex: 2023)"
+        required: true
+        default: "2023"
+        type: string
+      month:
+        description: "Mês de competência opcional (1-12; deixe vazio para extração anual)"
+        required: false
+        default: ""
+        type: string
+      enrich_csap:
+        description: "Habilitar enriquecimento CSAP (Portaria MS/SAS nº 221/2008)"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: brhealth-data-mirror-${{ github.event.inputs.source || 'scheduled' }}-${{ github.event.inputs.uf || 'AC' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mirror-parquet:
+    name: Fetch, Export Parquet & Generate FAIR SHA-256 Manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build brhealth-cli (Release)
+        run: cargo build --release -p brhealth-cli
+
+      - name: Resolve Mirror Parameters
+        id: params
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="${{ inputs.source || 'datasus.sim' }}"
+          UF="${{ inputs.uf || 'AC' }}"
+          if [ -n "${{ inputs.year }}" ]; then
+            YEAR="${{ inputs.year }}"
+          else
+            # Default to previous calendar year on scheduled monthly runs
+            YEAR="$(( $(date -u +%Y) - 1 ))"
+          fi
+          MONTH="${{ inputs.month || '' }}"
+          ENRICH_CSAP="${{ inputs.enrich_csap != '' && inputs.enrich_csap || 'true' }}"
+
+          SAFE_SOURCE="$(echo "${SOURCE}" | tr '.' '_')"
+          UF_UPPER="$(echo "${UF}" | tr '[:lower:]' '[:upper:]')"
+          if [ -n "${MONTH}" ]; then
+            MONTH_PADDED="$(printf '%02d' "${MONTH}")"
+            BASENAME="${SAFE_SOURCE}_${UF_UPPER}_${YEAR}_${MONTH_PADDED}"
+          else
+            BASENAME="${SAFE_SOURCE}_${UF_UPPER}_${YEAR}"
+          fi
+
+          echo "source=${SOURCE}" >> "$GITHUB_OUTPUT"
+          echo "uf=${UF_UPPER}" >> "$GITHUB_OUTPUT"
+          echo "year=${YEAR}" >> "$GITHUB_OUTPUT"
+          echo "month=${MONTH}" >> "$GITHUB_OUTPUT"
+          echo "enrich_csap=${ENRICH_CSAP}" >> "$GITHUB_OUTPUT"
+          echo "basename=${BASENAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Public Health Dataset and Export Parquet
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p mirror-out
+          OUT_FILE="mirror-out/${{ steps.params.outputs.basename }}.parquet"
+
+          CMD=(
+            ./target/release/brhealth fetch
+            --source "${{ steps.params.outputs.source }}"
+            --uf "${{ steps.params.outputs.uf }}"
+            --year "${{ steps.params.outputs.year }}"
+            --out-parquet "${OUT_FILE}"
+          )
+
+          if [ -n "${{ steps.params.outputs.month }}" ]; then
+            CMD+=(--month "${{ steps.params.outputs.month }}")
+          fi
+
+          if [ "${{ steps.params.outputs.enrich_csap }}" = "true" ]; then
+            CMD+=(--enrich-csap)
+          fi
+
+          echo "Executing: ${CMD[*]}"
+          "${CMD[@]}"
+
+      - name: Generate Deterministic SHA-256 Manifest & FAIR JSON Index
+        shell: bash
+        run: |
+          set -euo pipefail
+          PARQUET_NAME="${{ steps.params.outputs.basename }}.parquet"
+          PARQUET_PATH="mirror-out/${PARQUET_NAME}"
+
+          if [ ! -f "${PARQUET_PATH}" ]; then
+            echo "Parquet file was not produced at ${PARQUET_PATH}" >&2
+            exit 1
+          fi
+
+          (
+            cd mirror-out
+            LC_ALL=C sha256sum "${PARQUET_NAME}" > manifest.sha256
+          )
+
+          SHA256_HASH="$(awk '{print $1}' mirror-out/manifest.sha256)"
+          BYTE_SIZE="$(stat -c%s "${PARQUET_PATH}")"
+          GENERATED_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          MONTH_VAL="${{ steps.params.outputs.month }}"
+          if [ -n "${MONTH_VAL}" ]; then
+            MONTH_JSON="${MONTH_VAL}"
+          else
+            MONTH_JSON="null"
+          fi
+
+          cat > mirror-out/index.json <<EOF
+          {
+            "schema_version": "1.0",
+            "generator": "brhealth-cli",
+            "license": "AGPL-3.0-or-later",
+            "generated_utc": "${GENERATED_UTC}",
+            "artifacts": [
+              {
+                "source": "${{ steps.params.outputs.source }}",
+                "uf": "${{ steps.params.outputs.uf }}",
+                "year": ${{ steps.params.outputs.year }},
+                "month": ${MONTH_JSON},
+                "enrich_csap": ${{ steps.params.outputs.enrich_csap }},
+                "filename": "${PARQUET_NAME}",
+                "sha256": "${SHA256_HASH}",
+                "size_bytes": ${BYTE_SIZE}
+              }
+            ]
+          }
+          EOF
+
+          echo "=== manifest.sha256 ==="
+          cat mirror-out/manifest.sha256
+          echo "=== index.json ==="
+          cat mirror-out/index.json
+
+      - name: Upload Mirror Parquet & Manifest Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: brhealth-mirror-${{ steps.params.outputs.basename }}
+          path: mirror-out/
+          retention-days: 90
+          if-no-files-found: error
+
+      # -----------------------------------------------------------------------
+      # OPTIONAL PUBLISH TARGET 1: S3-Compatible / Cloudflare R2 Mirror
+      # Configure repository secrets to enable automatic publication:
+      #   - R2_ACCESS_KEY_ID
+      #   - R2_SECRET_ACCESS_KEY
+      #   - R2_BUCKET (e.g. s3://brhealth-public-mirror/parquet)
+      #   - R2_ENDPOINT_URL (optional; required for Cloudflare R2)
+      # Guarded by secrets so CI never fails when credentials are absent.
+      # -----------------------------------------------------------------------
+      - name: Publish to S3 / Cloudflare R2 (Optional)
+        if: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SYNC_ARGS=(s3 sync mirror-out/ "${R2_BUCKET}/${{ steps.params.outputs.year }}/" --no-progress)
+          if [ -n "${R2_ENDPOINT_URL}" ]; then
+            SYNC_ARGS+=(--endpoint-url "${R2_ENDPOINT_URL}")
+          fi
+          aws "${SYNC_ARGS[@]}"
+
+      # -----------------------------------------------------------------------
+      # OPTIONAL PUBLISH TARGET 2: HuggingFace Datasets Mirror
+      # Configure repository secrets to enable automatic publication:
+      #   - HF_TOKEN (write token)
+      #   - HF_DATASET_REPO (e.g. brhealth/datasus-parquet-mirror)
+      # Guarded by secrets so CI never fails when credentials are absent.
+      # -----------------------------------------------------------------------
+      - name: Publish to HuggingFace Datasets (Optional)
+        if: ${{ secrets.HF_TOKEN != '' && secrets.HF_DATASET_REPO != '' }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --upgrade huggingface_hub
+          huggingface-cli upload \
+            "${HF_DATASET_REPO}" \
+            mirror-out/ \
+            "data/${{ steps.params.outputs.year }}/${{ steps.params.outputs.basename }}" \
+            --repo-type dataset \
+            --commit-message "chore(mirror): update ${{ steps.params.outputs.basename }} Parquet & SHA-256 manifest"
