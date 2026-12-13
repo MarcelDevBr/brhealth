@@ -97,3 +97,13 @@ Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
   - `docs/BENCHMARKS.md` (metodologia + números reais medidos no Ryzen 9 7900X3D)
 - **Destaques reais medidos:** `.dbc` → Arrow `RecordBatch` **8,27 ms** (~503k linhas/s; DBF→Arrow **568,55 MiB/s**), IBGE/CNS/TUSS 10k em **88,8 / 90,5 / 232,0 µs**, CSAP+Byar 10k em **436,3 µs**, Cronbach+Spearman ($N=100, k=15$) em **4,17 µs**, FHIR `Patient`+`Condition` em **3,05 µs**.
 - **Gate de verificação:** `fmt` ✅ · `clippy --benches -D warnings` (0) ✅ · `cargo bench --no-run` ✅ · dry-run dos harnesses Python/R ✅.
+
+### [2026-12-13 15:09 UTC] `epi-advanced-agent` — Sprint 5 (Bioestatística Avançada & Espacial) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-core/src/domain/analytics/epidemiology.rs` (novo — SMR + IC 95% Byar trilíngue, Mortalidade em Excesso/P-Score, Semana Epidemiológica MS/OMS/CDC MMWR) + `analytics/mod.rs`
+  - `crates/brhealth-core/src/domain/spatial/autocorrelation.rs` (novo — Suavização Bayesiana Empírica Global de Marshall + Índice de Moran Global $I$ com interpretação trilíngue) + `spatial/mod.rs`
+- **Gate de verificação:** 154/154 lib tests + 43/43 doc-tests (incl. 5 novas suítes `proptest`) PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 15:09 UTC] `scientific-qa-agent` — Sprint 5 (Auditoria Formal & Catálogo das 27 Bases) — 🟢 Concluído
+- **Arquivos tocados:** `docs/academic/QA_AUDIT_REPORT.md` (novo) e `docs/CATALOGO_BASES.md` (novo — 27 fontes + exemplos Python/R/CLI/MCP + dicionários SUS `PT/EN/ES`).
+- **Achados da auditoria (106 arquivos `.rs`, 27.664 LOC, 6 crates):** **0 `.unwrap()` / `.expect()` / `panic!` em produção** ✅ · **106/106 (100%) cabeçalhos AGPLv3** ✅ · 29/30 módulos de domínio puros sem I/O (1 achado LOW `QA-HEX-001` em `domain/registry.rs` usando `std::fs`).

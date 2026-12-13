@@ -9,9 +9,9 @@
 
 ## 1. Resumo da Sprint Atual
 
-- **Sprint Ativa:** `Sprint 4 — Modularização Interna Pré-v1.0 & Benchmarks "Corrida do DATASUS"` *(pré-v1.0)*
-- **Objetivo de Produto (PO):** Eliminar arquivos monolíticos (`brhealth-python`, `brhealth-cli`) seguindo SRP/SOLID e gerar evidência reproduzível de desempenho (Criterion + scripts comparativos + `docs/BENCHMARKS.md`) para a Trilha T1 (Software Paper).
-- **Status Geral:** 🟢 **Sprint 4 Concluída (100%)** — Pronta para **Sprint 5** (**Apache DataFusion SQL** + `scientific-qa-agent` / `BRHealth Studio`)!
+- **Sprint Ativa:** `Sprint 6 (Final) — Record Linkage Local LGPD & BRHealth Studio (No-Code Web App Embutido)` *(pré-v1.0)*
+- **Objetivo de Produto (PO):** Entregar o motor de Record Linkage local (Soundex-BR, Jaro-Winkler, Fellegi-Sunter) e o **`BRHealth Studio`** No-Code trilíngue (`PT/EN/ES`) embutido em `GET /` do servidor `brhealth mcp --http` (substituto moderno do TabNet + apoio visual ao TCC/TCP).
+- **Status Geral:** 🔵 **Em Execução** *(2 agentes finais rodando em paralelo: `linkage-lgpd-agent` e `studio-nocode-agent`)*
 
 ---
 
@@ -21,13 +21,13 @@
 | :-: | :--- | :--- | :---: | :--- | :-: | :--- | :---: |
 | **1** | `core-hardening-agent` | Disponibilidade (P0) & Segurança | 🟢 Concluído | Sprint 1 entregue: `MultiProtocolTransport`, cache `month` + filtros, mirror fallback, SHA-256 real + `pipeline_steps`, DBF CP1252 | 100% | Nenhum | `97012e0` |
 | **2** | `sources-integrator-agent` | Disponibilidade & Fontes | 🟢 Concluído | Sprint 2 entregue: `CsvDecoder`, `JsonOdataDecoder`, `SourceMaturity`, `datasus.sisab` (27 fontes), zero stubs silenciosos e golden tests | 100% | Nenhum | `2f1c570` |
-| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | 🟢 Concluído | Sprint 1 entregue: `i18n.rs` (`PT/EN/ES`), `guardrails.rs` + IC 95%, `validators.rs` (CNS/CNES/CBO/CRM/COREN), `survey.rs` (TCC/Cronbach) | 100% | Nenhum | `97012e0` |
-| **4** | `mcp-server-agent` | IA (`Gemini`/`ChatGPT`) | 🟢 Concluído | Sprint 2 entregue: `crates/brhealth-mcp` unificado (`--stdio` + `--http` `/mcp`, `/api/v1/health`, `/receipt/{id}`) + 6 Travas Anti-Alucinação + Tool TCC | 100% | Nenhum | `2f1c570` |
-| **5** | `benchmark-rival-agent` | Desempenho | 🟢 Concluído | Sprint 4 entregue: Criterion `core_benchmarks.rs` (~503k linhas/s `.dbc`→Arrow) + `benchmarks/` ("Corrida do DATASUS") + `docs/BENCHMARKS.md` | 100% | Nenhum | *Sprint 4* |
-| **6** | `scientific-qa-agent` | Qualidade & Rigor | ⚪ Ocioso | Auditoria contínua (zero `unwrap`, Hexagonal DOD, LaTeX, `proptest`) | 0% | Nenhum | — |
+| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | 🔵 Em Execução | Sprint 6: `linkage.rs` (Record Linkage Local LGPD: Soundex-BR, Jaro-Winkler, Fellegi-Sunter) | 10% | Nenhum (paralelo com Studio) | *Sprint 5* |
+| **4** | `mcp-server-agent` | IA (`Gemini`/`ChatGPT`) | 🔵 Em Execução | Sprint 6: **`BRHealth Studio`** No-Code trilíngue (`GET /` em `brhealth-mcp` com CSAP/ROI, APVP/OMS, TCC/Cronbach e Validadores) | 10% | Nenhum (paralelo com Linkage) | `2f1c570` |
+| **5** | `benchmark-rival-agent` | Desempenho | 🟢 Concluído | Sprint 4 entregue: Criterion `core_benchmarks.rs` (~503k linhas/s `.dbc`→Arrow) + `benchmarks/` ("Corrida do DATASUS") + `docs/BENCHMARKS.md` | 100% | Nenhum | `a6df7b7` |
+| **6** | `scientific-qa-agent` | Qualidade & Rigor | 🟢 Concluído | Sprint 5 entregue: Auditoria formal dos 6 crates (`QA_AUDIT_REPORT.md`: 0 `unwrap` em produção!) + `docs/CATALOGO_BASES.md` (27 bases) | 100% | Nenhum | *Sprint 5* |
 | **7** | `dx-sql-r-agent` | Superset DX / SQL / R | 🟢 Concluído | Sprint 3 entregue: `domain/catalog.rs` (4 verbos + rótulos `PT/EN/ES`), API 1-linha Python + `missing_values`/`quality_report`, esqueleto `brhealth-r` | 100% | Nenhum | `559d2a7` |
 | **8** | `parquet-mirror-healthtech-agent` | Espelho & Comercial | 🟢 Concluído | Sprint 3 entregue: workflow `brhealth-data-mirror.yml` + `supplementary.rs` (TUSS/TISS/ANS) + `fhir.rs` (HL7 FHIR R4 / RNDS) | 100% | Nenhum | `559d2a7` |
-| **9** | `internal-refactor-agent` | Arquitetura Interna | 🟢 Concluído | Sprint 4 entregue: `brhealth-python/src/` (1.865→5 módulos) e `brhealth-cli/src/` (771→3 módulos) sob SRP, zero `unwrap()` | 100% | Nenhum | *Sprint 4* |
+| **9** | `internal-refactor-agent` | Arquitetura Interna | 🟢 Concluído | Sprint 4 entregue: `brhealth-python/src/` (1.865→5 módulos) e `brhealth-cli/src/` (771→3 módulos) sob SRP, zero `unwrap()` | 100% | Nenhum | `a6df7b7` |
 
 **Legenda de Status:** ⚪ Ocioso · 🟠 Aguardando OK do PO · 🔵 Em Execução · 🧪 Testando · 🟢 Concluído (Push feito) · 🔴 Bloqueado
 
@@ -58,7 +58,8 @@
 | 2026-12-13 | `core-hardening-agent` + `epi-guardrails-agent` | **Sprint 1:** Blindagem P0 (`MultiProtocolTransport`, cache `month`/filtros, mirror, SHA-256, CP1252) + Domínio (`i18n`, `guardrails` + IC 95%, `validators` CNS/CNES/CBO/CRM/COREN, `survey` TCC/Cronbach) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (100%) ✅ | `97012e0` |
 | 2026-12-13 | `mcp-server-agent` + `sources-integrator-agent` | **Sprint 2:** `crates/brhealth-mcp` Dual-Mode (`stdio` + `Streamable HTTP` + `/receipt/{id}` + 6 tools trilíngues + TCC) + `CsvDecoder`/`JsonOdataDecoder` + `datasus.sisab` (27 fontes) + `SourceMaturity` + golden tests | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (6 crates 100%) ✅ | `2f1c570` |
 | 2026-12-13 | `dx-sql-r-agent` + `parquet-mirror-healthtech-agent` | **Sprint 3:** `domain/catalog.rs` (4 verbos + rótulos `PT/EN/ES`), API 1-linha Python + `missing_values`/`quality_report`, `crates/brhealth-r`, `brhealth-data-mirror.yml`, `supplementary.rs` (TUSS/TISS/ANS) e `fhir.rs` (HL7 FHIR R4/RNDS) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (6 crates, 36 doc-tests 100%) ✅ | `559d2a7` |
-| 2026-12-13 | `internal-refactor-agent` + `benchmark-rival-agent` | **Sprint 4:** Modularização SRP (`brhealth-python` 5 mód., `brhealth-cli` 3 mód.) + Criterion benchmarks reais (~503k linhas/s `.dbc`→Arrow) + suíte `benchmarks/` + `docs/BENCHMARKS.md` | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` + `bench` (6 crates 100%) ✅ | *(push atual)* |
+| 2026-12-13 | `internal-refactor-agent` + `benchmark-rival-agent` | **Sprint 4:** Modularização SRP (`brhealth-python` 5 mód., `brhealth-cli` 3 mód.) + Criterion benchmarks reais (~503k linhas/s `.dbc`→Arrow) + suíte `benchmarks/` + `docs/BENCHMARKS.md` | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` + `bench` (6 crates 100%) ✅ | `a6df7b7` |
+| 2026-12-13 | `epi-advanced-agent` + `scientific-qa-agent` | **Sprint 5:** Bioestatística Avançada (`epidemiology.rs`: SMR/Excesso/Semana Epi; `autocorrelation.rs`: Bayesiano Empírico/Moran's I) + Auditoria QA (`0 unwrap` em 106 `.rs`) + `docs/CATALOGO_BASES.md` (27 bases) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (43 doc-tests, 6 crates 100%) ✅ | *(push atual)* |
 
 ---
 

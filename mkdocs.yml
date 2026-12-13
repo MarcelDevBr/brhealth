@@ -102,6 +102,8 @@ nav:
       - 🎓 Diário Científico (Pesquisa): academic/RESEARCH_LOG.md
       - 🧩 Framework Multi-Agente (Lições): academic/AGENTIC_FRAMEWORK_PLAYBOOK.md
       - 🏎️ Benchmarks (Corrida DATASUS): BENCHMARKS.md
+      - 📚 Catálogo das 27 Bases: CATALOGO_BASES.md
+      - 🔬 Relatório de Auditoria QA: academic/QA_AUDIT_REPORT.md
   - 🤖 IA, MCP & Agentes:
       - 🎮 Playbook Antigravity: ai/ANTIGRAVITY_DEV_PLAYBOOK.md
       - 🐝 Agentes Independentes: ai/AGENTES_INDEPENDENTES.md

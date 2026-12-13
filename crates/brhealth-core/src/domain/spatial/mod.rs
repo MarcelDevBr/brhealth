@@ -4,6 +4,7 @@
 
 //! Módulo de computação espacial discreta e georreferenciamento de eventos de saúde.
 
+pub mod autocorrelation;
 pub mod h3;
 pub mod join;
 pub mod s2;
