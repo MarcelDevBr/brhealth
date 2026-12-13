@@ -654,10 +654,24 @@ mod tests {
         f_chik.insert("disease".to_string(), "CHIK".to_string());
 
         let snap_deng = store
-            .save_batch_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_deng), &batch_deng)
+            .save_batch_partitioned(
+                "datasus.sinan",
+                "SP",
+                2023,
+                None,
+                Some(&f_deng),
+                &batch_deng,
+            )
             .unwrap();
         let snap_chik = store
-            .save_batch_partitioned("datasus.sinan", "SP", 2023, None, Some(&f_chik), &batch_chik)
+            .save_batch_partitioned(
+                "datasus.sinan",
+                "SP",
+                2023,
+                None,
+                Some(&f_chik),
+                &batch_chik,
+            )
             .unwrap();
 
         assert_ne!(snap_deng.filter_hash, snap_chik.filter_hash);

@@ -213,13 +213,7 @@ impl BRHealthApplicationService {
             } else {
                 // 2. Cache miss: Ingestão remota com fallback resiliente em espelhos (mirrors)
                 match self.execute_query(source_id, params).await {
-                    Ok(batches) => (
-                        batches,
-                        DataFreshness::Fresh,
-                        locator.clone(),
-                        None,
-                        false,
-                    ),
+                    Ok(batches) => (batches, DataFreshness::Fresh, locator.clone(), None, false),
                     Err(primary_err) => {
                         let mut mirror_result: Option<(Vec<RecordBatch>, String, String)> = None;
                         for (idx, mirror_uri) in mirror_uris.iter().enumerate() {
@@ -237,13 +231,13 @@ impl BRHealthApplicationService {
                                 );
                                 let mirror_sha256 = compute_sha256(&bytes);
                                 let dbf_decoder = crate::decoders::dbf::DbfDecoder::new();
-                                let decoded_batch = match self.context.decompressor.decompress(&bytes)
-                                {
-                                    Ok(decompressed) => {
-                                        dbf_decoder.decode_to_record_batch(&decompressed)
-                                    }
-                                    Err(_) => dbf_decoder.decode_to_record_batch(&bytes),
-                                };
+                                let decoded_batch =
+                                    match self.context.decompressor.decompress(&bytes) {
+                                        Ok(decompressed) => {
+                                            dbf_decoder.decode_to_record_batch(&decompressed)
+                                        }
+                                        Err(_) => dbf_decoder.decode_to_record_batch(&bytes),
+                                    };
 
                                 if let Ok(raw_batch) = decoded_batch {
                                     mirror_result =
@@ -566,4 +560,39 @@ impl GlobalHarmonizationPort for BRHealthApplicationService {
     fn map_icd10_to_icd11(&self, icd10_code: &str) -> Option<String> {
         self.ontology_harmonizer.map_icd10_to_icd11(icd10_code)
     }
+}
+
+/// Verifica se uma string possui o formato exato de um hash SHA-256 em hexadecimal (64 dígitos hex).
+fn is_valid_sha256_hex(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Calcula o hash criptográfico SHA-256 determinístico sobre a serialização Arrow IPC de uma coleção de `RecordBatch`.
+fn compute_batches_sha256(batches: &[RecordBatch]) -> Result<String, PortError> {
+    use arrow::ipc::writer::StreamWriter;
+    use sha2::{Digest, Sha256};
+
+    let mut hasher = Sha256::new();
+    for batch in batches {
+        let mut buffer = Vec::new();
+        {
+            let mut writer = StreamWriter::try_new(&mut buffer, &batch.schema()).map_err(|e| {
+                PortError::TabularDecodeError(format!(
+                    "Falha ao inicializar stream Arrow IPC para SHA-256: {e}"
+                ))
+            })?;
+            writer.write(batch).map_err(|e| {
+                PortError::TabularDecodeError(format!(
+                    "Falha ao gravar lote Arrow IPC para SHA-256: {e}"
+                ))
+            })?;
+            writer.finish().map_err(|e| {
+                PortError::TabularDecodeError(format!(
+                    "Falha ao finalizar stream Arrow IPC para SHA-256: {e}"
+                ))
+            })?;
+        }
+        hasher.update(&buffer);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
 }

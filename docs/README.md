@@ -134,6 +134,7 @@ or a commercial license agreement directly with the author.
     - [🏆 Plano Mestre de Melhorias (5 Frentes)](ROADMAP_MELHORIAS.md): Placar competitivo, correções P0 e sprints de evolução do BRHealth.
     - [📋 Painel Executivo de Status (PO/GP/Arquiteto/SM)](STATUS_BOARD.md): Quadro ao vivo dos 9 agentes, progresso da sprint, ADRs e log de commits.
     - [🎓 Diário de Bordo Científico (Mestrado/Doutorado)](academic/RESEARCH_LOG.md): Métricas empíricas de processo, benchmarks e trilhas de publicação científica.
+    - [🧩 Framework Multi-Agente (O que Deu Certo vs. Errado)](academic/AGENTIC_FRAMEWORK_PLAYBOOK.md): Metodologia reutilizável de desenvolvimento científico com IA e retrospectiva viva de lições aprendidas.
 
 ???+ note "🤖 7. Desenvolvimento com IA, Agentes Autônomos & MCP"
     - [🎮 Playbook de Desenvolvimento com IA no Antigravity](ai/ANTIGRAVITY_DEV_PLAYBOOK.md): Como dominar Skills, Rules, Hooks, MCPs e Slash Commands (`/teamwork`, `/plan`, `/goal`, `/learn`) no projeto.
