@@ -55,4 +55,13 @@
 | Data | Agente | Entrega | Gate (`fmt`/`clippy`/`test`) | Commit |
 | :--- | :--- | :--- | :---: | :---: |
 | 2026-12-12 | *Coordenador* | Plano Mestre (6 Frentes), Matriz Superset, Hub IA/MCP, Segurança & 9 Agentes em `docs/` | Docs | `34b056b` |
-| 2026-12-13 | `core-hardening-agent` + `epi-guardrails-agent` | **Sprint 1:** Blindagem P0 (`MultiProtocolTransport`, cache `month`/filtros, mirror, SHA-256, CP1252) + Domínio (`i18n`, `guardrails` + IC 95%, `validators` CNS/CNES/CBO/CRM/COREN, `survey` TCC/Cronbach) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (100%) ✅ | *(push atual)* |
+| 2026-12-13 | `core-hardening-agent` + `epi-guardrails-agent` | **Sprint 1:** Blindagem P0 (`MultiProtocolTransport`, cache `month`/filtros, mirror, SHA-256, CP1252) + Domínio (`i18n`, `guardrails` + IC 95%, `validators` CNS/CNES/CBO/CRM/COREN, `survey` TCC/Cronbach) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (100%) ✅ | `97012e0` |
+
+---
+
+## 6. Ponto de Retomada (Próxima Sessão)
+
+- **Próxima Sprint Pronta para Aprovação (Martelo do PO):** **Sprint 2** em paralelo:
+  1. **`mcp-server-agent`:** Criar `crates/brhealth-mcp` unificado (`/mcp` Streamable HTTP + `/api/v1` + `/receipt/{id}` + `--stdio`) para testar `@BRHealth` no **Google Gemini Web**, **ChatGPT Web** e **Claude Desktop** (incluindo Tool 7 `analyze_research_survey` para TCC/TCP).
+  2. **`sources-integrator-agent`:** Decodificadores CSV/JSON reais + correção das fontes não-DATASUS (zero stubs silenciosos) + nova fonte **`datasus.sisab` (SISAB / e-SUS APS)** + golden fixtures em `test_each_source.rs`.
+- **Como retomar em qualquer chat novo:** Basta dizer *"Leia `docs/STATUS_BOARD.md` e apresente o plano da Sprint 2 para eu bater o martelo."*
