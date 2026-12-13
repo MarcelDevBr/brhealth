@@ -7,8 +7,8 @@
 //! Implementa o ciclo de vida JSON-RPC 2.0 do protocolo MCP (`2025-03-26`) sobre:
 //! - **stdio** (`run_stdio`) para uso local/offline (Claude Desktop, Antigravity, Ollama);
 //! - **Streamable HTTP** (`build_router` + `run_http`) via `axum` para uso remoto
-//!   (Google Gemini Web, ChatGPT Web), incluindo `GET /api/v1/health` e
-//!   `GET /receipt/{id}` (Recibo de Auditoria 1-Clique em HTML puro).
+//!   (Google Gemini Web, ChatGPT Web), incluindo `GET /` (`BRHealth Studio` No-Code),
+//!   `GET /api/v1/health` e `GET /receipt/{id}` (Recibo de Auditoria 1-Clique em HTML puro).
 
 use std::sync::Arc;
 
@@ -192,13 +192,21 @@ pub async fn run_stdio() -> Result<(), McpServerError> {
     Ok(())
 }
 
-/// Constrói o roteador HTTP `axum` unificado (`POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`).
+/// Interface Web No-Code `BRHealth Studio` embarcada em tempo de compilação (zero CDN / offline-first).
+const STUDIO_HTML: &str = include_str!("studio.html");
+
+/// Constrói o roteador HTTP `axum` unificado (`GET /`, `POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`).
 pub fn build_router(state: Arc<McpServerState>) -> Router {
     Router::new()
+        .route("/", get(http_studio_handler))
         .route("/mcp", post(http_mcp_handler))
         .route("/api/v1/health", get(http_health_handler))
         .route("/receipt/{id}", get(http_receipt_handler))
         .with_state(state)
+}
+
+async fn http_studio_handler() -> Html<&'static str> {
+    Html(STUDIO_HTML)
 }
 
 async fn http_mcp_handler(State(state): State<Arc<McpServerState>>, body: String) -> Response {

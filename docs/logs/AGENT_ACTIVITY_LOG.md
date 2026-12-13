@@ -107,3 +107,14 @@ Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
 ### [2026-12-13 15:09 UTC] `scientific-qa-agent` — Sprint 5 (Auditoria Formal & Catálogo das 27 Bases) — 🟢 Concluído
 - **Arquivos tocados:** `docs/academic/QA_AUDIT_REPORT.md` (novo) e `docs/CATALOGO_BASES.md` (novo — 27 fontes + exemplos Python/R/CLI/MCP + dicionários SUS `PT/EN/ES`).
 - **Achados da auditoria (106 arquivos `.rs`, 27.664 LOC, 6 crates):** **0 `.unwrap()` / `.expect()` / `panic!` em produção** ✅ · **106/106 (100%) cabeçalhos AGPLv3** ✅ · 29/30 módulos de domínio puros sem I/O (1 achado LOW `QA-HEX-001` em `domain/registry.rs` usando `std::fs`).
+
+### [2026-12-13 15:15 UTC] `linkage-lgpd-agent` — Sprint 6 (Record Linkage Local LGPD) — 🟢 Concluído
+- **Arquivos tocados:** `crates/brhealth-core/src/domain/analytics/linkage.rs` (novo — Soundex-BR, Jaro-Winkler, pseudonimização SHA-256 com salt, Fellegi-Sunter probabilístico com blocagem dupla) + `analytics/mod.rs`.
+- **Gate de verificação:** 10/10 unit + `proptest` + **47/47 doc-tests** PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 15:15 UTC] `studio-nocode-agent` — Sprint 6 (`BRHealth Studio` No-Code Embutido) — 🟢 Concluído
+- **Arquivos tocados:** `crates/brhealth-mcp/src/studio.html` (novo — app web No-Code 100% offline/LGPD, `PT-BR/EN/ES`, Modo Didático, Mostrar Código Equivalente, 4 abas vivas via `POST /mcp`: CSAP/ROI, APVP/OMS, Pesquisa TCC/TCP com Alfa de Cronbach, Validadores BR + Catálogo 27 Bases + Recibo 1-Clique), `crates/brhealth-mcp/src/server.rs` (`GET /`), `tests/test_mcp_server.rs`.
+- **Gate de verificação:** 7/7 testes MCP + HTTP end-to-end (incluindo `GET /`) PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 15:16 UTC] `coordenador` — Encerramento das 6 Sprints — 🟢 100% Concluído
+- **Resumo:** Todas as **6 Sprints** do Plano Mestre foram entregues com 12 execuções paralelas de agentes independentes, zero conflito de arquivos, 0 avisos Clippy, 0 `unwrap()` em produção e 100% dos testes passando em todos os 6 crates.

@@ -7,6 +7,7 @@
 pub mod csap;
 pub mod epidemiology;
 pub mod guardrails;
+pub mod linkage;
 pub mod mortality;
 pub mod survey;
 

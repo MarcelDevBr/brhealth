@@ -9,7 +9,7 @@
 //! - Todas as 6 ferramentas em `pt`, `en` e `es` + modo `didactic`
 //! - Política *Fail-Closed* (`DATA_UNAVAILABLE`) para ano futuro, indicador inválido e parâmetros ausentes
 //! - Supressão por $k$-anonimato LGPD ($1 \le N < 5$) em modo remoto (`remote_mode = true`)
-//! - Roteador HTTP `axum` real (`POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`)
+//! - Roteador HTTP `axum` real (`GET /`, `POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`)
 
 use std::sync::Arc;
 
@@ -543,6 +543,27 @@ async fn test_http_router_mcp_health_and_receipt_end_to_end() {
         .await
         .expect("missing receipt request");
     assert_eq!(missing_resp.status(), reqwest::StatusCode::NOT_FOUND);
+
+    // 5. GET / -> 200 text/html serving BRHealth Studio No-Code UI
+    let studio_resp = client
+        .get(format!("{base}/"))
+        .send()
+        .await
+        .expect("studio request");
+    assert_eq!(studio_resp.status(), reqwest::StatusCode::OK);
+    let content_type = studio_resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(
+        content_type.contains("text/html"),
+        "expected text/html content-type, got: {content_type}"
+    );
+    let studio_html = studio_resp.text().await.expect("studio html body");
+    assert!(studio_html.contains("<!DOCTYPE html>"));
+    assert!(studio_html.contains("BRHealth Studio"));
+    assert!(studio_html.contains("/mcp"));
 
     server_handle.abort();
 }

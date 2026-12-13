@@ -1,0 +1,1788 @@
+<!--
+  Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+  Licensed under the GNU Affero General Public License v3 (AGPLv3)
+  or a commercial license agreement directly with the author.
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("brhealth-color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>BRHealth Studio — Motor Analítico de Saúde Coletiva (No-Code)</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f4f7f8, #0b1220);
+      --surface: light-dark(#ffffff, #111a2c);
+      --surface-alt: light-dark(#f1f5f9, #182338);
+      --border: light-dark(#cbd5e1, #27344d);
+      --border-subtle: light-dark(#e2e8f0, #1f2b42);
+      --text: light-dark(#0f172a, #e2e8f0);
+      --text-muted: light-dark(#475569, #94a3b8);
+      --accent: light-dark(#0f766e, #2dd4bf);
+      --accent-strong: light-dark(#0d5f59, #14b8a6);
+      --accent-soft: light-dark(#ccfbf1, #134e4a);
+      --accent-ink: light-dark(#ffffff, #042f2e);
+      --ok-bg: light-dark(#dcfce7, #052e16);
+      --ok-text: light-dark(#166534, #86efac);
+      --warn-bg: light-dark(#fef3c7, #422006);
+      --warn-text: light-dark(#92400e, #fcd34d);
+      --err-bg: light-dark(#fee2e2, #450a0a);
+      --err-text: light-dark(#991b1b, #fca5a5);
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --shadow: light-dark(0 2px 10px rgba(15, 23, 42, 0.06), 0 4px 18px rgba(0, 0, 0, 0.35));
+      --radius: 12px;
+      --radius-sm: 8px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+    }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    /* Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: var(--shadow);
+    }
+
+    .topbar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+      flex: none;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.28rem 0.65rem;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .pill.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: transparent;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.36rem 0.65rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.34rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-chip input {
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 0.35rem 0.62rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover,
+    .toggle-chip:hover,
+    .seg-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1240px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.25rem;
+      flex: 1;
+    }
+
+    /* Accessible Tablist (single-row horizontal scroll on small viewports) */
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+      scroll-snap-type: inline proximity;
+      scrollbar-width: thin;
+    }
+
+    .tablist [role="tab"] {
+      position: relative;
+      flex: none;
+      scroll-snap-align: start;
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 0.75rem 1.05rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tablist [role="tab"]:hover {
+      color: var(--text);
+    }
+
+    .tablist [role="tab"][aria-selected="true"] {
+      color: var(--accent);
+    }
+
+    .tablist [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--accent);
+    }
+
+    /* Never put padding/borders/bg on [role="tabpanel"] itself (hidden=until-found safe) */
+    [role="tabpanel"] {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    .panel-body {
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+
+    .card h2 {
+      margin: 0 0 0.3rem;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+
+    .card .lead {
+      margin: 0 0 1rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .field .hint {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.88rem;
+    }
+
+    textarea {
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 0.22rem 0.62rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+      margin-top: 1rem;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 0;
+      background: var(--accent);
+      color: var(--accent-ink);
+      padding: 0.6rem 1.15rem;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-strong);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: progress;
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 0.54rem 0.95rem;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Result Output Area */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow);
+    }
+
+    .result-card[hidden] {
+      display: none;
+    }
+
+    .result-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 1rem;
+    }
+
+    .receipt-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .sha-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      padding: 0.28rem 0.55rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .kpi {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+    }
+
+    .kpi-label {
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 1.18rem;
+      font-weight: 800;
+      margin-top: 0.2rem;
+      word-break: break-word;
+    }
+
+    .plain-box {
+      background: var(--surface-alt);
+      border-inline-start: 4px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+    }
+
+    .didactic-box {
+      background: var(--surface-alt);
+      border: 1px dashed var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.86rem;
+    }
+
+    .didactic-box h3,
+    .guardrails-box h3,
+    .code-box h3,
+    .table-wrap h3 {
+      margin: 0 0 0.5rem;
+      font-size: 0.88rem;
+      color: var(--accent);
+    }
+
+    .guardrails-list {
+      display: grid;
+      gap: 0.55rem;
+      margin-bottom: 1rem;
+    }
+
+    .alert {
+      padding: 0.75rem 0.95rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.85rem;
+    }
+
+    .alert.warn {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .alert.err {
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    .alert.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-bottom: 1rem;
+    }
+
+    table.verified-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    table.verified-table th,
+    table.verified-table td {
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    table.verified-table th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--text-muted);
+    }
+
+    table.verified-table tr:hover td {
+      background: var(--surface-alt);
+    }
+
+    pre.code-pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 0.9rem 1rem;
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      margin: 0.35rem 0 0;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.16rem 0.52rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.err { background: var(--err-bg); color: var(--err-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .catalog-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      align-items: center;
+      margin-bottom: 0.9rem;
+    }
+
+    .catalog-toolbar input,
+    .catalog-toolbar select {
+      width: auto;
+      min-width: 190px;
+      flex: 1 1 180px;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 0.9rem 1.25rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+      .topbar-inner {
+        padding: 0.7rem 0.85rem;
+      }
+      main {
+        padding: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">BR</div>
+        <div>
+          <h1>BRHealth Studio</h1>
+          <p class="brand-sub" data-i18n="subtitle">Motor Analítico Determinístico No-Code • 100% Rust • Zero Alucinação • Offline/LGPD</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span id="health-pill" class="pill" aria-live="polite">Conectando…</span>
+
+        <div class="seg-group" role="group" aria-label="Idioma / Language">
+          <button type="button" class="seg-btn" data-lang="pt" aria-pressed="true">PT-BR</button>
+          <button type="button" class="seg-btn" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="seg-btn" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+
+        <label class="toggle-chip" title="Ativa explicações passo a passo e notas pedagógicas">
+          <input type="checkbox" id="didactic-toggle" checked />
+          <span data-i18n="didactic_label">Modo Didático</span>
+        </label>
+
+        <label class="toggle-chip" title="Exibe o trecho equivalente em Python/CLI">
+          <input type="checkbox" id="code-toggle" />
+          <span data-i18n="code_label">Código Equivalente</span>
+        </label>
+
+        <button type="button" id="theme-toggle" class="icon-btn" aria-label="Alternar tema claro/escuro">🌓</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="tablist" role="tablist" aria-label="BRHealth Studio Modules">
+      <button type="button" role="tab" id="tab-csap" aria-selected="true" tabindex="0">🏥 <span data-i18n="tab_csap">CSAP &amp; ROI APS</span></button>
+      <button type="button" role="tab" id="tab-epi" aria-selected="false" tabindex="-1">📊 <span data-i18n="tab_epi">Epidemiologia (APVP &amp; OMS)</span></button>
+      <button type="button" role="tab" id="tab-tcc" aria-selected="false" tabindex="-1">📋 <span data-i18n="tab_tcc">Pesquisa TCC / TCP</span></button>
+      <button type="button" role="tab" id="tab-val" aria-selected="false" tabindex="-1">🔍 <span data-i18n="tab_val">Validadores BR &amp; 27 Bases</span></button>
+    </div>
+
+    <!-- TAB 1: CSAP & Primary Care ROI -->
+    <section role="tabpanel" id="panel-csap" aria-labelledby="tab-csap">
+      <div class="panel-body">
+        <div class="grid-2">
+          <form class="card" id="form-csap">
+            <h2 data-i18n="csap_title">Classificador CSAP (Portaria MS/SAS 221/2008)</h2>
+            <p class="lead" data-i18n="csap_lead">Verifique se um código CID-10 pertence aos 19 grupos CSAP, valide consistência biológica (sexo/idade) e obtenha cross-mapping CID-9/CID-11/SNOMED-CT.</p>
+
+            <div class="chips" aria-label="Exemplos rápidos CID-10">
+              <button type="button" class="chip" data-cid="J45" data-sex="F" data-age="32">J45 (Asma)</button>
+              <button type="button" class="chip" data-cid="I10" data-sex="M" data-age="58">I10 (Hipertensão)</button>
+              <button type="button" class="chip" data-cid="E11" data-sex="F" data-age="64">E11 (Diabetes T2)</button>
+              <button type="button" class="chip" data-cid="O80" data-sex="M" data-age="30">O80 (Teste Sexo)</button>
+              <button type="button" class="chip" data-cid="S06.0" data-sex="M" data-age="28">S06.0 (Não-CSAP)</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="csap-cid" data-i18n="lbl_cid10">Código CID-10</label>
+                <input id="csap-cid" type="text" value="J45" placeholder="J45, I10, E11..." required />
+              </div>
+              <div class="field">
+                <label for="csap-sex" data-i18n="lbl_sex">Sexo Biológico (opcional)</label>
+                <select id="csap-sex">
+                  <option value="">—</option>
+                  <option value="F" selected>F</option>
+                  <option value="M">M</option>
+                  <option value="U">U</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="csap-age" data-i18n="lbl_age">Idade em anos (opcional)</label>
+                <input id="csap-age" type="number" min="0" max="130" value="32" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn-primary" data-i18n="btn_classify">Classificar CID-10</button>
+            </div>
+          </form>
+
+          <form class="card" id="form-roi">
+            <h2 data-i18n="roi_title">Calculadora de ROI da Atenção Primária (GMOC/IFSC)</h2>
+            <p class="lead" data-i18n="roi_lead">Calcule retorno econômico da APS sobre internações evitáveis por CSAP com trilha de auditoria W3C PROV-O e guardrails automáticos.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="roi-year" data-i18n="lbl_year">Ano de Referência</label>
+                <input id="roi-year" type="number" min="1979" max="2030" value="2024" required />
+              </div>
+              <div class="field">
+                <label for="roi-jurisdiction" data-i18n="lbl_jurisdiction">Município / UF</label>
+                <input id="roi-jurisdiction" type="text" value="Florianópolis/SC" />
+              </div>
+              <div class="field">
+                <label for="roi-avoidable" data-i18n="lbl_avoidable">Custo Evitável CSAP (R$)</label>
+                <input id="roi-avoidable" type="number" step="any" min="0" value="10000000" required />
+              </div>
+              <div class="field">
+                <label for="roi-investment" data-i18n="lbl_investment">Investimento APS (R$)</label>
+                <input id="roi-investment" type="number" step="any" min="1" value="2000000" required />
+              </div>
+              <div class="field">
+                <label for="roi-af" data-i18n="lbl_af">Fração Atribuível (0–1)</label>
+                <input id="roi-af" type="number" step="0.05" min="0" max="1" value="0.5" required />
+              </div>
+              <div class="field">
+                <label for="roi-events" data-i18n="lbl_csap_events">Internações CSAP (opcional)</label>
+                <input id="roi-events" type="number" min="0" value="120" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn-primary" data-i18n="btn_calc_roi">Calcular ROI APS</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="result-csap" class="result-card" hidden aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Epidemiology (APVP & WHO Standardized Mortality) -->
+    <section role="tabpanel" id="panel-epi" aria-labelledby="tab-epi" hidden="until-found">
+      <div class="panel-body">
+        <div class="grid-2">
+          <form class="card" id="form-apvp">
+            <h2 data-i18n="apvp_title">APVP / YLL + IC 95% Poisson (Byar)</h2>
+            <p class="lead" data-i18n="apvp_lead">Cole as idades ao óbito para calcular Anos Potenciais de Vida Perdidos, taxa por 100 mil hab., intervalo de confiança exato (Byar) e k-anonimato LGPD.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="apvp-year" data-i18n="lbl_year">Ano de Referência</label>
+                <input id="apvp-year" type="number" min="1979" max="2030" value="2023" required />
+              </div>
+              <div class="field">
+                <label for="apvp-jurisdiction" data-i18n="lbl_jurisdiction">Município / UF</label>
+                <input id="apvp-jurisdiction" type="text" value="Campinas/SP" />
+              </div>
+              <div class="field">
+                <label for="apvp-cutoff" data-i18n="lbl_cutoff">Idade de Corte (anos)</label>
+                <input id="apvp-cutoff" type="number" min="1" max="120" value="70" required />
+              </div>
+              <div class="field">
+                <label for="apvp-pop" data-i18n="lbl_pop">População de Referência</label>
+                <input id="apvp-pop" type="number" min="1" value="100000" required />
+              </div>
+              <div class="field full">
+                <label for="apvp-ages" data-i18n="lbl_ages">Idades ao Óbito (separadas por vírgula)</label>
+                <textarea id="apvp-ages" rows="2" required>10, 25, 40, 50, 55, 60, 72</textarea>
+                <span class="hint" data-i18n="hint_ages">Ex.: 10, 25, 40, 50, 55, 60, 72 (óbitos acima da idade de corte são automaticamente excluídos do APVP).</span>
+              </div>
+              <div class="field">
+                <label for="apvp-ill" data-i18n="lbl_ill">% Causas Mal Definidas (R00–R99)</label>
+                <input id="apvp-ill" type="number" step="0.1" min="0" max="100" placeholder="Ex.: 8.5" />
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn-primary" data-i18n="btn_calc_apvp">Calcular APVP &amp; IC 95%</button>
+            </div>
+          </form>
+
+          <form class="card" id="form-who">
+            <h2 data-i18n="who_title">Taxa de Mortalidade Padronizada OMS (Direta)</h2>
+            <p class="lead" data-i18n="who_lead">Ajuste etário direto pela População Padrão Mundial OMS (18 faixas quinquenais: 0–4 até 85+) para comparar territórios sem viés etário.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="who-year" data-i18n="lbl_year">Ano de Referência</label>
+                <input id="who-year" type="number" min="1979" max="2030" value="2023" required />
+              </div>
+              <div class="field">
+                <label for="who-jurisdiction" data-i18n="lbl_jurisdiction">Município / UF</label>
+                <input id="who-jurisdiction" type="text" value="São Paulo/SP" />
+              </div>
+              <div class="field full">
+                <label for="who-deaths" data-i18n="lbl_who_deaths">Óbitos por faixa etária (18 valores: 0–4 … 85+)</label>
+                <textarea id="who-deaths" rows="2" required>2, 1, 1, 2, 3, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40</textarea>
+              </div>
+              <div class="field full">
+                <label for="who-pop" data-i18n="lbl_who_pop">População local por faixa etária (18 valores)</label>
+                <textarea id="who-pop" rows="2" required>5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000</textarea>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" class="btn-primary" data-i18n="btn_calc_who">Calcular Taxa Padronizada OMS</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="result-epi" class="result-card" hidden aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TCC / TPB Survey Analysis (NUCRON/UFSC) -->
+    <section role="tabpanel" id="panel-tcc" aria-labelledby="tab-tcc" hidden="until-found">
+      <div class="panel-body">
+        <form class="card" id="form-tcc">
+          <h2 data-i18n="tcc_title">Pesquisa Primária TCC / TCP — Enfermagem &amp; Saúde Coletiva (NUCRON/UFSC)</h2>
+          <p class="lead" data-i18n="tcc_lead">Analise escalas Likert e construtos da Teoria do Comportamento Planejado (TCP) sem programar em R ou Python. 100% determinístico em Rust com recibo auditável para banca de TCC/dissertação.</p>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="tcc-type" data-i18n="lbl_analysis_type">Tipo de Análise Estatística</label>
+              <select id="tcc-type">
+                <option value="cronbach_alpha" data-i18n="opt_cronbach">Alfa de Cronbach (Consistência Interna Likert)</option>
+                <option value="descriptive" data-i18n="opt_desc">Estatística Descritiva (Média, DP, Mediana, IIQ)</option>
+                <option value="spearman" data-i18n="opt_spearman">Correlação de Spearman (ρ — Escalas Ordinais/Likert)</option>
+                <option value="pearson" data-i18n="opt_pearson">Correlação de Pearson (r — Variáveis Contínuas)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="tcc-var" data-i18n="lbl_var_name">Nome do Construto / Variável</label>
+              <input id="tcc-var" type="text" value="Intenção Comportamental (TCP)" />
+            </div>
+          </div>
+
+          <div id="tcc-field-cronbach" class="field full" style="margin-top: 0.85rem;">
+            <label for="tcc-items" data-i18n="lbl_cronbach_items">Matriz de Itens Likert (1 linha por item; valores dos respondentes separados por vírgula)</label>
+            <textarea id="tcc-items" rows="4">1, 2, 3, 4, 5, 4, 5, 3
+1, 2, 3, 4, 5, 4, 4, 3
+2, 2, 3, 4, 5, 5, 5, 4</textarea>
+            <span class="hint" data-i18n="hint_cronbach">Mínimo de 2 itens (linhas) e 2 respondentes (colunas) com o mesmo comprimento.</span>
+          </div>
+
+          <div id="tcc-field-desc" class="field full" style="margin-top: 0.85rem;" hidden>
+            <label for="tcc-values" data-i18n="lbl_desc_values">Valores Observados (separados por vírgula)</label>
+            <textarea id="tcc-values" rows="2">1, 2, 3, 4, 5, 4, 5, 3, 4, 5</textarea>
+          </div>
+
+          <div id="tcc-field-corr" class="form-grid" style="margin-top: 0.85rem;" hidden>
+            <div class="field">
+              <label for="tcc-x" data-i18n="lbl_series_x">Série X (ex.: Atitude TCP)</label>
+              <textarea id="tcc-x" rows="2">1, 2, 3, 4, 5, 4, 5, 3</textarea>
+            </div>
+            <div class="field">
+              <label for="tcc-y" data-i18n="lbl_series_y">Série Y (ex.: Intenção Comportamental)</label>
+              <textarea id="tcc-y" rows="2">2, 3, 4, 4, 5, 5, 5, 3</textarea>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary" data-i18n="btn_run_tcc">Executar Análise Estatística</button>
+          </div>
+        </form>
+
+        <div id="result-tcc" class="result-card" hidden aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: BR Validators & 27 Sources Catalog -->
+    <section role="tabpanel" id="panel-val" aria-labelledby="tab-val" hidden="until-found">
+      <div class="panel-body">
+        <form class="card" id="form-val">
+          <h2 data-i18n="val_title">Validadores Brasileiros de Saúde &amp; Reconciliação Territorial IBGE</h2>
+          <p class="lead" data-i18n="val_lead">Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + histórico 1970–2026), CNS (Mod-11), CNES, CBO, CRM e COREN.</p>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="val-ibge" data-i18n="lbl_ibge">Código IBGE (6 ou 7 dígitos)</label>
+              <input id="val-ibge" type="text" value="520210" placeholder="520210 ou 3550308" />
+            </div>
+            <div class="field">
+              <label for="val-year" data-i18n="lbl_ref_year">Ano Histórico (1970–2026)</label>
+              <input id="val-year" type="number" min="1970" max="2026" value="1985" />
+            </div>
+            <div class="field">
+              <label for="val-cns">CNS (15 dígitos)</label>
+              <input id="val-cns" type="text" value="100000000000007" />
+            </div>
+            <div class="field">
+              <label for="val-cnes">CNES (7 dígitos)</label>
+              <input id="val-cnes" type="text" value="2077485" />
+            </div>
+            <div class="field">
+              <label for="val-cbo">CBO (6 dígitos)</label>
+              <input id="val-cbo" type="text" value="225125" />
+            </div>
+            <div class="field">
+              <label for="val-crm">CRM</label>
+              <input id="val-crm" type="text" value="123456-SP" />
+            </div>
+            <div class="field">
+              <label for="val-coren">COREN</label>
+              <input id="val-coren" type="text" value="COREN-SP 654321-ENF" />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn-primary" data-i18n="btn_validate">Validar Identificadores</button>
+          </div>
+        </form>
+
+        <div id="result-val" class="result-card" hidden aria-live="polite"></div>
+
+        <section class="card" aria-labelledby="catalog-heading">
+          <h2 id="catalog-heading" data-i18n="cat_title">Catálogo Oficial de Fontes Determinísticas (27 Bases)</h2>
+          <p class="lead" data-i18n="cat_lead">Carregado ao vivo via MCP (<code>list_sources</code>) com cobertura temporal, resolução espacial e órgão mantenedor.</p>
+
+          <div class="catalog-toolbar">
+            <select id="cat-filter" aria-label="Filtrar categoria">
+              <option value="" data-i18n="cat_all">Todas as Categorias</option>
+              <option value="clinical">Clinical / Morbidity</option>
+              <option value="vital">Vital Statistics</option>
+              <option value="socio">Socio-Demographic</option>
+              <option value="climate">Climate / Planetary</option>
+              <option value="infrastructure">Infrastructure</option>
+              <option value="financial">Financial / Administrative</option>
+              <option value="global">Global Burden (WHO/PAHO)</option>
+            </select>
+            <input type="text" id="cat-search" data-i18n-placeholder="cat_search_ph" placeholder="Buscar por nome, ID ou órgão (ex.: DATASUS, IBGE, WHO)..." />
+            <button type="button" id="cat-reload" class="btn-secondary" data-i18n="btn_reload_cat">Atualizar Catálogo</button>
+          </div>
+
+          <div id="catalog-meta" class="receipt-bar" style="margin-bottom: 0.75rem;"></div>
+          <div id="catalog-table-wrap" class="table-wrap" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Copyright &copy; 2024–2026 Marcel &lt;MarcelDevBr&gt; and BRHealth Contributors. Licensed under GNU AGPLv3 or commercial license. &bull; Zero CDN &bull; 100% Rust MCP
+  </footer>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const state = {
+        lang: "pt",
+        didactic: true,
+        showCode: false,
+        rpcId: 1,
+        catalogSources: [],
+        lastResults: {
+          csap: null,
+          epi: null,
+          tcc: null,
+          val: null,
+        },
+      };
+
+      const I18N = {
+        pt: {
+          subtitle: "Motor Analítico Determinístico No-Code • 100% Rust • Zero Alucinação • Offline/LGPD",
+          didactic_label: "Modo Didático",
+          code_label: "Código Equivalente",
+          tab_csap: "CSAP & ROI APS",
+          tab_epi: "Epidemiologia (APVP & OMS)",
+          tab_tcc: "Pesquisa TCC / TCP",
+          tab_val: "Validadores BR & 27 Bases",
+          csap_title: "Classificador CSAP (Portaria MS/SAS 221/2008)",
+          csap_lead: "Verifique se um código CID-10 pertence aos 19 grupos CSAP, valide consistência biológica (sexo/idade) e obtenha cross-mapping CID-9/CID-11/SNOMED-CT.",
+          lbl_cid10: "Código CID-10",
+          lbl_sex: "Sexo Biológico (opcional)",
+          lbl_age: "Idade em anos (opcional)",
+          btn_classify: "Classificar CID-10",
+          roi_title: "Calculadora de ROI da Atenção Primária (GMOC/IFSC)",
+          roi_lead: "Calcule retorno econômico da APS sobre internações evitáveis por CSAP com trilha de auditoria W3C PROV-O e guardrails automáticos.",
+          lbl_year: "Ano de Referência",
+          lbl_jurisdiction: "Município / UF",
+          lbl_avoidable: "Custo Evitável CSAP (R$)",
+          lbl_investment: "Investimento APS (R$)",
+          lbl_af: "Fração Atribuível (0–1)",
+          lbl_csap_events: "Internações CSAP (opcional)",
+          btn_calc_roi: "Calcular ROI APS",
+          apvp_title: "APVP / YLL + IC 95% Poisson (Byar)",
+          apvp_lead: "Cole as idades ao óbito para calcular Anos Potenciais de Vida Perdidos, taxa por 100 mil hab., intervalo de confiança exato (Byar) e k-anonimato LGPD.",
+          lbl_cutoff: "Idade de Corte (anos)",
+          lbl_pop: "População de Referência",
+          lbl_ages: "Idades ao Óbito (separadas por vírgula)",
+          hint_ages: "Ex.: 10, 25, 40, 50, 55, 60, 72 (óbitos acima da idade de corte são excluídos do APVP).",
+          lbl_ill: "% Causas Mal Definidas (R00–R99)",
+          btn_calc_apvp: "Calcular APVP & IC 95%",
+          who_title: "Taxa de Mortalidade Padronizada OMS (Direta)",
+          who_lead: "Ajuste etário direto pela População Padrão Mundial OMS (18 faixas quinquenais: 0–4 até 85+) para comparar territórios sem viés etário.",
+          lbl_who_deaths: "Óbitos por faixa etária (18 valores: 0–4 … 85+)",
+          lbl_who_pop: "População local por faixa etária (18 valores)",
+          btn_calc_who: "Calcular Taxa Padronizada OMS",
+          tcc_title: "Pesquisa Primária TCC / TCP — Enfermagem & Saúde Coletiva (NUCRON/UFSC)",
+          tcc_lead: "Analise escalas Likert e construtos da Teoria do Comportamento Planejado (TCP) sem programar em R ou Python. 100% determinístico em Rust com recibo auditável.",
+          lbl_analysis_type: "Tipo de Análise Estatística",
+          opt_cronbach: "Alfa de Cronbach (Consistência Interna Likert)",
+          opt_desc: "Estatística Descritiva (Média, DP, Mediana, IIQ)",
+          opt_spearman: "Correlação de Spearman (ρ — Escalas Ordinais/Likert)",
+          opt_pearson: "Correlação de Pearson (r — Variáveis Contínuas)",
+          lbl_var_name: "Nome do Construto / Variável",
+          lbl_cronbach_items: "Matriz de Itens Likert (1 linha por item; respondentes separados por vírgula)",
+          hint_cronbach: "Mínimo de 2 itens (linhas) e 2 respondentes (colunas) com o mesmo comprimento.",
+          lbl_desc_values: "Valores Observados (separados por vírgula)",
+          lbl_series_x: "Série X (ex.: Atitude TCP)",
+          lbl_series_y: "Série Y (ex.: Intenção Comportamental)",
+          btn_run_tcc: "Executar Análise Estatística",
+          val_title: "Validadores Brasileiros de Saúde & Reconciliação Territorial IBGE",
+          val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + histórico 1970–2026), CNS (Mod-11), CNES, CBO, CRM e COREN.",
+          lbl_ibge: "Código IBGE (6 ou 7 dígitos)",
+          lbl_ref_year: "Ano Histórico (1970–2026)",
+          btn_validate: "Validar Identificadores",
+          cat_title: "Catálogo Oficial de Fontes Determinísticas (27 Bases)",
+          cat_lead: "Carregado ao vivo via MCP (list_sources) com cobertura temporal, resolução espacial e órgão mantenedor.",
+          cat_all: "Todas as Categorias",
+          cat_search_ph: "Buscar por nome, ID ou órgão (ex.: DATASUS, IBGE, WHO)...",
+          btn_reload_cat: "Atualizar Catálogo",
+          receipt_btn: "🧾 Abrir Recibo de Auditoria (1-Clique)",
+          copy_md: "Copiar Markdown",
+          copied: "Copiado!",
+          verified_table: "Tabela Verificada (100% Rust)",
+          didactic_heading: "Notas Didáticas & Interpretação Passo a Passo",
+          guardrails_heading: "Guardrails Bioestatísticos & Qualidade",
+          no_guardrails: "Nenhum alerta de guardrail acionado.",
+          code_heading: "Código Equivalente (Reprodutibilidade Python / CLI)",
+          fail_closed_title: "Fail-Closed: Dado Indisponível ou Inválido",
+          health_online: "Online • MCP Rust",
+          health_offline: "Offline / Erro HTTP",
+          sources_loaded: "fontes carregadas",
+        },
+        en: {
+          subtitle: "Deterministic No-Code Public Health Engine • 100% Rust • Zero Hallucination • Offline/LGPD",
+          didactic_label: "Didactic Mode",
+          code_label: "Show Equivalent Code",
+          tab_csap: "ACSC / CSAP & PHC ROI",
+          tab_epi: "Epidemiology (YLL & WHO)",
+          tab_tcc: "Survey / TPB Research",
+          tab_val: "BR Validators & 27 Sources",
+          csap_title: "CSAP / ACSC Classifier (Brazil Ordinance 221/2008)",
+          csap_lead: "Check whether an ICD-10 code belongs to the 19 Brazilian ACSC groups, verify biological sex/age consistency, and retrieve ICD-9/ICD-11/SNOMED-CT cross-mappings.",
+          lbl_cid10: "ICD-10 Code",
+          lbl_sex: "Biological Sex (optional)",
+          lbl_age: "Age in years (optional)",
+          btn_classify: "Classify ICD-10",
+          roi_title: "Primary Care ROI Calculator (GMOC/IFSC)",
+          roi_lead: "Compute Primary Health Care economic return on avoidable ACSC hospitalizations with W3C PROV-O audit trail and automated guardrails.",
+          lbl_year: "Reference Year",
+          lbl_jurisdiction: "Municipality / State",
+          lbl_avoidable: "Avoidable CSAP Cost (BRL)",
+          lbl_investment: "Primary Care Investment (BRL)",
+          lbl_af: "Attributable Fraction (0–1)",
+          lbl_csap_events: "CSAP Hospitalizations (optional)",
+          btn_calc_roi: "Compute PHC ROI",
+          apvp_title: "YLL / APVP + Byar 95% Poisson CI",
+          apvp_lead: "Paste ages at death to compute Years of Potential Life Lost, rate per 100k population, exact Byar 95% Poisson CI, and LGPD k-anonymity.",
+          lbl_cutoff: "Cutoff Age (years)",
+          lbl_pop: "Reference Population",
+          lbl_ages: "Ages at Death (comma-separated)",
+          hint_ages: "e.g. 10, 25, 40, 50, 55, 60, 72 (deaths above cutoff age are excluded from YLL).",
+          lbl_ill: "% Ill-Defined Causes (R00–R99)",
+          btn_calc_apvp: "Compute YLL & 95% CI",
+          who_title: "WHO Direct Age-Standardized Mortality Rate",
+          who_lead: "Direct age standardization against the WHO World Standard Population (18 five-year age groups: 0–4 through 85+) to remove age-structure bias.",
+          lbl_who_deaths: "Deaths by age group (18 values: 0–4 … 85+)",
+          lbl_who_pop: "Local population by age group (18 values)",
+          btn_calc_who: "Compute WHO Standardized Rate",
+          tcc_title: "Primary Research / TPB Survey Analysis (NUCRON/UFSC)",
+          tcc_lead: "Analyze Likert scales and Theory of Planned Behavior (TPB) constructs without coding in R or Python. 100% deterministic Rust math with auditable receipt.",
+          lbl_analysis_type: "Statistical Analysis Type",
+          opt_cronbach: "Cronbach's Alpha (Likert Internal Consistency)",
+          opt_desc: "Descriptive Statistics (Mean, SD, Median, IQR)",
+          opt_spearman: "Spearman Correlation (ρ — Ordinal/Likert)",
+          opt_pearson: "Pearson Correlation (r — Continuous)",
+          lbl_var_name: "Construct / Variable Name",
+          lbl_cronbach_items: "Likert Item Matrix (1 row per item; respondent scores comma-separated)",
+          hint_cronbach: "Minimum 2 items (rows) and 2 respondents (columns) with equal length.",
+          lbl_desc_values: "Observed Values (comma-separated)",
+          lbl_series_x: "Series X (e.g. TPB Attitude)",
+          lbl_series_y: "Series Y (e.g. Behavioral Intention)",
+          btn_run_tcc: "Run Statistical Analysis",
+          val_title: "Brazilian Health Validators & IBGE Territorial Reconciliation",
+          val_lead: "Deterministically validate IBGE municipality codes (6/7-digit Luhn Mod-10 + 1970–2026 history), CNS (Mod-11), CNES, CBO, CRM, and COREN.",
+          lbl_ibge: "IBGE Code (6 or 7 digits)",
+          lbl_ref_year: "Historical Year (1970–2026)",
+          btn_validate: "Validate Identifiers",
+          cat_title: "Official Deterministic Data Catalog (27 Sources)",
+          cat_lead: "Loaded live via MCP (list_sources) with temporal coverage, spatial resolution, and maintaining agency.",
+          cat_all: "All Categories",
+          cat_search_ph: "Search by name, ID, or agency (e.g. DATASUS, IBGE, WHO)...",
+          btn_reload_cat: "Reload Catalog",
+          receipt_btn: "🧾 Open 1-Click Audit Receipt",
+          copy_md: "Copy Markdown",
+          copied: "Copied!",
+          verified_table: "Verified Table (100% Rust)",
+          didactic_heading: "Didactic Notes & Step-by-Step Interpretation",
+          guardrails_heading: "Biostatistical Guardrails & Quality",
+          no_guardrails: "No guardrail alerts triggered.",
+          code_heading: "Equivalent Code (Python / CLI Reproducibility)",
+          fail_closed_title: "Fail-Closed: Data Unavailable or Invalid",
+          health_online: "Online • Rust MCP",
+          health_offline: "Offline / HTTP Error",
+          sources_loaded: "sources loaded",
+        },
+        es: {
+          subtitle: "Motor Analítico Determinístico No-Code • 100% Rust • Cero Alucinación • Offline/LGPD",
+          didactic_label: "Modo Didáctico",
+          code_label: "Código Equivalente",
+          tab_csap: "CSAP & ROI APS",
+          tab_epi: "Epidemiología (APVP & OMS)",
+          tab_tcc: "Encuesta TCC / TCP",
+          tab_val: "Validadores BR & 27 Bases",
+          csap_title: "Clasificador CSAP (Ordenanza MS/SAS 221/2008)",
+          csap_lead: "Verifique si un código CIE-10 pertenece a los 19 grupos CSAP, valide consistencia biológica (sexo/edad) y obtenga mapeo CIE-9/CIE-11/SNOMED-CT.",
+          lbl_cid10: "Código CIE-10",
+          lbl_sex: "Sexo Biológico (opcional)",
+          lbl_age: "Edad en años (opcional)",
+          btn_classify: "Clasificar CIE-10",
+          roi_title: "Calculadora de ROI de Atención Primaria (GMOC/IFSC)",
+          roi_lead: "Calcule el retorno económico de la APS sobre hospitalizaciones evitables por CSAP con trazabilidad W3C PROV-O y guardrails automáticos.",
+          lbl_year: "Año de Referencia",
+          lbl_jurisdiction: "Municipio / Estado",
+          lbl_avoidable: "Costo Evitable CSAP (BRL)",
+          lbl_investment: "Inversión APS (BRL)",
+          lbl_af: "Fracción Atribuible (0–1)",
+          lbl_csap_events: "Hospitalizaciones CSAP (opcional)",
+          btn_calc_roi: "Calcular ROI APS",
+          apvp_title: "APVP / YLL + IC 95% Poisson (Byar)",
+          apvp_lead: "Pegue las edades al fallecimiento para calcular Años Potenciales de Vida Perdidos, tasa por 100 mil hab., IC 95% exacto (Byar) y k-anonimato LGPD.",
+          lbl_cutoff: "Edad de Corte (años)",
+          lbl_pop: "Población de Referencia",
+          lbl_ages: "Edades al Fallecimiento (separadas por coma)",
+          hint_ages: "Ej.: 10, 25, 40, 50, 55, 60, 72 (defunciones sobre la edad de corte se excluyen del APVP).",
+          lbl_ill: "% Causas Mal Definidas (R00–R99)",
+          btn_calc_apvp: "Calcular APVP & IC 95%",
+          who_title: "Tasa de Mortalidad Estandarizada OMS (Directa)",
+          who_lead: "Ajuste directo por edad con la Población Estándar Mundial OMS (18 grupos quinquenales: 0–4 hasta 85+) para evitar sesgo etario.",
+          lbl_who_deaths: "Defunciones por grupo etario (18 valores: 0–4 … 85+)",
+          lbl_who_pop: "Población local por grupo etario (18 valores)",
+          btn_calc_who: "Calcular Tasa Estandarizada OMS",
+          tcc_title: "Investigación Primaria TCC / TCP — Enfermería y Salud Pública (NUCRON/UFSC)",
+          tcc_lead: "Analice escalas Likert y constructos de la Teoría del Comportamiento Planificado (TCP) sin programar en R ni Python. 100% determinístico en Rust.",
+          lbl_analysis_type: "Tipo de Análisis Estadístico",
+          opt_cronbach: "Alfa de Cronbach (Consistencia Interna Likert)",
+          opt_desc: "Estadística Descriptiva (Media, DE, Mediana, RIC)",
+          opt_spearman: "Correlación de Spearman (ρ — Ordinal/Likert)",
+          opt_pearson: "Correlación de Pearson (r — Continua)",
+          lbl_var_name: "Nombre del Constructo / Variable",
+          lbl_cronbach_items: "Matriz de Ítems Likert (1 fila por ítem; respuestas separadas por coma)",
+          hint_cronbach: "Mínimo 2 ítems (filas) y 2 participantes (columnas) de igual longitud.",
+          lbl_desc_values: "Valores Observados (separados por coma)",
+          lbl_series_x: "Serie X (ej.: Actitud TCP)",
+          lbl_series_y: "Serie Y (ej.: Intención Conductual)",
+          btn_run_tcc: "Ejecutar Análisis Estadístico",
+          val_title: "Validadores Brasileños de Salud y Reconciliación Territorial IBGE",
+          val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + historia 1970–2026), CNS (Mod-11), CNES, CBO, CRM y COREN.",
+          lbl_ibge: "Código IBGE (6 o 7 dígitos)",
+          lbl_ref_year: "Año Histórico (1970–2026)",
+          btn_validate: "Validar Identificadores",
+          cat_title: "Catálogo Oficial de Fuentes Determinísticas (27 Bases)",
+          cat_lead: "Cargado en vivo vía MCP (list_sources) con cobertura temporal, resolución espacial y organismo mantenedor.",
+          cat_all: "Todas las Categorías",
+          cat_search_ph: "Buscar por nombre, ID u organismo (ej.: DATASUS, IBGE, WHO)...",
+          btn_reload_cat: "Actualizar Catálogo",
+          receipt_btn: "🧾 Abrir Recibo de Auditoría (1 Clic)",
+          copy_md: "Copiar Markdown",
+          copied: "¡Copiado!",
+          verified_table: "Tabla Verificada (100% Rust)",
+          didactic_heading: "Notas Didácticas e Interpretación Paso a Paso",
+          guardrails_heading: "Guardrails Bioestadísticos y Calidad",
+          no_guardrails: "No se activaron alertas de guardrails.",
+          code_heading: "Código Equivalente (Reproducibilidad Python / CLI)",
+          fail_closed_title: "Fail-Closed: Dato No Disponible o Inválido",
+          health_online: "En línea • Rust MCP",
+          health_offline: "Sin conexión / Error HTTP",
+          sources_loaded: "fuentes cargadas",
+        },
+      };
+
+      const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.pt[key] || key;
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#x27;");
+      }
+
+      function applyI18n() {
+        document.documentElement.lang = state.lang === "pt" ? "pt-BR" : state.lang;
+        for (const el of document.querySelectorAll("[data-i18n]")) {
+          el.textContent = t(el.dataset.i18n);
+        }
+        for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
+          el.placeholder = t(el.dataset.i18nPlaceholder);
+        }
+      }
+
+      async function callMcpTool(name, args) {
+        const payload = {
+          jsonrpc: "2.0",
+          id: state.rpcId++,
+          method: "tools/call",
+          params: {
+            name,
+            arguments: {
+              ...args,
+              lang: state.lang,
+              explain_mode: state.didactic || state.showCode ? "didactic" : "concise",
+            },
+          },
+        };
+        const resp = await fetch("/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const rpc = await resp.json();
+        if (rpc.error) {
+          throw new Error(rpc.error.message || "JSON-RPC Error");
+        }
+        return rpc.result && rpc.result.structuredContent ? rpc.result.structuredContent : rpc.result;
+      }
+
+      function parseNumberList(raw, asInt = false) {
+        return raw
+          .split(/[\s,;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => (asInt ? Number.parseInt(s, 10) : Number.parseFloat(s)))
+          .filter((n) => Number.isFinite(n));
+      }
+
+      function markdownTableToHtml(md) {
+        if (!md) return "";
+        const lines = md
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.startsWith("|"));
+        if (lines.length < 2) return `<pre class="code-pre">${escapeHtml(md)}</pre>`;
+
+        const parseRow = (line) =>
+          line
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .split("|")
+            .map((cell) => cell.trim());
+
+        const headers = parseRow(lines[0]);
+        const bodyRows = lines.slice(2).map(parseRow);
+
+        const thead = `<thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>`;
+        const tbody = `<tbody>${bodyRows
+          .map(
+            (r) =>
+              `<tr>${r
+                .map((c) => `<td>${escapeHtml(c.replace(/^`|`$/g, ""))}</td>`)
+                .join("")}</tr>`
+          )
+          .join("")}</tbody>`;
+        return `<table class="verified-table">${thead}${tbody}</table>`;
+      }
+
+      function buildFallbackCode(toolName, args) {
+        const cleanArgs = JSON.stringify({ ...args, lang: state.lang }, null, 2);
+        return {
+          python: `# BRHealth deterministic MCP / Python call\nimport requests\nresp = requests.post("http://127.0.0.1:8080/mcp", json={\n  "jsonrpc": "2.0", "id": 1, "method": "tools/call",\n  "params": {"name": "${toolName}", "arguments": ${cleanArgs}}\n}).json()\nprint(resp["result"]["structuredContent"]["verified_markdown_table"])`,
+          cli: `curl -sS -X POST http://127.0.0.1:8080/mcp \\\n  -H "content-type: application/json" \\\n  -d '${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: toolName, arguments: { ...args, lang: state.lang } } })}'`,
+        };
+      }
+
+      function renderKpis(toolName, res) {
+        if (!res || typeof res !== "object") return "";
+        const pairs = [];
+        if (toolName === "classify_csap") {
+          pairs.push(["CID-10", res.cid10]);
+          pairs.push(["CSAP (221/2008)", res.is_csap ? `Sim / Yes (G${res.csap_group_id})` : "Não / No"]);
+          if (res.who_chapter) pairs.push(["Capítulo OMS", res.who_chapter]);
+          if (res.biological_consistency) {
+            pairs.push([
+              "Consistência Biológica",
+              res.biological_consistency.consistent ? "OK" : "Alerta",
+            ]);
+          }
+        } else if (toolName === "compute_epidemiological_report") {
+          if (res.roi_ratio !== undefined) {
+            pairs.push(["ROI Ratio", `${Number(res.roi_ratio).toFixed(2)}x`]);
+            pairs.push(["Net Savings (BRL)", Number(res.net_savings_brl ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
+            pairs.push(["Avoidable Cost (BRL)", Number(res.avoidable_cost_brl ?? 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })]);
+          } else if (res.total_apvp !== undefined) {
+            pairs.push(["Total APVP / YLL", res.total_apvp]);
+            pairs.push(["Premature Deaths", res.premature_deaths]);
+            if (res.apvp_rate_per_100k !== undefined && res.apvp_rate_per_100k !== null) {
+              pairs.push(["Rate / 100k", typeof res.apvp_rate_per_100k === "number" ? res.apvp_rate_per_100k.toFixed(2) : res.apvp_rate_per_100k]);
+            }
+            if (res.poisson_ci95) {
+              pairs.push(["Byar 95% CI", `${Number(res.poisson_ci95.lower_95).toFixed(2)} – ${Number(res.poisson_ci95.upper_95).toFixed(2)}`]);
+            }
+          } else if (res.who_standardized_rate_per_100k !== undefined) {
+            pairs.push(["WHO Rate / 100k", Number(res.who_standardized_rate_per_100k).toFixed(2)]);
+            pairs.push(["Crude Rate / 100k", Number(res.crude_rate_per_100k ?? 0).toFixed(2)]);
+            pairs.push(["Total Deaths", res.total_deaths]);
+          }
+        } else if (toolName === "analyze_research_survey") {
+          if (res.cronbach) {
+            pairs.push(["Cronbach α", Number(res.cronbach.alpha).toFixed(4)]);
+            pairs.push(["Items (k)", res.cronbach.num_items]);
+            pairs.push(["Respondents (n)", res.cronbach.num_respondents]);
+          } else if (res.stats) {
+            pairs.push(["Mean / Média", Number(res.stats.mean).toFixed(3)]);
+            pairs.push(["SD / DP", Number(res.stats.std_dev).toFixed(3)]);
+            pairs.push(["Median", Number(res.stats.median).toFixed(3)]);
+            pairs.push(["IQR / IIQ", Number(res.stats.iqr).toFixed(3)]);
+          } else if (res.coefficient !== undefined) {
+            pairs.push(["Coefficient", Number(res.coefficient).toFixed(4)]);
+            pairs.push(["n", res.n]);
+          }
+        } else if (toolName === "resolve_municipality") {
+          if (res.ibge) {
+            pairs.push(["IBGE 7 Digits", res.ibge.reconciled_7_digits || res.ibge.harmonized_7_digits || "—"]);
+            pairs.push(["IBGE Valid", res.ibge.valid ? "OK" : "Invalid"]);
+          }
+          const ids = res.health_identifiers || {};
+          for (const key of ["cns", "cnes", "cbo", "crm", "coren"]) {
+            if (ids[key]) {
+              pairs.push([key.toUpperCase(), ids[key].valid ? "✓ Valid" : "✕ Invalid"]);
+            }
+          }
+        }
+
+        if (!pairs.length) return "";
+        return `<div class="kpi-grid">${pairs
+          .map(
+            ([label, val]) =>
+              `<div class="kpi"><div class="kpi-label">${escapeHtml(label)}</div><div class="kpi-value">${escapeHtml(val)}</div></div>`
+          )
+          .join("")}</div>`;
+      }
+
+      function renderResult(containerId, toolName, args, data) {
+        const el = document.getElementById(containerId);
+        if (!el || !data) return;
+        el.hidden = false;
+
+        if (data.status === "DATA_UNAVAILABLE") {
+          el.innerHTML = `
+            <div class="alert err">
+              <strong>${escapeHtml(t("fail_closed_title"))}</strong><br/>
+              ${escapeHtml(data.reason || "")}<br/>
+              <small>${escapeHtml(data.instruction_for_assistant || "")}</small>
+            </div>`;
+          return;
+        }
+
+        const receipt = data.verification_receipt || {};
+        const receiptPath = receipt.receipt_path || "";
+        const shaShort = receipt.sha256 ? `${receipt.sha256.slice(0, 16)}…` : "";
+
+        const guardrails = Array.isArray(data.guardrails) ? data.guardrails : [];
+        const guardrailsHtml = guardrails.length
+          ? `<div class="guardrails-box"><h3>${escapeHtml(t("guardrails_heading"))}</h3><div class="guardrails-list">${guardrails
+              .map((g) => {
+                const sev = String(g.severity || "Warning").toLowerCase();
+                const cls = sev.includes("crit") || sev.includes("err") ? "err" : "warn";
+                return `<div class="alert ${cls}"><strong>[${escapeHtml(g.code || g.severity)}] ${escapeHtml(g.title)}</strong><div>${escapeHtml(g.plain_explanation)}</div>${g.recommendation ? `<small>${escapeHtml(g.recommendation)}</small>` : ""}</div>`;
+              })
+              .join("")}</div></div>`
+          : `<div class="guardrails-box"><h3>${escapeHtml(t("guardrails_heading"))}</h3><div class="alert ok">${escapeHtml(t("no_guardrails"))}</div></div>`;
+
+        const didacticHtml =
+          state.didactic && data.didactic_notes
+            ? `<div class="didactic-box"><h3>${escapeHtml(t("didactic_heading"))}</h3><div>${escapeHtml(data.didactic_notes)}</div></div>`
+            : "";
+
+        let codeHtml = "";
+        if (state.showCode) {
+          const codeObj = data.equivalent_code || buildFallbackCode(toolName, args);
+          const snippets = Object.entries(codeObj)
+            .map(([langKey, snippet]) => `<div><strong>${escapeHtml(langKey.toUpperCase())}</strong><pre class="code-pre">${escapeHtml(snippet)}</pre></div>`)
+            .join("");
+          codeHtml = `<div class="code-box"><h3>${escapeHtml(t("code_heading"))}</h3>${snippets}</div>`;
+        }
+
+        el.innerHTML = `
+          <div class="result-header">
+            <div>
+              <span class="badge ok">✓ ${escapeHtml(data.status || "OK")}</span>
+              <span class="sha-pill" title="${escapeHtml(receipt.sha256 || "")}">SHA-256: ${escapeHtml(shaShort)}</span>
+            </div>
+            <div class="receipt-bar">
+              <button type="button" class="btn-secondary copy-md-btn">${escapeHtml(t("copy_md"))}</button>
+              ${receiptPath ? `<a class="btn-primary" href="${escapeHtml(receiptPath)}" target="_blank" rel="noopener">${escapeHtml(t("receipt_btn"))}</a>` : ""}
+            </div>
+          </div>
+          ${renderKpis(toolName, data.result)}
+          <div class="plain-box">${escapeHtml(data.plain_explanation || "")}</div>
+          ${didacticHtml}
+          <div class="table-wrap">
+            <h3>${escapeHtml(t("verified_table"))}</h3>
+            ${markdownTableToHtml(data.verified_markdown_table || "")}
+          </div>
+          ${guardrailsHtml}
+          ${codeHtml}
+        `;
+
+        const copyBtn = el.querySelector(".copy-md-btn");
+        if (copyBtn && data.verified_markdown_table) {
+          copyBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(data.verified_markdown_table);
+              copyBtn.textContent = t("copied");
+              setTimeout(() => (copyBtn.textContent = t("copy_md")), 1600);
+            } catch (_) {}
+          });
+        }
+      }
+
+      // Tabs with accessible keyboard navigation + hidden="until-found" beforematch support
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      function selectTab(targetTab, focusTab = false) {
+        tabs.forEach((tab, idx) => {
+          const active = tab === targetTab;
+          tab.setAttribute("aria-selected", String(active));
+          tab.tabIndex = active ? 0 : -1;
+          const panel = panels[idx];
+          if (panel) {
+            if (active) {
+              panel.removeAttribute("hidden");
+            } else {
+              panel.hidden = "until-found";
+            }
+          }
+        });
+        if (focusTab) targetTab.focus();
+        targetTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (targetTab.id === "tab-val" && state.catalogSources.length === 0) {
+          loadCatalog();
+        }
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener("click", () => selectTab(tab, false));
+        tab.addEventListener("keydown", (e) => {
+          if (e.key === "ArrowRight") {
+            e.preventDefault();
+            selectTab(tabs[(idx + 1) % tabs.length], true);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            selectTab(tabs[(idx - 1 + tabs.length) % tabs.length], true);
+          } else if (e.key === "Home") {
+            e.preventDefault();
+            selectTab(tabs[0], true);
+          } else if (e.key === "End") {
+            e.preventDefault();
+            selectTab(tabs[tabs.length - 1], true);
+          }
+        });
+      });
+
+      panels.forEach((panel, idx) => {
+        panel.addEventListener("beforematch", () => {
+          if (tabs[idx]) selectTab(tabs[idx], false);
+        });
+      });
+
+      // Language Switcher
+      for (const btn of document.querySelectorAll(".seg-btn[data-lang]")) {
+        btn.addEventListener("click", () => {
+          state.lang = btn.dataset.lang;
+          for (const b of document.querySelectorAll(".seg-btn[data-lang]")) {
+            b.setAttribute("aria-pressed", String(b === btn));
+          }
+          applyI18n();
+          rerenderAll();
+        });
+      }
+
+      // Didactic & Equivalent Code Toggles
+      const didacticToggle = document.getElementById("didactic-toggle");
+      const codeToggle = document.getElementById("code-toggle");
+      didacticToggle.addEventListener("change", () => {
+        state.didactic = didacticToggle.checked;
+        rerenderAll();
+      });
+      codeToggle.addEventListener("change", () => {
+        state.showCode = codeToggle.checked;
+        rerenderAll();
+      });
+
+      function rerenderAll() {
+        for (const [slot, entry] of Object.entries(state.lastResults)) {
+          if (entry) renderResult(`result-${slot}`, entry.toolName, entry.args, entry.data);
+        }
+      }
+
+      // Theme Toggle (follows modern-web-guidance dark-mode-toggle)
+      const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+      document.getElementById("theme-toggle").addEventListener("click", () => {
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        const current = metaColorScheme.content;
+        const renderedDark = current === "dark" || (current === "light dark" && prefersDark);
+        const target = renderedDark ? "light" : "dark";
+        const matchesSystem = (target === "dark") === prefersDark;
+        try {
+          if (matchesSystem) {
+            localStorage.removeItem("brhealth-color-scheme");
+            metaColorScheme.content = "light dark";
+          } else {
+            localStorage.setItem("brhealth-color-scheme", target);
+            metaColorScheme.content = target;
+          }
+        } catch (_) {
+          metaColorScheme.content = target;
+        }
+      });
+
+      // Quick CID-10 chips
+      for (const chip of document.querySelectorAll(".chip[data-cid]")) {
+        chip.addEventListener("click", () => {
+          document.getElementById("csap-cid").value = chip.dataset.cid;
+          document.getElementById("csap-sex").value = chip.dataset.sex || "";
+          document.getElementById("csap-age").value = chip.dataset.age || "";
+        });
+      }
+
+      // Form 1A: Classify CSAP
+      document.getElementById("form-csap").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const args = { cid10: document.getElementById("csap-cid").value.trim() };
+        const sex = document.getElementById("csap-sex").value;
+        if (sex) args.sex = sex;
+        const ageRaw = document.getElementById("csap-age").value.trim();
+        if (ageRaw !== "") args.age_years = Number.parseInt(ageRaw, 10);
+        await runIntoSlot("csap", "classify_csap", args);
+      });
+
+      // Form 1B: Primary Care ROI
+      document.getElementById("form-roi").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const args = {
+          indicator: "primary_care_roi",
+          year: Number.parseInt(document.getElementById("roi-year").value, 10),
+          avoidable_cost_brl: Number.parseFloat(document.getElementById("roi-avoidable").value),
+          investment_brl: Number.parseFloat(document.getElementById("roi-investment").value),
+          attributable_fraction: Number.parseFloat(document.getElementById("roi-af").value),
+        };
+        const jur = document.getElementById("roi-jurisdiction").value.trim();
+        if (jur) args.jurisdiction = jur;
+        const ev = document.getElementById("roi-events").value.trim();
+        if (ev !== "") args.csap_events = Number.parseInt(ev, 10);
+        await runIntoSlot("csap", "compute_epidemiological_report", args);
+      });
+
+      // Form 2A: APVP
+      document.getElementById("form-apvp").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const args = {
+          indicator: "apvp",
+          year: Number.parseInt(document.getElementById("apvp-year").value, 10),
+          ages: parseNumberList(document.getElementById("apvp-ages").value, true),
+          cutoff_age: Number.parseInt(document.getElementById("apvp-cutoff").value, 10),
+          population: Number.parseInt(document.getElementById("apvp-pop").value, 10),
+        };
+        const jur = document.getElementById("apvp-jurisdiction").value.trim();
+        if (jur) args.jurisdiction = jur;
+        const ill = document.getElementById("apvp-ill").value.trim();
+        if (ill !== "") args.ill_defined_causes_pct = Number.parseFloat(ill);
+        await runIntoSlot("epi", "compute_epidemiological_report", args);
+      });
+
+      // Form 2B: WHO Standardized Mortality
+      document.getElementById("form-who").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const args = {
+          indicator: "standardized_mortality",
+          year: Number.parseInt(document.getElementById("who-year").value, 10),
+          observed_deaths_by_age: parseNumberList(document.getElementById("who-deaths").value, true),
+          local_pop_by_age: parseNumberList(document.getElementById("who-pop").value, true),
+        };
+        const jur = document.getElementById("who-jurisdiction").value.trim();
+        if (jur) args.jurisdiction = jur;
+        await runIntoSlot("epi", "compute_epidemiological_report", args);
+      });
+
+      // Form 3: TCC / TPB Survey Analysis
+      const tccType = document.getElementById("tcc-type");
+      function syncTccFields() {
+        const mode = tccType.value;
+        document.getElementById("tcc-field-cronbach").hidden = mode !== "cronbach_alpha";
+        document.getElementById("tcc-field-desc").hidden = mode !== "descriptive";
+        document.getElementById("tcc-field-corr").hidden = mode !== "spearman" && mode !== "pearson";
+      }
+      tccType.addEventListener("change", syncTccFields);
+      syncTccFields();
+
+      document.getElementById("form-tcc").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const mode = tccType.value;
+        const args = { analysis_type: mode };
+        const varName = document.getElementById("tcc-var").value.trim();
+        if (varName) args.variable_name = varName;
+
+        if (mode === "cronbach_alpha") {
+          const rows = document
+            .getElementById("tcc-items")
+            .value.split("\n")
+            .map((line) => parseNumberList(line, false))
+            .filter((arr) => arr.length > 0);
+          args.items = rows;
+        } else if (mode === "descriptive") {
+          args.values = parseNumberList(document.getElementById("tcc-values").value, false);
+        } else {
+          args.x = parseNumberList(document.getElementById("tcc-x").value, false);
+          args.y = parseNumberList(document.getElementById("tcc-y").value, false);
+        }
+        await runIntoSlot("tcc", "analyze_research_survey", args);
+      });
+
+      // Form 4A: BR Validators
+      document.getElementById("form-val").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const args = {};
+        const addStr = (id, key) => {
+          const v = document.getElementById(id).value.trim();
+          if (v) args[key] = v;
+        };
+        addStr("val-ibge", "ibge_code");
+        const yr = document.getElementById("val-year").value.trim();
+        if (yr) args.reference_year = Number.parseInt(yr, 10);
+        addStr("val-cns", "cns");
+        addStr("val-cnes", "cnes");
+        addStr("val-cbo", "cbo");
+        addStr("val-crm", "crm");
+        addStr("val-coren", "coren");
+        await runIntoSlot("val", "resolve_municipality", args);
+      });
+
+      async function runIntoSlot(slot, toolName, args) {
+        const box = document.getElementById(`result-${slot}`);
+        box.hidden = false;
+        box.innerHTML = `<p style="margin:0;color:var(--text-muted)">⏳ Calculando no motor Rust (<code>${escapeHtml(toolName)}</code>)…</p>`;
+        try {
+          const data = await callMcpTool(toolName, args);
+          state.lastResults[slot] = { toolName, args, data };
+          renderResult(`result-${slot}`, toolName, args, data);
+        } catch (err) {
+          box.innerHTML = `<div class="alert err"><strong>Erro / Error:</strong> ${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      // Form 4B: 27 Sources Catalog
+      async function loadCatalog() {
+        const wrap = document.getElementById("catalog-table-wrap");
+        const meta = document.getElementById("catalog-meta");
+        wrap.innerHTML = `<p style="color:var(--text-muted)">⏳ Carregando catálogo oficial…</p>`;
+        const cat = document.getElementById("cat-filter").value;
+        const args = cat ? { category: cat } : {};
+        try {
+          const data = await callMcpTool("list_sources", args);
+          const sources = (data.result && data.result.sources) || [];
+          state.catalogSources = sources;
+          const receiptPath = data.verification_receipt && data.verification_receipt.receipt_path;
+          meta.innerHTML = `
+            <span class="pill ok">${sources.length} ${escapeHtml(t("sources_loaded"))}</span>
+            ${receiptPath ? `<a class="btn-secondary" href="${escapeHtml(receiptPath)}" target="_blank" rel="noopener">${escapeHtml(t("receipt_btn"))}</a>` : ""}
+          `;
+          renderCatalogRows();
+        } catch (err) {
+          wrap.innerHTML = `<div class="alert err">${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      function renderCatalogRows() {
+        const wrap = document.getElementById("catalog-table-wrap");
+        const q = document.getElementById("cat-search").value.trim().toLowerCase();
+        const filtered = state.catalogSources.filter((s) => {
+          if (!q) return true;
+          return (
+            String(s.id).toLowerCase().includes(q) ||
+            String(s.display_name).toLowerCase().includes(q) ||
+            String(s.maintaining_agency).toLowerCase().includes(q) ||
+            String(s.category).toLowerCase().includes(q)
+          );
+        });
+        wrap.innerHTML = `
+          <table class="verified-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Fonte / Source</th>
+                <th>Órgão / Agency</th>
+                <th>Categoria</th>
+                <th>Anos</th>
+                <th>Resolução</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered
+                .map(
+                  (s) => `
+                <tr>
+                  <td><code>${escapeHtml(s.id)}</code></td>
+                  <td><strong>${escapeHtml(s.display_name)}</strong></td>
+                  <td>${escapeHtml(s.maintaining_agency)}</td>
+                  <td><span class="badge ok">${escapeHtml(s.category)}</span></td>
+                  <td>${escapeHtml(s.supported_years_start)}–${escapeHtml(s.supported_years_end)}</td>
+                  <td>${escapeHtml(s.spatial_resolution)} / ${escapeHtml(s.temporal_resolution)}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>`;
+      }
+
+      document.getElementById("cat-filter").addEventListener("change", loadCatalog);
+      document.getElementById("cat-reload").addEventListener("click", loadCatalog);
+      document.getElementById("cat-search").addEventListener("input", renderCatalogRows);
+
+      // Health Check on Load
+      async function checkHealth() {
+        const pill = document.getElementById("health-pill");
+        try {
+          const resp = await fetch("/api/v1/health");
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          const h = await resp.json();
+          const lgpd = h.k_anonymity_enforced ? " • LGPD k≥5" : " • Local";
+          pill.textContent = `● ${t("health_online")} v${h.version || ""}${lgpd}`;
+          pill.className = "pill ok";
+        } catch (_) {
+          pill.textContent = `● ${t("health_offline")}`;
+          pill.className = "pill";
+        }
+      }
+
+      applyI18n();
+      checkHealth();
+    })();
+  </script>
+</body>
+</html>
