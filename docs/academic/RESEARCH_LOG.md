@@ -22,7 +22,7 @@
 | Sprint | Data | Agentes Executados | Intervenções do PO | Testes Adicionados | Falhas Capturadas pelo Gate (`clippy`/`test`/`proptest`) | Commit(s) | Trilha(s) |
 | :--- | :--- | :--- | :-: | :-: | :--- | :---: | :---: |
 | **Baseline (Pré-Sprint 1)** | 2026-12-12 | Auditoria completa do repositório + mapeamento de 8 concorrentes | Definição das 6 Frentes, Estratégia Superset, i18n (`PT/EN/ES`), Guardrails Anti-Alucinação, TCC/Educação e protocolo PO | — | Identificados 6 bugs P0 (transporte, cache `month`, mirror fallback, SHA-256 URL, DBF UTF-8 lossy, defaults fictícios) | `34b056b` | T1, T2, T4 |
-| **Sprint 1** | *Em andamento* | `core-hardening-agent`, `epi-guardrails-agent` | Aprovação do plano paralelo (2 agentes, zero conflito de arquivos) | *em coleta* | *em coleta* | *pendente* | T1, T2, T4 |
+| **Sprint 1** | 2026-12-13 | `core-hardening-agent`, `epi-guardrails-agent` (paralelo) | 1 aprovação inicial ("OK") + pedido de log de atividades por agente | **+48 testes** (38 domínio + 10 infra/integração; total 111 unit + 42 int + 23 doc em `core` + 5 CLI + 10 FFI + 2 JNI + 13 Python) | Gate integrado detectou sensibilidade de `test_python_cache_manager` ao estado pré-existente em `~/.brhealth/cache`; 0 avisos Clippy, 0 conflitos entre agentes | *Sprint 1* | T1, T2, T4 |
 
 ---
 

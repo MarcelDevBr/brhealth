@@ -7,6 +7,7 @@ pub mod ontology;
 pub mod pharmacy;
 pub mod pipeline;
 pub mod sigtap;
+pub mod validators;
 
 pub use ontology::{BiologicalSex, Icd10Chapter, Icd10Code, MedicalOntologyHarmonizer};
 pub use pharmacy::{PharmacyHarmonizer, StandardDrugConcept};
@@ -15,3 +16,7 @@ pub use pipeline::{
     IbgeHarmonizationStep, TransformationPipeline,
 };
 pub use sigtap::{SigtapCode, is_amputation_procedure, is_dialysis_procedure, parse_sigtap_code};
+pub use validators::{
+    CnsType, VALID_BRAZILIAN_UFS, extract_cbo_family, extract_cbo_large_group, is_valid_uf,
+    validate_cbo, validate_cnes, validate_cns, validate_coren, validate_crm,
+};

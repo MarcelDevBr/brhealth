@@ -10,8 +10,8 @@
 ## 1. Resumo da Sprint Atual
 
 - **Sprint Ativa:** `Sprint 1 — Blindagem P0 & Fundação` *(pré-v1.0 — liberdade total de reinvenção)*
-- **Objetivo de Produto (PO):** Eliminar todos os pontos fracos críticos de disponibilidade, cache, encoding e dados fictícios para deixar o núcleo 100% confiável antes de plugar o `brhealth-mcp` no Gemini/ChatGPT.
-- **Status Geral:** 🔵 **Em Execução** *(2 agentes rodando em paralelo: `core-hardening-agent` e `epi-guardrails-agent`)*
+- **Objetivo de Produto (PO):** Eliminar todos os pontos fracos críticos de disponibilidade, cache, encoding e dados fictícios + entregar i18n (`PT/EN/ES`), Guardrails Bioestatísticos, IC 95%, Validadores BR e módulo `survey.rs` (TCC/TCP).
+- **Status Geral:** 🟢 **Sprint 1 Concluída (100%)** — Pronta para planejar a **Sprint 2** (`sources-integrator-agent` + `mcp-server-agent` ou `internal-refactor-agent`)!
 
 ---
 
@@ -19,10 +19,10 @@
 
 | # | Agente | Frente | Status | Tarefa Atual | Progresso | Bloqueios / Decisão Necessária | Último Commit |
 | :-: | :--- | :--- | :---: | :--- | :-: | :--- | :---: |
-| **1** | `core-hardening-agent` | Disponibilidade (P0) & Segurança | 🔵 Em Execução | Sprint 1: `MultiProtocolTransport`, cache `month` + filtros, mirror fallback, SHA-256 real + `pipeline_steps`, DBF CP1252, zero defaults fictícios | 10% | Nenhum | — |
-| **2** | `sources-integrator-agent` | Disponibilidade & Fontes | ⚪ Ocioso | Decodificadores CSV/JSON + fontes reais + `SISAB/e-SUS` | 0% | Aguarda Sprint 1 (`MultiProtocolTransport`) | — |
-| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | 🔵 Em Execução | Sprint 1: `i18n.rs` (`PT/EN/ES`), `guardrails.rs` + `DataQualityReport`, IC 95% (Poisson/Byar), validadores CNS/CNES/CBO/CRM, `survey.rs` (TCC/Cronbach) | 10% | Nenhum (paralelo com Agente 1) | — |
-| **4** | `mcp-server-agent` | IA (`Gemini`/`ChatGPT`) | ⚪ Ocioso | `crates/brhealth-mcp` unificado (`/mcp` + `/api/v1` + `/receipt/{id}`) | 0% | Aguarda Sprint 1 + `guardrails.rs` | — |
+| **1** | `core-hardening-agent` | Disponibilidade (P0) & Segurança | 🟢 Concluído | Sprint 1 entregue: `MultiProtocolTransport`, cache `month` + filtros, mirror fallback, SHA-256 real + `pipeline_steps`, DBF CP1252 | 100% | Nenhum | *Sprint 1* |
+| **2** | `sources-integrator-agent` | Disponibilidade & Fontes | ⚪ Ocioso | Pronto para Sprint 2: decodificadores CSV/JSON + fontes reais + `SISAB/e-SUS` | 0% | Desbloqueado! | — |
+| **3** | `epi-guardrails-agent` | Usabilidade & Inovação | 🟢 Concluído | Sprint 1 entregue: `i18n.rs` (`PT/EN/ES`), `guardrails.rs` + IC 95%, `validators.rs` (CNS/CNES/CBO/CRM/COREN), `survey.rs` (TCC/Cronbach) | 100% | Nenhum | *Sprint 1* |
+| **4** | `mcp-server-agent` | IA (`Gemini`/`ChatGPT`) | ⚪ Ocioso | Pronto para Sprint 2/4: `crates/brhealth-mcp` unificado (`/mcp` + `/api/v1` + `/receipt/{id}`) | 0% | Desbloqueado! | — |
 | **5** | `benchmark-rival-agent` | Desempenho | ⚪ Ocioso | Benchmark "Corrida do DATASUS" vs. `healthbR` / `PySUS` / `microdatasus` | 0% | Nenhum | — |
 | **6** | `scientific-qa-agent` | Qualidade & Rigor | ⚪ Ocioso | Auditoria contínua (zero `unwrap`, Hexagonal DOD, LaTeX, `proptest`) | 0% | Nenhum | — |
 | **7** | `dx-sql-r-agent` | Superset DX / SQL / R | ⚪ Ocioso | Apache DataFusion SQL, API 1-linha + 4 verbos, `labels=True`, `brhealth-r` | 0% | Aguarda Sprint 1 | — |
@@ -54,4 +54,5 @@
 
 | Data | Agente | Entrega | Gate (`fmt`/`clippy`/`test`) | Commit |
 | :--- | :--- | :--- | :---: | :---: |
-| 2026-12-12 | *Coordenador* | Plano Mestre (6 Frentes), Matriz Superset, Hub IA/MCP, Segurança & 9 Agentes em `docs/` | Docs | *(local)* |
+| 2026-12-12 | *Coordenador* | Plano Mestre (6 Frentes), Matriz Superset, Hub IA/MCP, Segurança & 9 Agentes em `docs/` | Docs | `34b056b` |
+| 2026-12-13 | `core-hardening-agent` + `epi-guardrails-agent` | **Sprint 1:** Blindagem P0 (`MultiProtocolTransport`, cache `month`/filtros, mirror, SHA-256, CP1252) + Domínio (`i18n`, `guardrails` + IC 95%, `validators` CNS/CNES/CBO/CRM/COREN, `survey` TCC/Cronbach) | `fmt` ✅ `clippy` (0) ✅ `test` + `--doc` (100%) ✅ | *(push atual)* |

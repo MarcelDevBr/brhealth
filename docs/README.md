@@ -133,6 +133,7 @@ or a commercial license agreement directly with the author.
     - [💡 Manifesto Conceitual](architecture/ideia.md): Proposta de valor e fundamentos da plataforma.
     - [🏆 Plano Mestre de Melhorias (5 Frentes)](ROADMAP_MELHORIAS.md): Placar competitivo, correções P0 e sprints de evolução do BRHealth.
     - [📋 Painel Executivo de Status (PO/GP/Arquiteto/SM)](STATUS_BOARD.md): Quadro ao vivo dos 9 agentes, progresso da sprint, ADRs e log de commits.
+    - [📝 Registro de Atividades dos Agentes](logs/AGENT_ACTIVITY_LOG.md): Log cronológico auditável das ações, decisões e testes de cada agente autônomo.
     - [🎓 Diário de Bordo Científico (Mestrado/Doutorado)](academic/RESEARCH_LOG.md): Métricas empíricas de processo, benchmarks e trilhas de publicação científica.
     - [🧩 Framework Multi-Agente (O que Deu Certo vs. Errado)](academic/AGENTIC_FRAMEWORK_PLAYBOOK.md): Metodologia reutilizável de desenvolvimento científico com IA e retrospectiva viva de lições aprendidas.
 

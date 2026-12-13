@@ -45,20 +45,29 @@ impl Locale {
     #[must_use]
     pub fn from_code(code: &str) -> Self {
         let trimmed = code.trim();
+        if trimmed.eq_ignore_ascii_case("english") {
+            return Self::En;
+        }
+        if trimmed.eq_ignore_ascii_case("spanish")
+            || trimmed.eq_ignore_ascii_case("espanol")
+            || trimmed == "español"
+            || trimmed == "Español"
+        {
+            return Self::Es;
+        }
+        if trimmed.eq_ignore_ascii_case("portuguese") || trimmed.eq_ignore_ascii_case("portugues") {
+            return Self::PtBr;
+        }
+
         let bytes = trimmed.as_bytes();
         if bytes.len() < 2 {
             return Self::PtBr;
         }
-        let b0 = bytes[0].to_ascii_lowercase();
-        let b1 = bytes[1].to_ascii_lowercase();
-        let has_valid_sep =
-            bytes.len() == 2 || matches!(bytes[2], b'-' | b'_') || trimmed.eq_ignore_ascii_case("english") || trimmed.eq_ignore_ascii_case("spanish") || trimmed.eq_ignore_ascii_case("espanol") || trimmed.eq_ignore_ascii_case("portuguese") || trimmed.eq_ignore_ascii_case("portugues");
-
-        if !has_valid_sep {
+        if bytes.len() > 2 && !matches!(bytes[2], b'-' | b'_') {
             return Self::PtBr;
         }
 
-        match (b0, b1) {
+        match (bytes[0].to_ascii_lowercase(), bytes[1].to_ascii_lowercase()) {
             (b'e', b'n') => Self::En,
             (b'e', b's') => Self::Es,
             (b'p', b't') => Self::PtBr,

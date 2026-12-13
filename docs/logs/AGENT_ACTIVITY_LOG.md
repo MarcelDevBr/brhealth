@@ -1,0 +1,46 @@
+# Registro de Atividades dos Agentes Autônomos — BRHealth
+
+> **Propósito:** Log auditável das atividades, decisões técnicas, arquivos alterados, testes executados e eventuais desvios de cada agente independente. Serve simultaneamente ao acompanhamento de **PO/GP/Arquiteto** e como evidência empírica para pesquisas de **Engenharia de Software Multi-Agente (Mestrado/Doutorado)**.
+>
+> *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*
+
+---
+
+## Formato Padrão de Registro (Obrigatório por Agente)
+
+Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
+- **Data/Hora (UTC)** · **Agente** · **Sprint** · **Status**
+- **Ações executadas & arquivos tocados**
+- **Decisões técnicas tomadas**
+- **Verificação (`fmt`, `clippy`, `test`, `--doc`)**
+- **Observações / Lições aprendidas**
+
+---
+
+## Histórico de Atividades
+
+### [2026-12-13 00:07 UTC] `core-hardening-agent` — Sprint 1 (Fase 0: Blindagem P0) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `Cargo.toml`, `crates/brhealth-core/Cargo.toml` (adição de `encoding_rs = "0.8"`)
+  - `crates/brhealth-core/src/infrastructure/transport/mod.rs` (`MultiProtocolTransport`)
+  - `crates/brhealth-core/src/infrastructure/storage/hive_parquet.rs` (`save_batch_partitioned` / `read_as_of_partitioned` com `month` + hash de `extra_filters`)
+  - `crates/brhealth-core/src/decoders/dbf/reader.rs` (decodificação `WINDOWS_1252` preservando acentos PT-BR)
+  - `crates/brhealth-core/src/domain/application.rs` (fallback de mirror sem rechamada primária, `persist_to_cache` respeitado, `DiskSyncState` com fallback seguro, SHA-256 real do payload e `manifest.pipeline_steps`)
+  - `crates/brhealth-core/src/lib.rs`, `crates/brhealth-core/tests/test_application_service.rs`
+- **Decisões técnicas:** Mantidos wrappers `save_batch`/`read_as_of` chamando as versões particionadas para clareza; `#[serde(default)]` em `SnapshotRecord` preservando leitura de catálogos existentes; SHA-256 calculado sobre bytes brutos ou stream Arrow IPC (nunca sobre a string da URL).
+- **Gate de verificação:** `cargo fmt --all` ✅ · `cargo clippy --workspace --all-targets -- -D warnings` (0 avisos em 5 crates) ✅ · `cargo test -p brhealth-core` (138/138 PASS: 87 unit + 42 integration + 9 doctests) ✅.
+- **Observações:** Nenhuma colisão com o agente paralelo (`epi-guardrails-agent`). Aguardando integração final e push unificado pelo coordenador.
+
+### [2026-12-13 00:08 UTC] `epi-guardrails-agent` — Sprint 1 (Domínio Puro: i18n, Guardrails, Validadores & Survey TCC) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-core/src/domain/i18n.rs` (novo — `Locale::PtBr | En | Es` + rótulos trilíngues)
+  - `crates/brhealth-core/src/domain/analytics/guardrails.rs` (novo — IC 95% Poisson/Byar, `DataQualityReport`, `evaluate_guardrails` com alertas e explicações simples em `PT/EN/ES`)
+  - `crates/brhealth-core/src/domain/analytics/survey.rs` (novo — estatística descritiva, **Alfa de Cronbach** com interpretação trilíngue, Pearson $r$, Spearman $\rho$ com empate médio)
+  - `crates/brhealth-core/src/domain/transforms/validators.rs` (novo — validadores zero-alocação CNS Módulo 11 definitivo/provisório, CNES, CBO + família, CRM, COREN)
+  - `crates/brhealth-core/src/domain/mod.rs`, `domain/analytics/mod.rs`, `domain/transforms/mod.rs`
+- **Decisões técnicas:** Domínio 100% puro Hexagonal DOD (zero `tokio`, zero I/O, zero `unwrap()`), formulações em LaTeX nas docstrings, `BTreeMap` determinístico em `DataQualityReport` e parser em pilha sem dependências extras de regex.
+- **Gate de verificação:** 38 novos testes (24 unit/`proptest` + 14 doc-tests); `cargo fmt` ✅ · `cargo clippy --workspace --all-targets -- -D warnings` (0 avisos) ✅ · `cargo test --workspace` + `--doc` (100% PASS) ✅.
+- **Observações:** Zero conflito de arquivos com `core-hardening-agent` rodando em paralelo.
+
+### [2026-12-13 00:10 UTC] `coordenador` — Integração Sprint 1 — 🟢 Concluído
+- **Gate integrado:** Na 1ª execução de `cargo test --workspace`, `test_python_cache_manager` falhou (`left: 1, right: 0`) por haver um cache antigo real (`datasus.sim` de setembro) em `~/.brhealth/cache`, que foi limpo corretamente por `clear_older_than(30)`. Na 2ª execução, 100% do workspace (todos os 5 crates + 23 doc-tests) passou sem falhas. Registrado como lição aprendida no `AGENTIC_FRAMEWORK_PLAYBOOK.md`.

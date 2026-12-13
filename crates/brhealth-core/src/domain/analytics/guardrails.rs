@@ -488,21 +488,22 @@ pub fn evaluate_guardrails(input: &GuardrailInput) -> DataQualityReport {
         });
     }
 
-    if let Some(pct) = input.ill_defined_causes_pct {
-        if pct.is_finite() && pct > ILL_DEFINED_CAUSES_THRESHOLD_PCT {
-            let severity = if pct > 20.0 {
-                GuardrailSeverity::Critical
-            } else {
-                GuardrailSeverity::Warning
-            };
-            warnings.push(GuardrailAlert {
-                code: GuardrailCode::IllDefinedCauses,
-                severity,
-                metric_value: Some(pct),
-                threshold: Some(ILL_DEFINED_CAUSES_THRESHOLD_PCT),
-                context: None,
-            });
-        }
+    if let Some(pct) = input.ill_defined_causes_pct
+        && pct.is_finite()
+        && pct > ILL_DEFINED_CAUSES_THRESHOLD_PCT
+    {
+        let severity = if pct > 20.0 {
+            GuardrailSeverity::Critical
+        } else {
+            GuardrailSeverity::Warning
+        };
+        warnings.push(GuardrailAlert {
+            code: GuardrailCode::IllDefinedCauses,
+            severity,
+            metric_value: Some(pct),
+            threshold: Some(ILL_DEFINED_CAUSES_THRESHOLD_PCT),
+            context: None,
+        });
     }
 
     for (column, &rate) in &input.null_rates {

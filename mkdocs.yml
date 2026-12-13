@@ -98,6 +98,7 @@ nav:
       - Manifesto Conceitual: architecture/ideia.md
       - 🏆 Plano Mestre de Melhorias: ROADMAP_MELHORIAS.md
       - 📋 Painel Executivo de Status: STATUS_BOARD.md
+      - 📝 Log de Atividades dos Agentes: logs/AGENT_ACTIVITY_LOG.md
       - 🎓 Diário Científico (Pesquisa): academic/RESEARCH_LOG.md
       - 🧩 Framework Multi-Agente (Lições): academic/AGENTIC_FRAMEWORK_PLAYBOOK.md
   - 🤖 IA, MCP & Agentes:

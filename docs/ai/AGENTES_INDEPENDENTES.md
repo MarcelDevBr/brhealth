@@ -23,8 +23,9 @@ Todos os agentes deste catálogo seguem o mesmo fluxo enxuto (modo hobby, **sem 
      ```
    - **Somente se 100% dos checks passarem:** executa `git add`, `git commit` (seguindo *Conventional Commits*, ex.: `feat(mcp): ...`, `refactor(core): ...`, `fix(cache): ...`) e **`git push` direto** (sem precisar abrir PR);
    - Se algum teste falhar, o agente corrige e retesta até ficar verde — **nunca faz push com teste quebrado**.
-3. **Etapa 3 — Relatório Executivo (Visão PO / GP / Arquiteto / SM) & Atualização do Painel:**
+3. **Etapa 3 — Relatório Executivo (Visão PO / GP / Arquiteto / SM) & Registro de Atividades:**
    - Todo agente atualiza sua linha em **[docs/STATUS_BOARD.md](../STATUS_BOARD.md)** ao propor plano (`🟠 Aguardando OK`), iniciar (`🔵 Em Execução`), travar (`🔴 Bloqueado`) ou finalizar (`🟢 Concluído` + hash do commit).
+   - Todo agente registra suas atividades (arquivos tocados, decisões, resultados do gate e observações) em **[docs/logs/AGENT_ACTIVITY_LOG.md](../logs/AGENT_ACTIVITY_LOG.md)** para rastreabilidade de PO/GP e dados empíricos de pesquisa.
    - Sempre que você pedir status (ou ao encerrar uma entrega), o agente responde em **5 linhas executivas, sem ruído técnico desnecessário**:
      - **Status & Progresso:** `🔵 Em Execução (70%)` ou `🟢 Concluído (100%)`
      - **O que entregou (PO):** valor prático para o usuário/pesquisador

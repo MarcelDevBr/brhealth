@@ -280,18 +280,18 @@ fn parse_council_registration(
 
     let mut slice = &tokens[..len];
 
-    if let Some(&first) = slice.first() {
-        if first.eq_ignore_ascii_case(council_prefix) {
-            slice = &slice[1..];
-        }
+    if let Some(&first) = slice.first()
+        && first.eq_ignore_ascii_case(council_prefix)
+    {
+        slice = &slice[1..];
     }
 
-    if allow_coren_category {
-        if let Some(&last) = slice.last() {
-            if slice.len() > 2 && is_coren_category(last) {
-                slice = &slice[..slice.len() - 1];
-            }
-        }
+    if allow_coren_category
+        && let Some(&last) = slice.last()
+        && slice.len() > 2
+        && is_coren_category(last)
+    {
+        slice = &slice[..slice.len() - 1];
     }
 
     if slice.len() != 2 {
