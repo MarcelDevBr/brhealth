@@ -44,3 +44,23 @@ Cada agente deve acrescentar uma entrada ao concluir ou pausar uma tarefa:
 
 ### [2026-12-13 00:10 UTC] `coordenador` — Integração Sprint 1 — 🟢 Concluído
 - **Gate integrado:** Na 1ª execução de `cargo test --workspace`, `test_python_cache_manager` falhou (`left: 1, right: 0`) por haver um cache antigo real (`datasus.sim` de setembro) em `~/.brhealth/cache`, que foi limpo corretamente por `clear_older_than(30)`. Na 2ª execução, 100% do workspace (todos os 5 crates + 23 doc-tests) passou sem falhas. Registrado como lição aprendida no `AGENTIC_FRAMEWORK_PLAYBOOK.md`.
+
+### [2026-12-13 14:45 UTC] `sources-integrator-agent` — Sprint 2 (Decodificadores Reais, `SISAB` & Fim de Stubs) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `crates/brhealth-core/src/decoders/csv.rs`, `json.rs`, `mod.rs` (novos `CsvDecoder` e `JsonOdataDecoder`)
+  - `crates/brhealth-core/src/domain/source_spi.rs` (`SourceMaturity`: `Stable | Beta | RequiresApiKey`) e `domain/schema.rs` (`canonical_primary_care_schema`)
+  - `crates/brhealth-core/src/sources/datasus/sisab.rs` (nova fonte `datasus.sisab` — SISAB/e-SUS APS; total 26 → 27 fontes)
+  - `crates/brhealth-core/src/sources/global/who_gho.rs`, `openaq.rs`, `ibge/censo.rs`, `environmental/inmet.rs` (decodificação real, nulidade estrita no INMET, zero `RecordBatch::new_empty` silencioso)
+  - `crates/brhealth-core/tests/test_each_source.rs`, `test_all_country_packs.rs` (golden fixtures + testes negativos fail-closed, fim da asserção tautológica)
+- **Gate de verificação:** 117 unit + 27 source + 23 doc-tests PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 14:45 UTC] `mcp-server-agent` — Sprint 2 (`crates/brhealth-mcp` Dual-Mode) — 🟢 Concluído
+- **Arquivos tocados:**
+  - `Cargo.toml` (workspace member `crates/brhealth-mcp` + `axum = "0.8"`)
+  - `crates/brhealth-mcp/` (`Cargo.toml`, `src/lib.rs`, `protocol.rs`, `tools.rs`, `receipt.rs`, `server.rs`, `tests/test_mcp_server.rs`)
+  - `crates/brhealth-cli/Cargo.toml`, `crates/brhealth-cli/src/main.rs` (subcomando `brhealth mcp --stdio / --http`)
+- **Decisões técnicas:** Servidor unificado `axum` (`POST /mcp` Streamable HTTP `2025-03-26`, `GET /api/v1/health`, `GET /receipt/{id}` HTML5 com XSS escape + SHA-256 W3C PROV-O), 6 tools determinísticas trilíngues (`PT/EN/ES`) com Modo Didático, `DATA_UNAVAILABLE` Fail-Closed e $k$-anonimato ($k \ge 5$) em modo remoto.
+- **Gate de verificação:** 7 testes de integração MCP (incluindo HTTP end-to-end) + 5 CLI PASS · 0 avisos Clippy · zero `unwrap()` em `src/`.
+
+### [2026-12-13 14:46 UTC] `coordenador` — Integração Sprint 2 — 🟢 Concluído
+- **Gate integrado:** Detectado teste cross-crate `test_python_engine_initialization_and_methods` esperando `26` fontes (atualizado para `27` + assert `datasus.sisab`). Após ajuste, **100% dos 6 crates** (`fmt`, `clippy -D warnings`, `cargo test --workspace`, `cargo test --workspace --doc`) passaram sem erros ou avisos.

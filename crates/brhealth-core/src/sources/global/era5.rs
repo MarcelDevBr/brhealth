@@ -18,7 +18,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 use crate::domain::spatial::coord_to_h3_index;
 use crate::sources::datasus::helpers::{get_float32_value, get_float64_value, get_str_value};
@@ -180,6 +180,10 @@ impl HealthDataSourceSPI for Era5DataSource {
             supported_years: 1950..=2026,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::RequiresApiKey
     }
 
     fn target_schema(&self) -> Arc<Schema> {

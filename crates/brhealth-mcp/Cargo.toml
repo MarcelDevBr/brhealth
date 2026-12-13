@@ -1,0 +1,26 @@
+# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Licensed under the GNU Affero General Public License v3 (AGPLv3)
+# or a commercial license agreement directly with the author.
+
+[package]
+name = "brhealth-mcp"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Servidor MCP (Model Context Protocol) dual-mode (stdio + Streamable HTTP) com guardrails anti-alucinação e recibo de auditoria 1-clique para o BRHealth"
+
+[dependencies]
+brhealth-core = { path = "../brhealth-core" }
+axum = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+sha2 = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }

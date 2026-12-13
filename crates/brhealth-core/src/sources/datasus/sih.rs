@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 
 /// Adaptador SPI para o SIHSUS (AIH Reduzida - RD) do DATASUS.
@@ -70,6 +70,10 @@ impl HealthDataSourceSPI for SihDataSource {
             supported_years: 1998..=2024,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
     }
 
     fn target_schema(&self) -> Arc<Schema> {

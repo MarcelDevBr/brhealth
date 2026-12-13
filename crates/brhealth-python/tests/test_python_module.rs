@@ -14,9 +14,10 @@ fn test_python_engine_initialization_and_methods() {
     pyo3::prepare_freethreaded_python();
     Python::with_gil(|_py| {
         let engine = brhealth::Engine::new().unwrap();
-        assert_eq!(engine.source_count(), 26);
+        assert_eq!(engine.source_count(), 27);
         let sources = engine.list_sources();
         assert!(sources.contains(&"datasus.sim".to_string()));
+        assert!(sources.contains(&"datasus.sisab".to_string()));
         assert!(sources.contains(&"global.who_gho".to_string()));
         assert!(sources.contains(&"ibge.pof".to_string()));
         assert!(sources.contains(&"global.openaq".to_string()));

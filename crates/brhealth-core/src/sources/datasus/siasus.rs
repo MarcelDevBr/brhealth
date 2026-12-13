@@ -19,7 +19,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 
 use crate::domain::schema::default_values::{DEFAULT_CNES, DEFAULT_PROCEDURE_SIGTAP, PREFIX_AMB};
@@ -88,6 +88,10 @@ impl HealthDataSourceSPI for SiasusDataSource {
             supported_years: 1994..=2026,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
     }
 
     fn target_schema(&self) -> Arc<Schema> {

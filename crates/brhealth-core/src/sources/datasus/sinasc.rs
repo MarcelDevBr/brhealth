@@ -21,7 +21,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 
 /// Adaptador SPI para o SINASC (Nascidos Vivos) do DATASUS.
@@ -143,6 +143,10 @@ impl HealthDataSourceSPI for SinascDataSource {
             supported_years: 1994..=2024,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
     }
 
     fn target_schema(&self) -> Arc<Schema> {

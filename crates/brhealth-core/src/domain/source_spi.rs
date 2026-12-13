@@ -34,6 +34,16 @@ pub enum SourceCategory {
     GlobalBurdenIndicators,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub enum SourceMaturity {
+    /// Fonte com decodificação nativa, harmonização e fixtures validados em produção.
+    Stable,
+    /// Fonte com adaptador inicial em evolução ou cobertura parcial de formatos.
+    Beta,
+    /// Fonte que exige credenciais ou chave de API externa para consulta em produção.
+    RequiresApiKey,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SourceMetadata {
     pub id: &'static str,
@@ -74,6 +84,16 @@ pub trait HealthDataSourceSPI: Send + Sync + 'static {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError>;
+
+    /// Retorna o nível de maturidade operacional do adaptador da fonte.
+    ///
+    /// A implementação padrão retorna [`SourceMaturity::Beta`]. Adaptadores
+    /// verificados com decodificadores nativos e testes golden sobrescrevem
+    /// para [`SourceMaturity::Stable`], e fontes que dependem de credenciais
+    /// externas sobrescrevem para [`SourceMaturity::RequiresApiKey`].
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Beta
+    }
 
     /// Retorna URIs alternativas (mirrors) para a mesma consulta.
     ///

@@ -71,11 +71,11 @@ impl CanonicalSchemas {
             Field::new(
                 "timestamp_utc",
                 DataType::Timestamp(TimeUnit::Second, Some("UTC".into())),
-                false,
+                true,
             ),
-            Field::new("latitude", DataType::Float64, false),
-            Field::new("longitude", DataType::Float64, false),
-            Field::new("h3_index_res7", DataType::UInt64, false),
+            Field::new("latitude", DataType::Float64, true),
+            Field::new("longitude", DataType::Float64, true),
+            Field::new("h3_index_res7", DataType::UInt64, true),
             Field::new("temperature_mean_c", DataType::Float32, true),
             Field::new("temperature_max_c", DataType::Float32, true),
             Field::new("temperature_min_c", DataType::Float32, true),
@@ -395,6 +395,22 @@ impl CanonicalSchemas {
             Field::new("deforested_area_sq_km", DataType::Float64, false),
             Field::new("latitude", DataType::Float64, false),
             Field::new("longitude", DataType::Float64, false),
+        ]))
+    }
+
+    /// Schema Canônico para Atenção Primária à Saúde (SISAB / e-SUS APS)
+    pub fn canonical_primary_care_schema() -> Arc<Schema> {
+        Arc::new(Schema::new(vec![
+            Field::new("municipality_code", DataType::Utf8, false),
+            Field::new("state_uf", DataType::Utf8, true),
+            Field::new("competence_year_month", DataType::Utf8, false),
+            Field::new("esf_teams_count", DataType::UInt32, true),
+            Field::new("eab_teams_count", DataType::UInt32, true),
+            Field::new("population_covered_esf", DataType::UInt32, true),
+            Field::new("esf_coverage_percent", DataType::Float32, true),
+            Field::new("individual_consultations", DataType::UInt32, true),
+            Field::new("home_visits", DataType::UInt32, true),
+            Field::new("prenatal_consultations", DataType::UInt32, true),
         ]))
     }
 

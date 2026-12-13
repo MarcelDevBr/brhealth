@@ -50,6 +50,7 @@ flowchart LR
 | 2026-12-12 | **Defaults fictícios em campos ausentes (`lat = -23.55`, `CAUSABAS = "R99"`)** | Criava dados inventados silenciosamente (ex.: pontos ausentes do INMET caíam todos em São Paulo!). | **Nova regra:** Nulidade Estrita (Arrow Nullable `null`) + `DataQualityReport` obrigatório. |
 | 2026-12-12 | **Documentação dizendo "100% implementado" sem validação end-to-end** | Criava falsa sensação de prontidão entre o backlog conceitual e a execução real com dados de produção. | **Nova regra:** Classificação explícita de maturidade (`Stable \| Beta \| RequiresApiKey`) + links auditados no CI. |
 | 2026-12-13 | **Teste acoplado ao diretório HOME real (`~/.brhealth/cache`)** | `test_python_cache_manager` falhou na 1ª execução da Sprint 1 porque limpou um cache real antigo de 3 meses na máquina do usuário. | **Nova regra:** Testes de cache devem usar diretório temporário isolado (`tempfile::tempdir()`), nunca o `~/.brhealth/cache` real do usuário. |
+| 2026-12-13 | **Agentes isolados por crate podem não notar assert cross-crate** | Na Sprint 2, `sources-integrator-agent` adicionou `datasus.sisab` (26→27) e validou `-p brhealth-core`, mas `brhealth-python` tinha assert `source_count() == 26`. | **Validou o papel do Coordenador:** O gate integrado `--workspace` capturou o descompasso em 20s antes do commit! |
 
 ---
 

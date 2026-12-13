@@ -19,7 +19,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 
 /// Adaptador SPI para o SINAN (Notificações de Agravos) do DATASUS.
@@ -114,6 +114,10 @@ impl HealthDataSourceSPI for SinanDataSource {
             supported_years: 1998..=2026,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
     }
 
     fn target_schema(&self) -> Arc<Schema> {

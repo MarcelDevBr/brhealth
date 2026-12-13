@@ -14,6 +14,7 @@ pub mod sim;
 pub mod sinan;
 pub mod sinasc;
 pub mod sipni;
+pub mod sisab;
 pub mod siscan;
 pub mod sisvan;
 
@@ -27,5 +28,6 @@ pub use sim::SimDataSource;
 pub use sinan::SinanDataSource;
 pub use sinasc::SinascDataSource;
 pub use sipni::SipniDataSource;
+pub use sisab::SisabDataSource;
 pub use siscan::SiscanDataSource;
 pub use sisvan::SisvanDataSource;

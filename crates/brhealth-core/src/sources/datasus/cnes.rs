@@ -20,7 +20,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 
 /// Adaptador SPI para o CNES (Estabelecimentos e Recursos Assistenciais) do DATASUS.
@@ -116,6 +116,10 @@ impl HealthDataSourceSPI for CnesDataSource {
             supported_years: 2005..=2026,
             requires_authentication: false,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
     }
 
     fn target_schema(&self) -> Arc<Schema> {

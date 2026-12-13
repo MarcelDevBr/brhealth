@@ -11,12 +11,12 @@ use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
+use crate::decoders::json::JsonOdataDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
 use crate::sources::datasus::helpers::{get_float64_value, get_str_value, get_u16_value};
 
@@ -39,7 +39,11 @@ impl WhoGhoDataSource {
         // 1. indicator_code (IndicatorCode)
         let mut code_builder = StringBuilder::with_capacity(num_rows, num_rows * 12);
         for i in 0..num_rows {
-            let code = get_str_value(raw_batch, "IndicatorCode", i).unwrap_or("WHOSIS_000001");
+            let code = get_str_value(raw_batch, "IndicatorCode", i).ok_or_else(|| {
+                PortError::TabularDecodeError(format!(
+                    "Coluna obrigatória 'IndicatorCode' ausente na linha {i} do WHO GHO"
+                ))
+            })?;
             code_builder.append_value(code);
         }
         let code_col: ArrayRef = Arc::new(code_builder.finish());
@@ -48,7 +52,8 @@ impl WhoGhoDataSource {
         let mut name_builder = StringBuilder::with_capacity(num_rows, num_rows * 30);
         for i in 0..num_rows {
             let name = get_str_value(raw_batch, "IndicatorName", i)
-                .unwrap_or("Life expectancy at birth (years)");
+                .or_else(|| get_str_value(raw_batch, "IndicatorCode", i))
+                .unwrap_or("");
             name_builder.append_value(name);
         }
         let name_col: ArrayRef = Arc::new(name_builder.finish());
@@ -58,7 +63,11 @@ impl WhoGhoDataSource {
         for i in 0..num_rows {
             let c = get_str_value(raw_batch, "SpatialDim", i)
                 .or_else(|| get_str_value(raw_batch, "Country", i))
-                .unwrap_or("GLOBAL");
+                .ok_or_else(|| {
+                    PortError::TabularDecodeError(format!(
+                        "Coluna obrigatória 'SpatialDim'/'Country' ausente na linha {i} do WHO GHO"
+                    ))
+                })?;
             country_builder.append_value(c);
         }
         let country_col: ArrayRef = Arc::new(country_builder.finish());
@@ -68,13 +77,17 @@ impl WhoGhoDataSource {
         for i in 0..num_rows {
             let yr = get_u16_value(raw_batch, "TimeDim", i)
                 .or_else(|| get_u16_value(raw_batch, "Year", i))
-                .unwrap_or(2023);
+                .ok_or_else(|| {
+                    PortError::TabularDecodeError(format!(
+                        "Coluna obrigatória 'TimeDim'/'Year' ausente na linha {i} do WHO GHO"
+                    ))
+                })?;
             yr_builder.append_value(yr);
         }
         let yr_col: ArrayRef = Arc::new(yr_builder.finish());
 
         // 5. sex (Dim1 / Sex)
-        let mut sex_builder = StringBuilder::with_capacity(num_rows, num_rows * 4);
+        let mut sex_builder = StringBuilder::with_capacity(num_rows, num_rows * 8);
         for i in 0..num_rows {
             if let Some(s) =
                 get_str_value(raw_batch, "Dim1", i).or_else(|| get_str_value(raw_batch, "Sex", i))
@@ -91,7 +104,11 @@ impl WhoGhoDataSource {
         for i in 0..num_rows {
             let val = get_float64_value(raw_batch, "NumericValue", i)
                 .or_else(|| get_float64_value(raw_batch, "Value", i))
-                .unwrap_or(0.0);
+                .ok_or_else(|| {
+                    PortError::TabularDecodeError(format!(
+                        "Coluna obrigatória 'NumericValue'/'Value' ausente na linha {i} do WHO GHO"
+                    ))
+                })?;
             val_builder.append_value(val);
         }
         let val_col: ArrayRef = Arc::new(val_builder.finish());
@@ -165,6 +182,10 @@ impl HealthDataSourceSPI for WhoGhoDataSource {
         }
     }
 
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::Stable
+    }
+
     fn target_schema(&self) -> Arc<Schema> {
         CanonicalSchemas::canonical_who_indicator_schema()
     }
@@ -190,17 +211,9 @@ impl HealthDataSourceSPI for WhoGhoDataSource {
         let locator = self.resolve_locator(params)?;
         let raw_bytes = context.transport.fetch_bytes(&locator).await?;
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
-        };
-
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
+        let decoder = JsonOdataDecoder::new();
+        let raw_batch = decoder.decode_to_record_batch(&raw_bytes)?;
+        let harmonized = self.harmonize_batch(&raw_batch)?;
 
         Ok(vec![harmonized])
     }

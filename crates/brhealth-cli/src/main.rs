@@ -163,6 +163,17 @@ enum Commands {
 
     /// Diagnóstico do ambiente, diretórios de armazenamento e status do motor.
     CheckEnv,
+
+    /// Inicia o servidor MCP (Model Context Protocol) em modo local (--stdio) ou remoto (--http <ADDR>).
+    Mcp {
+        /// Executa o servidor MCP via stdin/stdout (local/offline LGPD: Claude Desktop, Antigravity, Ollama).
+        #[arg(long, default_value_t = false)]
+        stdio: bool,
+
+        /// Executa o servidor MCP Streamable HTTP via axum (ex: 0.0.0.0:8080 para Gemini Web / ChatGPT Web).
+        #[arg(long)]
+        http: Option<String>,
+    },
 }
 
 #[tokio::main]
@@ -737,6 +748,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!(
                 "└───────────────────────────────────────────────────────────────────────────┘"
             );
+        }
+
+        Commands::Mcp { stdio, http } => {
+            if let Some(addr) = http {
+                eprintln!(
+                    "BRHealth MCP Streamable HTTP server listening on http://{addr} (POST /mcp, GET /api/v1/health, GET /receipt/{{id}})"
+                );
+                brhealth_mcp::run_http(&addr).await?;
+            } else if stdio {
+                brhealth_mcp::run_stdio().await?;
+            } else {
+                eprintln!(
+                    "Erro: informe '--stdio' (modo local offline) ou '--http <ADDR>' (ex: --http 127.0.0.1:8080)."
+                );
+                std::process::exit(1);
+            }
         }
     }
 
