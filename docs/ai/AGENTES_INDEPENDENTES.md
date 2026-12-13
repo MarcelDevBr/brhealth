@@ -23,7 +23,14 @@ Todos os agentes deste catálogo seguem o mesmo fluxo enxuto (modo hobby, **sem 
      ```
    - **Somente se 100% dos checks passarem:** executa `git add`, `git commit` (seguindo *Conventional Commits*, ex.: `feat(mcp): ...`, `refactor(core): ...`, `fix(cache): ...`) e **`git push` direto** (sem precisar abrir PR);
    - Se algum teste falhar, o agente corrige e retesta até ficar verde — **nunca faz push com teste quebrado**.
-3. **Etapa 3 — Relatório Final:** Entrega um resumo curto com o hash do commit enviado, testes executados e o que mudou.
+3. **Etapa 3 — Relatório Executivo (Visão PO / GP / Arquiteto / SM) & Atualização do Painel:**
+   - Todo agente atualiza sua linha em **[docs/STATUS_BOARD.md](../STATUS_BOARD.md)** ao propor plano (`🟠 Aguardando OK`), iniciar (`🔵 Em Execução`), travar (`🔴 Bloqueado`) ou finalizar (`🟢 Concluído` + hash do commit).
+   - Sempre que você pedir status (ou ao encerrar uma entrega), o agente responde em **5 linhas executivas, sem ruído técnico desnecessário**:
+     - **Status & Progresso:** `🔵 Em Execução (70%)` ou `🟢 Concluído (100%)`
+     - **O que entregou (PO):** valor prático para o usuário/pesquisador
+     - **Decisões de Arquitetura (Arquiteto):** mudanças estruturais ou trade-offs
+     - **Riscos / Bloqueios (GP/SM):** impedimentos ou dependências com outros agentes
+     - **Qualidade & Commit:** resultado de `fmt`/`clippy`/`test` + hash do `git push`
 
 > [!TIP]
 > **Como lançar:** Use **`/teamwork`** (para vários agentes em paralelo), peça diretamente no chat (*"Lance o Agente X..."*) ou use **`/goal`** para missões mais longas. **Regra de Ouro para Paralelismo:** Nunca coloque dois agentes editando o mesmo arquivo ao mesmo tempo — os 9 agentes abaixo têm fronteiras de diretórios separadas exatamente para isso.
