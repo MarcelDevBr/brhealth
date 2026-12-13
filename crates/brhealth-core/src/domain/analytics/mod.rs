@@ -9,7 +9,6 @@ pub mod epidemiology;
 pub mod guardrails;
 pub mod linkage;
 pub mod mortality;
-pub mod survey;
 
 pub use guardrails::{
     DataQualityReport, GuardrailAlert, GuardrailCode, GuardrailInput, GuardrailSeverity,
@@ -20,8 +19,4 @@ pub use guardrails::{
 pub use mortality::{
     ApvpMetrics, DEFAULT_CUTOFF_AGE_BR, DEFAULT_CUTOFF_AGE_WHO, WHO_STANDARD_POPULATION_WEIGHTS,
     compute_age_standardized_mortality_rate, compute_apvp, compute_apvp_rate, compute_batch_apvp,
-};
-pub use survey::{
-    CronbachAlphaResult, DescriptiveStats, ReliabilityLevel, compute_cronbach_alpha,
-    compute_descriptive_stats, compute_pearson_r, compute_spearman_rho,
 };

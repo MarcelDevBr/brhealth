@@ -94,14 +94,13 @@ fn test_tools_list_valid_json_schemas() {
         .expect("tools array")
         .clone();
 
-    assert_eq!(tools.len(), 6);
+    assert_eq!(tools.len(), 5);
 
     let expected_names = [
         "list_sources",
         "resolve_municipality",
         "classify_csap",
         "compute_epidemiological_report",
-        "analyze_research_survey",
         "check_data_quality",
     ];
     for expected in expected_names {
@@ -246,56 +245,7 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
         assert_eq!(roi["status"], "OK");
         assert!((roi["result"]["roi_ratio"].as_f64().unwrap_or(0.0) - 1.5).abs() < 1e-9);
 
-        // 7. analyze_research_survey — descriptive, cronbach_alpha, pearson, spearman
-        let desc = call_tool(
-            &state,
-            "analyze_research_survey",
-            json!({
-                "analysis_type": "descriptive",
-                "variable_name": "Atitude TCP",
-                "values": [1.0, 2.0, 3.0, 4.0, 5.0],
-                "lang": lang,
-                "explain_mode": "didactic"
-            }),
-        );
-        assert_eq!(desc["status"], "OK");
-        assert!((desc["result"]["stats"]["mean"].as_f64().unwrap_or(0.0) - 3.0).abs() < 1e-9);
-
-        let cronbach = call_tool(
-            &state,
-            "analyze_research_survey",
-            json!({
-                "analysis_type": "cronbach_alpha",
-                "items": [
-                    [1.0, 2.0, 3.0, 4.0, 5.0],
-                    [1.0, 2.0, 3.0, 4.0, 5.0],
-                    [2.0, 2.0, 3.0, 4.0, 5.0]
-                ],
-                "lang": lang
-            }),
-        );
-        assert_eq!(cronbach["status"], "OK");
-        assert!(
-            cronbach["result"]["cronbach"]["alpha"]
-                .as_f64()
-                .unwrap_or(0.0)
-                > 0.95
-        );
-
-        let spearman = call_tool(
-            &state,
-            "analyze_research_survey",
-            json!({
-                "analysis_type": "spearman",
-                "x": [1.0, 2.0, 3.0, 4.0, 5.0],
-                "y": [2.0, 4.0, 6.0, 8.0, 10.0],
-                "lang": lang
-            }),
-        );
-        assert_eq!(spearman["status"], "OK");
-        assert!((spearman["result"]["coefficient"].as_f64().unwrap_or(0.0) - 1.0).abs() < 1e-9);
-
-        // 8. check_data_quality
+        // 7. check_data_quality
         let dq = call_tool(
             &state,
             "check_data_quality",

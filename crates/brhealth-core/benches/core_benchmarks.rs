@@ -11,7 +11,6 @@
 //! - Descompressão nativa DATASUS Blast PKWARE DCL e decodificação DBF CP1252 → Arrow `RecordBatch`.
 //! - Validadores em lote (IBGE Luhn + CNS Módulo 11 + TUSS 8 dígitos, $N = 10.000$).
 //! - Classificação CSAP + Intervalo de Confiança 95% de Poisson/Byar ($N = 10.000$).
-//! - Psicometria de pesquisas primárias TCC/TCP (Alfa de Cronbach + Spearman $\rho$, $N = 100, k = 15$).
 //! - Serialização HL7 FHIR R4 / RNDS (`Patient` + `Condition`).
 
 use std::fs;
@@ -25,7 +24,6 @@ use brhealth_core::decoders::blast::BlastDecompressor;
 use brhealth_core::decoders::dbf::DbfDecoder;
 use brhealth_core::domain::analytics::csap::classify_cid10;
 use brhealth_core::domain::analytics::guardrails::compute_poisson_rate_ci95;
-use brhealth_core::domain::analytics::survey::{compute_cronbach_alpha, compute_spearman_rho};
 use brhealth_core::domain::spatial::coord_to_h3_index;
 use brhealth_core::domain::transforms::fhir::{FhirCondition, FhirPatient};
 use brhealth_core::domain::transforms::ibge::{calculate_ibge_dv, validate_ibge_code};
@@ -285,72 +283,6 @@ fn bench_csap_and_byar_ci95(c: &mut Criterion) {
     group.finish();
 }
 
-/// Psicometria de pesquisa primária em saúde coletiva (TCC / Teoria do Comportamento Planejado):
-/// Alfa de Cronbach ($\alpha$) + Correlação por postos de Spearman ($\rho$) em matriz Likert
-/// determinística com $N = 100$ respondentes e $k = 15$ itens.
-fn bench_survey_cronbach_spearman(c: &mut Criterion) {
-    const N: usize = 100;
-    const K: usize = 15;
-
-    // Matriz Likert 1..=5 determinística representando 3 construtos TCP (5 itens cada)
-    let mut items: Vec<Vec<f64>> = Vec::with_capacity(K);
-    for item_idx in 0..K {
-        let mut col = Vec::with_capacity(N);
-        for resp_idx in 0..N {
-            // Fator latente do respondente + variação controlada por item (com empates realistas)
-            let latent = (resp_idx % 5) as f64 + 1.0;
-            let perturbation = if (resp_idx + item_idx) % 7 == 0 {
-                1.0
-            } else if (resp_idx + item_idx) % 11 == 0 {
-                -1.0
-            } else {
-                0.0
-            };
-            let score = (latent + perturbation).clamp(1.0, 5.0);
-            col.push(score);
-        }
-        items.push(col);
-    }
-
-    // Escores compostos de Atitude (itens 0..5) vs. Intenção Comportamental (itens 10..15)
-    let attitude_score: Vec<f64> = (0..N)
-        .map(|r| (0..5).map(|k| items[k][r]).sum::<f64>() / 5.0)
-        .collect();
-    let intention_score: Vec<f64> = (0..N)
-        .map(|r| (10..15).map(|k| items[k][r]).sum::<f64>() / 5.0)
-        .collect();
-
-    let mut group = c.benchmark_group("survey_psychometrics_n100_k15");
-
-    group.bench_function("cronbach_alpha_n100_k15", |b| {
-        b.iter(|| {
-            let res = compute_cronbach_alpha(black_box(&items))
-                .expect("Alfa de Cronbach deve suceder em matriz Likert válida");
-            black_box(res.alpha)
-        })
-    });
-
-    group.bench_function("spearman_rho_n100_tied_likert", |b| {
-        b.iter(|| {
-            let rho = compute_spearman_rho(black_box(&attitude_score), black_box(&intention_score))
-                .expect("Spearman rho deve suceder em escores TCP válidos");
-            black_box(rho)
-        })
-    });
-
-    group.bench_function("cronbach_and_spearman_tcp_pipeline", |b| {
-        b.iter(|| {
-            let alpha =
-                compute_cronbach_alpha(black_box(&items)).expect("Alfa de Cronbach deve suceder");
-            let rho = compute_spearman_rho(black_box(&attitude_score), black_box(&intention_score))
-                .expect("Spearman rho deve suceder");
-            black_box((alpha.alpha, rho))
-        })
-    });
-
-    group.finish();
-}
-
 /// Validação e serialização JSON de recursos canônicos **HL7 FHIR R4 / RNDS**
 /// (`BRIndividuo-1.0` `Patient` + `BRDiagnosticoAvaliado` `Condition` com extensão CSAP).
 fn bench_fhir_rnds_serialization(c: &mut Criterion) {
@@ -395,7 +327,6 @@ criterion_group!(
     bench_dbc_blast_and_dbf_cp1252,
     bench_validators_batch,
     bench_csap_and_byar_ci95,
-    bench_survey_cronbach_spearman,
     bench_fhir_rnds_serialization
 );
 criterion_main!(benches);

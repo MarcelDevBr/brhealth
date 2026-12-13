@@ -687,7 +687,6 @@
     <div class="tablist" role="tablist" aria-label="BRHealth Studio Modules">
       <button type="button" role="tab" id="tab-csap" aria-selected="true" tabindex="0">🏥 <span data-i18n="tab_csap">CSAP &amp; ROI APS</span></button>
       <button type="button" role="tab" id="tab-epi" aria-selected="false" tabindex="-1">📊 <span data-i18n="tab_epi">Epidemiologia (APVP &amp; OMS)</span></button>
-      <button type="button" role="tab" id="tab-tcc" aria-selected="false" tabindex="-1">📋 <span data-i18n="tab_tcc">Pesquisa TCC / TCP</span></button>
       <button type="button" role="tab" id="tab-val" aria-selected="false" tabindex="-1">🔍 <span data-i18n="tab_val">Validadores BR &amp; 27 Bases</span></button>
     </div>
 
@@ -847,63 +846,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: TCC / TPB Survey Analysis (NUCRON/UFSC) -->
-    <section role="tabpanel" id="panel-tcc" aria-labelledby="tab-tcc" hidden="until-found">
-      <div class="panel-body">
-        <form class="card" id="form-tcc">
-          <h2 data-i18n="tcc_title">Pesquisa Primária TCC / TCP — Enfermagem &amp; Saúde Coletiva (NUCRON/UFSC)</h2>
-          <p class="lead" data-i18n="tcc_lead">Analise escalas Likert e construtos da Teoria do Comportamento Planejado (TCP) sem programar em R ou Python. 100% determinístico em Rust com recibo auditável para banca de TCC/dissertação.</p>
-
-          <div class="form-grid">
-            <div class="field">
-              <label for="tcc-type" data-i18n="lbl_analysis_type">Tipo de Análise Estatística</label>
-              <select id="tcc-type">
-                <option value="cronbach_alpha" data-i18n="opt_cronbach">Alfa de Cronbach (Consistência Interna Likert)</option>
-                <option value="descriptive" data-i18n="opt_desc">Estatística Descritiva (Média, DP, Mediana, IIQ)</option>
-                <option value="spearman" data-i18n="opt_spearman">Correlação de Spearman (ρ — Escalas Ordinais/Likert)</option>
-                <option value="pearson" data-i18n="opt_pearson">Correlação de Pearson (r — Variáveis Contínuas)</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="tcc-var" data-i18n="lbl_var_name">Nome do Construto / Variável</label>
-              <input id="tcc-var" type="text" value="Intenção Comportamental (TCP)" />
-            </div>
-          </div>
-
-          <div id="tcc-field-cronbach" class="field full" style="margin-top: 0.85rem;">
-            <label for="tcc-items" data-i18n="lbl_cronbach_items">Matriz de Itens Likert (1 linha por item; valores dos respondentes separados por vírgula)</label>
-            <textarea id="tcc-items" rows="4">1, 2, 3, 4, 5, 4, 5, 3
-1, 2, 3, 4, 5, 4, 4, 3
-2, 2, 3, 4, 5, 5, 5, 4</textarea>
-            <span class="hint" data-i18n="hint_cronbach">Mínimo de 2 itens (linhas) e 2 respondentes (colunas) com o mesmo comprimento.</span>
-          </div>
-
-          <div id="tcc-field-desc" class="field full" style="margin-top: 0.85rem;" hidden>
-            <label for="tcc-values" data-i18n="lbl_desc_values">Valores Observados (separados por vírgula)</label>
-            <textarea id="tcc-values" rows="2">1, 2, 3, 4, 5, 4, 5, 3, 4, 5</textarea>
-          </div>
-
-          <div id="tcc-field-corr" class="form-grid" style="margin-top: 0.85rem;" hidden>
-            <div class="field">
-              <label for="tcc-x" data-i18n="lbl_series_x">Série X (ex.: Atitude TCP)</label>
-              <textarea id="tcc-x" rows="2">1, 2, 3, 4, 5, 4, 5, 3</textarea>
-            </div>
-            <div class="field">
-              <label for="tcc-y" data-i18n="lbl_series_y">Série Y (ex.: Intenção Comportamental)</label>
-              <textarea id="tcc-y" rows="2">2, 3, 4, 4, 5, 5, 5, 3</textarea>
-            </div>
-          </div>
-
-          <div class="actions">
-            <button type="submit" class="btn-primary" data-i18n="btn_run_tcc">Executar Análise Estatística</button>
-          </div>
-        </form>
-
-        <div id="result-tcc" class="result-card" hidden aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: BR Validators & 27 Sources Catalog -->
+    <!-- TAB 3: BR Validators & 27 Sources Catalog -->
     <section role="tabpanel" id="panel-val" aria-labelledby="tab-val" hidden="until-found">
       <div class="panel-body">
         <form class="card" id="form-val">
@@ -1630,41 +1573,7 @@
         await runIntoSlot("epi", "compute_epidemiological_report", args);
       });
 
-      // Form 3: TCC / TPB Survey Analysis
-      const tccType = document.getElementById("tcc-type");
-      function syncTccFields() {
-        const mode = tccType.value;
-        document.getElementById("tcc-field-cronbach").hidden = mode !== "cronbach_alpha";
-        document.getElementById("tcc-field-desc").hidden = mode !== "descriptive";
-        document.getElementById("tcc-field-corr").hidden = mode !== "spearman" && mode !== "pearson";
-      }
-      tccType.addEventListener("change", syncTccFields);
-      syncTccFields();
-
-      document.getElementById("form-tcc").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const mode = tccType.value;
-        const args = { analysis_type: mode };
-        const varName = document.getElementById("tcc-var").value.trim();
-        if (varName) args.variable_name = varName;
-
-        if (mode === "cronbach_alpha") {
-          const rows = document
-            .getElementById("tcc-items")
-            .value.split("\n")
-            .map((line) => parseNumberList(line, false))
-            .filter((arr) => arr.length > 0);
-          args.items = rows;
-        } else if (mode === "descriptive") {
-          args.values = parseNumberList(document.getElementById("tcc-values").value, false);
-        } else {
-          args.x = parseNumberList(document.getElementById("tcc-x").value, false);
-          args.y = parseNumberList(document.getElementById("tcc-y").value, false);
-        }
-        await runIntoSlot("tcc", "analyze_research_survey", args);
-      });
-
-      // Form 4A: BR Validators
+      // Form 3: BR Validators
       document.getElementById("form-val").addEventListener("submit", async (e) => {
         e.preventDefault();
         const args = {};

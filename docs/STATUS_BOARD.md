@@ -41,6 +41,7 @@
 | 2026-12-12 | **Servidor Unificado Rust (`axum`):** `/mcp` + `/api/v1` + `/receipt/{id}` no mesmo binário. | Zero código duplicado entre API, Studio, ChatGPT Web e Gemini Web. |
 | 2026-12-12 | **Zero Dados Inventados (`null` estrito + 6 Travas MCP):** Proibido defaults fictícios e cálculos no LLM. | Confiabilidade científica para artigos, TCCs e gestão do SUS. |
 | 2026-12-12 | **Multilíngue Nativo (`PT-BR`, `EN`, `ES`):** `domain/i18n.rs` centralizado. | Alcance Brasil + América Latina (OPAS) + Global (OMS). |
+| 2026-12-13 | **Separação de Escopo (PO):** Módulo psicométrico `survey.rs` (Likert/TCP/Cronbach) movido para `incubadora/survey_tcp/`. | Mantém o BRHealth 100% focado em saúde coletiva/SUS/epidemiologia e preserva as ideias de TCP para um futuro projeto independente. |
 
 ---
 
