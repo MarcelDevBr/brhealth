@@ -95,7 +95,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
         } => handle_apvp(ages, cutoff, population),
         Commands::S2 { lat, lon, level } => handle_s2(lat, lon, level)?,
         Commands::Cid9 { code } => handle_cid9(code),
-        Commands::CleanCache { cargo } => handle_clean_cache(cargo),
+        Commands::CleanCache { cargo } => handle_clean_cache(cargo)?,
         Commands::CheckEnv => handle_check_env(),
         Commands::Mcp { stdio, http } => handle_mcp(stdio, http).await?,
     }
@@ -539,35 +539,11 @@ fn handle_cid9(code: String) {
     }
 }
 
-fn handle_clean_cache(cargo: bool) {
-    println!("=== BRHealth - Limpeza Multiplataforma de Caches ===");
-    let home_cache = brhealth_core::default_cache_dir();
-    println!("Diretório persistente na HOME: {}", home_cache.display());
-    let targets = [
-        home_cache,
-        PathBuf::from(".brhealth_cache"),
-        PathBuf::from("data/cache"),
-        PathBuf::from("target/hive_cache"),
-        PathBuf::from("cache"),
-        // Resquícios legados em pastas temporárias
-        std::env::temp_dir().join("brhealth_cache"),
-        std::env::temp_dir().join("brhealth_ffi_cache"),
-        std::env::temp_dir().join("brhealth"),
-    ];
-
-    let mut removed = 0;
-    for path in &targets {
-        if path.exists() {
-            let res = if path.is_dir() {
-                std::fs::remove_dir_all(path)
-            } else {
-                std::fs::remove_file(path)
-            };
-            if res.is_ok() {
-                println!("✓ Removido: {:?}", path);
-                removed += 1;
-            }
-        }
+fn handle_clean_cache(cargo: bool) -> Result<(), Box<dyn std::error::Error>> {
+    println!("Cache: {}", brhealth_core::default_cache_dir().display());
+    match BRHealthApplicationService::standard_in_memory()?.clear_cache(None)? {
+        0 => println!("Nenhum dado do BRHealth no cache."),
+        count => println!("✓ {count} base(s) removida(s)."),
     }
 
     if cargo {
@@ -583,11 +559,7 @@ fn handle_clean_cache(cargo: bool) {
             Err(err) => eprintln!("Erro ao executar 'cargo clean': {}", err),
         }
     }
-
-    println!(
-        "Limpeza concluída com sucesso ({} alvos removidos).",
-        removed
-    );
+    Ok(())
 }
 
 fn handle_check_env() {

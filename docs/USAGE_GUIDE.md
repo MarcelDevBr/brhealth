@@ -173,7 +173,7 @@ df_polars = batch.to_polars() # Conversão Zero-Copy para Polars
 dv = brhealth.calculate_ibge_dv("355030") # Retorna 8
 municipio_canonico = brhealth.harmonize_ibge_code("355030") # "3550308"
 valido = brhealth.validate_ibge_code(3550308) # True (aceita int ou str)
-fn_canonico = brhealth.reconcile_historical_ibge_code("200001", reference_year=1980) # "2605459"
+fn_canonico = brhealth.reconcile_historical_ibge_code("200001") # "2605459"
 
 # 3. Avaliação de CSAP (Portaria 221/2008)
 assert brhealth.is_csap("J45.0") == True
@@ -238,7 +238,7 @@ tensor = torch.from_dlpack(sih_batch)
 # 4. Avaliação de Métricas de CSAP e Custos Evitáveis
 metricas = engine.evaluate_csap(sih_batch, reference_population=12_000_000)
 print("Internações CSAP:", metricas["csap_admissions"])
-print("Proporção CSAP:", metricas["csap_proportion"], "%")
+print(f"Proporção CSAP: {metricas['csap_proportion']:.1%}")  # fração de 0 a 1
 print("Custo Hospitalar Evitável: R$", metricas["avoidable_cost"])
 
 # 5. Exportação de Auditoria Científica FAIR (W3C PROV-O JSON-LD)

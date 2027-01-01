@@ -181,32 +181,56 @@ impl BRHealthApplicationService {
         &self.context
     }
 
-    /// Limpa o cache Hive-Parquet particionado.
-    /// Se `source_id` for informado, limpa apenas a pasta daquela fonte; caso contrário, limpa todo o diretório.
-    pub fn clear_cache(&self, source_id: Option<&str>) -> Result<usize, PortError> {
-        let base_path = crate::infrastructure::cache::default_cache_dir();
-        let store = HiveParquetStore::new(base_path)?;
-        store.clear(source_id)
+    /// Pastas do cache local que existem: a do formato atual e as de versões anteriores.
+    fn cache_stores() -> Result<Vec<HiveParquetStore>, PortError> {
+        let base = crate::infrastructure::cache::default_cache_dir();
+        [base.clone(), base.join("v2"), base.join(CACHE_FORMAT)]
+            .into_iter()
+            .filter(|path| path.is_dir())
+            .map(HiveParquetStore::new)
+            .collect()
     }
 
-    /// Limpa dados de cache mais antigos que a data de corte `cutoff`.
+    /// Remove do cache local os dados de `source_id` ou, sem ele, os de todas as fontes.
+    ///
+    /// Só apaga o que o BRHealth gravou; outros arquivos na mesma pasta são preservados.
+    /// Retorna quantas bases foram removidas.
+    pub fn clear_cache(&self, source_id: Option<&str>) -> Result<usize, PortError> {
+        Self::cache_stores()?
+            .iter()
+            .map(|store| store.clear(source_id))
+            .sum()
+    }
+
+    /// Remove do cache local os dados baixados antes de `cutoff`.
     pub fn clear_cache_older_than(
         &self,
         cutoff: chrono::DateTime<Utc>,
     ) -> Result<usize, PortError> {
-        let base_path = crate::infrastructure::cache::default_cache_dir();
-        let store = HiveParquetStore::new(base_path)?;
-        store.clear_older_than(cutoff)
+        Self::cache_stores()?
+            .iter()
+            .map(|store| store.clear_older_than(cutoff))
+            .sum()
     }
 
-    /// Retorna as estatísticas do cache local (espaço em disco, contagem de snapshots).
+    /// Espaço em disco e número de extrações no cache local, incluindo formatos anteriores.
     pub fn cache_status(
         &self,
         source_id: Option<&str>,
     ) -> Result<crate::infrastructure::storage::hive_parquet::CacheStorageStatus, PortError> {
-        let base_path = crate::infrastructure::cache::default_cache_dir();
-        let store = HiveParquetStore::new(base_path)?;
-        store.status(source_id)
+        let mut total = crate::infrastructure::storage::hive_parquet::CacheStorageStatus {
+            total_bytes: 0,
+            snapshot_count: 0,
+            base_path: crate::infrastructure::cache::default_cache_dir()
+                .to_string_lossy()
+                .into_owned(),
+        };
+        for store in Self::cache_stores()? {
+            let status = store.status(source_id)?;
+            total.total_bytes += status.total_bytes;
+            total.snapshot_count += status.snapshot_count;
+        }
+        Ok(total)
     }
 
     /// Obtém os dados do cache, se ainda valerem, ou da fonte.
@@ -562,13 +586,13 @@ impl CSAPCostAnalysisPort for BRHealthApplicationService {
         }
 
         let csap_proportion = if total_adm > 0 {
-            (csap_adm as f64 / total_adm as f64) * 100.0
+            csap_adm as f64 / total_adm as f64
         } else {
             0.0
         };
 
         let csap_cost_proportion = if total_cost > 0.0 {
-            (csap_cost / total_cost) * 100.0
+            csap_cost / total_cost
         } else {
             0.0
         };

@@ -150,7 +150,6 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
             "resolve_municipality",
             json!({
                 "ibge_code": "520210",
-                "reference_year": 1985,
                 "cns": "100000000000007",
                 "cnes": "2077485",
                 "cbo": "225125",
@@ -160,7 +159,7 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
             }),
         );
         assert_eq!(mun["status"], "OK");
-        assert_eq!(mun["result"]["ibge"]["reconciled_7_digits"], "1702107");
+        assert_eq!(mun["result"]["ibge"]["reconciled_7_digits"], "1702109");
         assert_eq!(mun["result"]["health_identifiers"]["cns"]["valid"], true);
         assert_eq!(mun["result"]["health_identifiers"]["cnes"]["valid"], true);
         assert_eq!(

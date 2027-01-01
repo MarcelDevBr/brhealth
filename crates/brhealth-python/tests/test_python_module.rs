@@ -123,7 +123,7 @@ fn test_python_ibge_validation() {
 
         // Reconciliação de municípios históricos (Fernando de Noronha e Tocantins)
         let fn_code = py.eval_bound("'200001'", None, None).unwrap();
-        let reconciled_fn = brhealth::reconcile_historical_ibge_code(&fn_code, Some(1980)).unwrap();
+        let reconciled_fn = brhealth::reconcile_historical_ibge_code(&fn_code).unwrap();
         assert_eq!(reconciled_fn, "2605459");
 
         // Via Engine

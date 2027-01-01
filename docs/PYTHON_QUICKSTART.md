@@ -103,8 +103,8 @@ dv = brhealth.calculate_ibge_dv("355030")  # Retorna 8
 codigo_7d = brhealth.harmonize_ibge_code("355030")  # "3550308"
 
 # Reconciliar municípios com mudanças históricas (ex: Goiás -> Tocantins em 1988)
-araguaina_atual = brhealth.reconcile_historical_ibge_code("520210", reference_year=1985)
-print(araguaina_atual)  # Retorna '1702107' (Araguaína contemporânea no TO)
+araguaina_atual = brhealth.reconcile_historical_ibge_code("520210")
+print(araguaina_atual)  # Retorna '1702109' (Araguaína contemporânea no TO)
 ```
 
 ---
@@ -228,7 +228,7 @@ Tabela de consulta ultra rápida com as principais funções do módulo `brhealt
 | `calculate_ibge_dv(code)` | `str \| int` (6 dígitos) | `int` | Calcula o 7º dígito verificador oficial (Luhn Módulo 10). |
 | `validate_ibge_code(code)` | `str \| int` (6 ou 7D) | `bool` | Valida consistência matemática e cadastral de município. |
 | `harmonize_ibge_code(code)` | `str \| int` (6 dígitos) | `str` (7 dígitos) | Converte código de 6 dígitos em código canônico de 7 dígitos. |
-| `reconcile_historical_ibge_code(code, year)` | `str \| int, int?` | `str` | Reconcilia transições territoriais históricas (1970–2026). |
+| `reconcile_historical_ibge_code(code)` | `str \| int` | `str` | Converte códigos municipais extintos para o atual. |
 | `is_csap(cid)` | `cid: str` | `bool` | Retorna `True` se o CID-10 for condição sensível à APS (Portaria 221/2008). |
 | `classify_cid10(cid)` | `cid: str` | `int?` (1 a 19) | Identifica o número do grupo de CSAP oficial. |
 | `csap_group_name(group_id)` | `group_id: int` | `str` | Retorna o nome oficial em português do grupo CSAP. |

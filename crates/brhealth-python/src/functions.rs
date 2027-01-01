@@ -111,14 +111,9 @@ pub fn validate_ibge_code(code: &Bound<'_, PyAny>) -> bool {
 ///
 /// Aceita string ou inteiro (ex: `"200001"`, `"520210"`, `200001`).
 #[pyfunction]
-#[pyo3(signature = (raw_code, reference_year=None))]
-pub fn reconcile_historical_ibge_code(
-    raw_code: &Bound<'_, PyAny>,
-    reference_year: Option<u16>,
-) -> PyResult<String> {
+pub fn reconcile_historical_ibge_code(raw_code: &Bound<'_, PyAny>) -> PyResult<String> {
     let s = extract_ibge_string(raw_code)?;
-    core_reconcile_historical_ibge_code(&s, reference_year)
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+    core_reconcile_historical_ibge_code(&s).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
 // ---------------------------------------------------------------------------

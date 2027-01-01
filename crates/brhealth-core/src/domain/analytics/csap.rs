@@ -246,7 +246,7 @@ pub struct CsapMetrics {
     pub total_admissions: u64,
     /// Total de admissões hospitalares classificadas como CSAP.
     pub csap_admissions: u64,
-    /// Proporção de internações por CSAP ($\frac{\text{CSAP}}{\text{Total}}$).
+    /// Proporção de internações por CSAP, de 0 a 1 ($\frac{\text{CSAP}}{\text{Total}}$).
     pub csap_proportion: f64,
     /// Taxa de internação por CSAP por 10.000 habitantes.
     pub csap_rate_per_10k: Option<f64>,

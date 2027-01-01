@@ -223,7 +223,7 @@ impl Engine {
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
         let avoidable_cost_proportion = if metrics.total_cost > 0.0 {
-            (metrics.avoidable_cost / metrics.total_cost) * 100.0
+            metrics.avoidable_cost / metrics.total_cost
         } else {
             0.0
         };

@@ -859,10 +859,6 @@
               <input id="val-ibge" type="text" value="520210" placeholder="520210 ou 3550308" />
             </div>
             <div class="field">
-              <label for="val-year" data-i18n="lbl_ref_year">Ano Histórico (1970–2026)</label>
-              <input id="val-year" type="number" min="1970" max="2026" value="1985" />
-            </div>
-            <div class="field">
               <label for="val-cns">CNS (15 dígitos)</label>
               <input id="val-cns" type="text" value="100000000000007" />
             </div>
@@ -993,7 +989,6 @@
           val_title: "Validadores Brasileiros de Saúde & Reconciliação Territorial IBGE",
           val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + histórico 1970–2026), CNS (Mod-11), CNES, CBO, CRM e COREN.",
           lbl_ibge: "Código IBGE (6 ou 7 dígitos)",
-          lbl_ref_year: "Ano Histórico (1970–2026)",
           btn_validate: "Validar Identificadores",
           cat_title: "Catálogo Oficial de Fontes Determinísticas (27 Bases)",
           cat_lead: "Carregado ao vivo via MCP (list_sources) com cobertura temporal, resolução espacial e órgão mantenedor.",
@@ -1066,7 +1061,6 @@
           val_title: "Brazilian Health Validators & IBGE Territorial Reconciliation",
           val_lead: "Deterministically validate IBGE municipality codes (6/7-digit Luhn Mod-10 + 1970–2026 history), CNS (Mod-11), CNES, CBO, CRM, and COREN.",
           lbl_ibge: "IBGE Code (6 or 7 digits)",
-          lbl_ref_year: "Historical Year (1970–2026)",
           btn_validate: "Validate Identifiers",
           cat_title: "Official Deterministic Data Catalog (27 Sources)",
           cat_lead: "Loaded live via MCP (list_sources) with temporal coverage, spatial resolution, and maintaining agency.",
@@ -1139,7 +1133,6 @@
           val_title: "Validadores Brasileños de Salud y Reconciliación Territorial IBGE",
           val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + historia 1970–2026), CNS (Mod-11), CNES, CBO, CRM y COREN.",
           lbl_ibge: "Código IBGE (6 o 7 dígitos)",
-          lbl_ref_year: "Año Histórico (1970–2026)",
           btn_validate: "Validar Identificadores",
           cat_title: "Catálogo Oficial de Fuentes Determinísticas (27 Bases)",
           cat_lead: "Cargado en vivo vía MCP (list_sources) con cobertura temporal, resolución espacial y organismo mantenedor.",
@@ -1582,8 +1575,6 @@
           if (v) args[key] = v;
         };
         addStr("val-ibge", "ibge_code");
-        const yr = document.getElementById("val-year").value.trim();
-        if (yr) args.reference_year = Number.parseInt(yr, 10);
         addStr("val-cns", "cns");
         addStr("val-cnes", "cnes");
         addStr("val-cbo", "cbo");

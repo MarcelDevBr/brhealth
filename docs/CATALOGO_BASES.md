@@ -154,7 +154,7 @@ Todas as respostas via `brhealth-mcp` são **100% determinísticas em Rust**, ac
 | Cenário | Prompt em Linguagem Natural | Ferramenta MCP Acionada |
 | :--- | :--- | :--- |
 | **Explorar Catálogo** | *"Liste todas as fontes de dados climáticos e ambientais disponíveis no BRHealth em inglês."* | `list_sources(category="climate", lang="en")` |
-| **Harmonizar Território & SUS** | *"Valide o código IBGE histórico `520210` em 1985 (transição GO/TO) e o CNES `2077485`."* | `resolve_municipality(ibge_code="520210", reference_year=1985, cnes="2077485")` |
+| **Harmonizar Território & SUS** | *"Valide o código IBGE histórico `520210` (transição GO/TO) e o CNES `2077485`."* | `resolve_municipality(ibge_code="520210", cnes="2077485")` |
 | **Classificar CSAP & Ontologia** | *"O CID-10 `J45` é CSAP? Verifique consistência para sexo feminino, 32 anos, e mapeie para CID-11 e SNOMED-CT."* | `classify_csap(cid10="J45", sex="F", age_years=32)` |
 | **Bioestatística & Economia** | *"Calcule o APVP (corte 70 anos) e o IC 95% de Poisson para óbitos com idades [28, 41, 55, 62] em uma população de 50.000 hab. (ano 2023) em modo didático."* | `compute_epidemiological_report(indicator="apvp", ages=[28,41,55,62], population=50000, year=2023, explain_mode="didactic")` |
 | **Auditoria de Qualidade** | *"Avalie os guardrails bioestatísticos para um município com 14 óbitos em 2024 e 18% de causas mal definidas (R00–R99)."* | `check_data_quality(total_rows=14, event_count=14, year=2024, ill_defined_causes_pct=18.0)` |

@@ -118,19 +118,13 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "resolve_municipality".to_string(),
-            description: "Validates and harmonizes Brazilian IBGE municipality codes (6 or 7 digits via Luhn Modulo 10 + 1970-2026 historical territorial reconciliation) and optionally validates Brazilian health identifiers (CNS, CNES, CBO, CRM, COREN).".to_string(),
+            description: "Validates and harmonizes Brazilian IBGE municipality codes (6 or 7 digits via Luhn Modulo 10 + reconciliation of extinct codes, such as the 60 municipalities moved from Goiás to Tocantins in 1988) and optionally validates Brazilian health identifiers (CNS, CNES, CBO, CRM, COREN).".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "ibge_code": {
                         "type": "string",
                         "description": "IBGE municipality code with 6 or 7 digits (e.g., '355030' or '3550308')."
-                    },
-                    "reference_year": {
-                        "type": "integer",
-                        "minimum": 1970,
-                        "maximum": 2026,
-                        "description": "Optional reference year for historical territorial reconciliation (e.g., 1985 for Tocantins/Goiás)."
                     },
                     "cns": { "type": "string", "description": "Optional 15-digit CNS (Cartão Nacional de Saúde) to validate." },
                     "cnes": { "type": "string", "description": "Optional 7-digit CNES establishment code to validate." },
@@ -595,27 +589,11 @@ fn tool_resolve_municipality(
     ctx: &ToolExecutionContext,
 ) -> ToolCallResult {
     let ibge_code = args.get("ibge_code").and_then(Value::as_str);
-    let reference_year = args
-        .get("reference_year")
-        .and_then(Value::as_u64)
-        .and_then(|y| u16::try_from(y).ok());
     let cns = args.get("cns").and_then(Value::as_str);
     let cnes = args.get("cnes").and_then(Value::as_str);
     let cbo = args.get("cbo").and_then(Value::as_str);
     let crm = args.get("crm").and_then(Value::as_str);
     let coren = args.get("coren").and_then(Value::as_str);
-
-    if let Some(year) = reference_year
-        && year > MAX_SUPPORTED_YEAR
-    {
-        return fail_closed(
-            locale,
-            &format!(
-                "Reference year {year} exceeds maximum supported year ({MAX_SUPPORTED_YEAR})."
-            ),
-            json!({ "reference_year": year, "max_supported_year": MAX_SUPPORTED_YEAR }),
-        );
-    }
 
     if ibge_code.is_none()
         && cns.is_none()
@@ -636,7 +614,7 @@ fn tool_resolve_municipality(
     let mut health_ids = serde_json::Map::new();
 
     if let Some(raw_ibge) = ibge_code {
-        let reconciled = reconcile_historical_ibge_code(raw_ibge, reference_year);
+        let reconciled = reconcile_historical_ibge_code(raw_ibge);
         let harmonized = harmonize_ibge_code(raw_ibge);
         match (harmonized, reconciled) {
             (Ok(canon_7), Ok(reconciled_7)) => {
@@ -649,8 +627,7 @@ fn tool_resolve_municipality(
                     "harmonized_7_digits": canon_7,
                     "reconciled_7_digits": reconciled_7,
                     "check_digit_luhn_mod10": dv,
-                    "historical_transition_applied": historical_changed,
-                    "reference_year": reference_year
+                    "historical_transition_applied": historical_changed
                 });
                 rows.push(("IBGE".to_string(), reconciled_7, "VALID".to_string()));
             }
@@ -661,8 +638,7 @@ fn tool_resolve_municipality(
                     "valid": true,
                     "harmonized_7_digits": reconciled_7,
                     "reconciled_7_digits": reconciled_7,
-                    "historical_transition_applied": true,
-                    "reference_year": reference_year
+                    "historical_transition_applied": true
                 });
                 rows.push((
                     "IBGE (Historical)".to_string(),
@@ -683,8 +659,7 @@ fn tool_resolve_municipality(
                     "valid": true,
                     "harmonized_7_digits": canon_7,
                     "reconciled_7_digits": canon_7,
-                    "historical_transition_applied": false,
-                    "reference_year": reference_year
+                    "historical_transition_applied": false
                 });
                 rows.push(("IBGE".to_string(), canon_7, "VALID".to_string()));
             }

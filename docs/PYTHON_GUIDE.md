@@ -136,12 +136,12 @@ Trata transições territoriais históricas, como a cisão de Goiás para a cria
 
 ```python
 # Antigo Território Federal de Fernando de Noronha (200001) -> Incorporado a Pernambuco (2605459)
-canonico_fn = brhealth.reconcile_historical_ibge_code("200001", reference_year=1980)
+canonico_fn = brhealth.reconcile_historical_ibge_code("200001")
 print(f"Fernando de Noronha contemporâneo: {canonico_fn}") # '2605459'
 
 # Municípios históricos de Goiás transferidos para o Tocantins em 1988
-araguaina = brhealth.reconcile_historical_ibge_code("520210", reference_year=1985)
-print(f"Araguaína contemporânea (TO): {araguaina}") # '1702107'
+araguaina = brhealth.reconcile_historical_ibge_code("520210")
+print(f"Araguaína contemporânea (TO): {araguaina}") # '1702109'
 ```
 
 ---
@@ -455,7 +455,7 @@ print(f"Tensor Shape: {tensor.shape}, Dispositivo: {tensor.device}")
 | `calculate_ibge_dv(code)` | Função | Calcula o Dígito Verificador oficial de 6 dígitos pelo Módulo 10 Luhn. |
 | `harmonize_ibge_code(code)` | Função | Harmoniza código municipal de 6 ou 7 dígitos para 7 dígitos canônicos. |
 | `validate_ibge_code(code)` | Função | Valida consistência matemática e cadastral de um código municipal do IBGE. |
-| `reconcile_historical_ibge_code(code, year)` | Função | Reconcilia municípios de transições históricas (TO/GO, Fernando de Noronha, etc.). |
+| `reconcile_historical_ibge_code(code)` | Função | Reconcilia municípios de transições históricas (TO/GO, Fernando de Noronha, etc.). |
 | `latlng_to_h3(lat, lng, res)` | Função | Converte coordenadas em índice hexagonal Uber H3 (uint64). |
 | `h3_to_latlng(h3_index)` | Função | Converte índice H3 de volta para coordenadas do centróide (lat, lon). |
 | `h3_grid_disk(h3_index, k)` | Função | Retorna lista de células vizinhas num anel/disco de raio $k$. |

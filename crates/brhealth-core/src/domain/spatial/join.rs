@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use arrow::array::{Array, AsArray, RecordBatch};
+use arrow::array::{Array, AsArray, RecordBatch, UInt64Array};
 use arrow::datatypes::{DataType, Field, Schema};
 
 use crate::domain::ports::outbound::PortError;
@@ -19,7 +19,12 @@ use crate::domain::ports::outbound::PortError;
 /// Executa um Spatial Join interno (*Inner Join*) entre dois lotes colunares baseado em chave espacial `UInt64`.
 ///
 /// Cruza, por exemplo, registros de notificação de arboviroses com séries climáticas
-/// na mesma célula e semana.
+/// na mesma célula.
+///
+/// Cada linha da esquerda aparece uma vez para cada linha da direita com a mesma chave, como no
+/// `INNER JOIN` do SQL. Se o lote direito tem várias linhas por célula (por exemplo, uma por dia),
+/// agregue-o antes para não contar eventos repetidos. Chaves nulas não se combinam. Colunas do
+/// lote direito com nome já usado recebem o sufixo `_right`.
 pub fn spatial_join_on_index(
     left_batch: &RecordBatch,
     right_batch: &RecordBatch,
@@ -45,89 +50,60 @@ pub fn spatial_join_on_index(
     let left_keys = left_col.as_primitive::<arrow::datatypes::UInt64Type>();
     let right_keys = right_col.as_primitive::<arrow::datatypes::UInt64Type>();
 
-    // Constrói hash index do lote direito: chave -> linha do lote direito
-    let mut right_index: HashMap<u64, usize> = HashMap::with_capacity(right_batch.num_rows());
-    for i in 0..right_batch.num_rows() {
-        if right_keys.is_valid(i) {
-            right_index.insert(right_keys.value(i), i);
+    // Todas as linhas do lote direito em cada célula
+    let mut right_index: HashMap<u64, Vec<u64>> = HashMap::with_capacity(right_batch.num_rows());
+    for (row, key) in (0u64..).zip(right_keys.iter()) {
+        if let Some(key) = key {
+            right_index.entry(key).or_default().push(row);
         }
     }
 
-    // Identifica linhas correspondentes
-    let mut matched_left_indices = Vec::new();
-    let mut matched_right_indices = Vec::new();
-
-    for i in 0..left_batch.num_rows() {
-        if left_keys.is_valid(i) {
-            let key = left_keys.value(i);
-            if let Some(&right_idx) = right_index.get(&key) {
-                matched_left_indices.push(i);
-                matched_right_indices.push(right_idx);
-            }
+    let mut left_rows = Vec::new();
+    let mut right_rows = Vec::new();
+    for (row, key) in (0u64..).zip(left_keys.iter()) {
+        for &right_row in key.and_then(|k| right_index.get(&k)).into_iter().flatten() {
+            left_rows.push(row);
+            right_rows.push(right_row);
         }
     }
+    let left_rows = UInt64Array::from(left_rows);
+    let right_rows = UInt64Array::from(right_rows);
 
-    if matched_left_indices.is_empty() {
-        // Retorna schema unificado vazio
-        let mut fields: Vec<Arc<Field>> = left_batch.schema().fields().to_vec();
-        for f in right_batch.schema().fields() {
-            if f.name() != index_col_name
-                && !fields.iter().any(|existing| existing.name() == f.name())
-            {
-                fields.push(f.clone());
-            }
+    let left_schema = left_batch.schema();
+    let mut fields: Vec<Arc<Field>> = left_schema.fields().to_vec();
+    let mut columns = Vec::with_capacity(left_batch.num_columns() + right_batch.num_columns());
+    let take = |column: &dyn Array, rows: &UInt64Array| {
+        arrow::compute::take(column, rows, None)
+            .map_err(|e| PortError::TransformationError(e.to_string()))
+    };
+    for column in left_batch.columns() {
+        columns.push(take(column.as_ref(), &left_rows)?);
+    }
+    for (field, column) in right_batch
+        .schema()
+        .fields()
+        .iter()
+        .zip(right_batch.columns())
+    {
+        if field.name() == index_col_name {
+            continue;
         }
-        let empty_schema = Arc::new(Schema::new(fields));
-        return Ok(RecordBatch::new_empty(empty_schema));
-    }
-
-    // Projeta colunas do lote esquerdo filtradas
-    let left_take_indices = arrow::array::UInt32Array::from(
-        matched_left_indices
-            .iter()
-            .map(|&idx| u32::try_from(idx).unwrap_or(0))
-            .collect::<Vec<u32>>(),
-    );
-    let right_take_indices = arrow::array::UInt32Array::from(
-        matched_right_indices
-            .iter()
-            .map(|&idx| u32::try_from(idx).unwrap_or(0))
-            .collect::<Vec<u32>>(),
-    );
-
-    let mut result_fields: Vec<Arc<Field>> = left_batch.schema().fields().to_vec();
-    let mut result_columns: Vec<Arc<dyn Array>> = Vec::new();
-
-    for col in left_batch.columns() {
-        let taken = arrow::compute::take(col.as_ref(), &left_take_indices, None)
-            .map_err(|e| PortError::TransformationError(e.to_string()))?;
-        result_columns.push(taken);
-    }
-
-    // Projeta colunas complementares do lote direito (exceto a chave espacial já presente)
-    for (i, f) in right_batch.schema().fields().iter().enumerate() {
-        if f.name() != index_col_name
-            && !result_fields
-                .iter()
-                .any(|existing| existing.name() == f.name())
-        {
-            result_fields.push(f.clone());
-            let right_col = right_batch.column(i);
-            let taken = arrow::compute::take(right_col.as_ref(), &right_take_indices, None)
-                .map_err(|e| PortError::TransformationError(e.to_string()))?;
-            result_columns.push(taken);
+        let mut name = field.name().clone();
+        while fields.iter().any(|existing| *existing.name() == name) {
+            name.push_str("_right");
         }
+        fields.push(Arc::new(field.as_ref().clone().with_name(name)));
+        columns.push(take(column.as_ref(), &right_rows)?);
     }
 
-    let result_schema = Arc::new(Schema::new(result_fields));
-    RecordBatch::try_new(result_schema, result_columns)
+    RecordBatch::try_new(Arc::new(Schema::new(fields)), columns)
         .map_err(|e| PortError::TransformationError(e.to_string()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow::array::{Float32Array, StringArray, UInt64Array};
+    use arrow::array::{Float32Array, StringArray};
 
     #[test]
     fn test_spatial_join_on_index() {
@@ -151,5 +127,36 @@ mod tests {
         assert_eq!(joined.num_rows(), 2); // 200 e 300 coincidem
         assert_eq!(joined.num_columns(), 3); // h3_index, disease, temp_c
         assert_eq!(joined.schema().field(2).name(), "temp_c");
+    }
+    #[test]
+    fn test_spatial_join_keeps_every_match_and_every_column() {
+        let batch = |keys: Vec<Option<u64>>, values: Vec<f32>| {
+            let schema = Schema::new(vec![
+                Field::new("h3_index", DataType::UInt64, true),
+                Field::new("value", DataType::Float32, false),
+            ]);
+            RecordBatch::try_new(
+                Arc::new(schema),
+                vec![
+                    Arc::new(UInt64Array::from(keys)),
+                    Arc::new(Float32Array::from(values)),
+                ],
+            )
+            .unwrap()
+        };
+        let left = batch(vec![Some(1), None, Some(2)], vec![10.0, 20.0, 30.0]);
+        let right = batch(vec![Some(1), Some(1), None], vec![1.5, 2.5, 3.5]);
+
+        let joined = spatial_join_on_index(&left, &right, "h3_index").unwrap();
+        assert_eq!(joined.num_rows(), 2);
+        let right_values = joined
+            .column_by_name("value_right")
+            .unwrap()
+            .as_primitive::<arrow::datatypes::Float32Type>();
+        assert_eq!(right_values.values(), &[1.5, 2.5]);
+
+        let none = spatial_join_on_index(&left, &batch(vec![Some(9)], vec![0.0]), "h3_index");
+        let none = none.unwrap();
+        assert_eq!((none.num_rows(), none.num_columns()), (0, 3));
     }
 }
