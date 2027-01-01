@@ -22,6 +22,10 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **R:** `fetch_source()` devolve um `data.frame`.
 - **Rust:** `domain::application` virou `application`; saem `ResilientTransport`, `LocalCachePort` e `MemoryCache`; `sha256_raw_payload` é opcional; Arrow 60 e PyO3 0.30.
 - **Java:** requer Java 22 ou mais novo e usa `libbrhealth_ffi`; o crate `brhealth-jni` foi unido ao `brhealth-ffi`. ROI com entrada inválida é `NaN`, não 0.
+- **ROI:** a fração atribuível é obrigatória na linha de comando (`--attributable-fraction`) e no MCP. Antes, sem aviso, valia 50%.
+- **Fontes declarativas (YAML):** conteúdo que não é Arrow IPC, coluna ausente, tipo diferente ou marcador sem valor no endereço geram erro. Antes resultavam em tabela vazia.
+- **Python:** saem `__dlpack__` e `__dlpack_device__`, que sempre falhavam. Para o PyTorch, use `to_polars().select(...).to_torch()`.
+- **MCP (Rust):** sai a constante `MAX_SUPPORTED_YEAR`.
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
@@ -32,6 +36,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - Validade do cache (30 dias), ajustável por `max_cache_days` no Python.
 - Exportação do manifesto em PROV-O (`.jsonld`).
 - Interface C e C++: `brhealth_fetch_source_month`, para as fontes que exigem o mês.
+- `examples/nova_fonte.rs`, um exemplo compilado de como acrescentar uma fonte.
 - Pacote R com `fetch_source()` e `provenance()`, testado no CI.
 
 ### Corrigido
@@ -56,6 +61,8 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Amputações (SIGTAP):** `is_amputation_procedure` marcava hernioplastias (`0407…`) e ignorava as amputações (`0408…`). `is_dialysis_procedure` agora cobre as sessões de hemodiálise e de diálise peritoneal. Saem as constantes `PROCEDIMENTO_*`.
 - **Python:** `to_polars()` funciona no Polars 2, em que devolvia uma coluna única.
 - **C e C++:** a consulta devolvia só o primeiro lote de linhas.
+- **Ano final das fontes:** acompanha o ano corrente. Estava fixo em 2026, e dados de 2027 seriam recusados.
+- **Documentação:** guia de extensão, servidor MCP e segurança dos dados descreviam funções que não existem; foram reescritos a partir do código.
 - Textos acentuados no lugar de códigos não derrubam mais o programa.
 
 - **Documentação:** o caso de Campinas trazia números e projeções sem fonte. Agora usa dados reais do SIH, conferidos com o TabNet, e é refeito por `examples/csap_campinas_sih.py`.

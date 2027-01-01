@@ -24,7 +24,7 @@ use brhealth_core::domain::analytics::mortality::{
     DEFAULT_CUTOFF_AGE_BR, compute_age_standardized_mortality_rate, compute_apvp, compute_apvp_rate,
 };
 use brhealth_core::domain::i18n::{Locale, translate};
-use brhealth_core::domain::source_spi::SourceCategory;
+use brhealth_core::domain::source_spi::{SourceCategory, current_year};
 use brhealth_core::domain::transforms::ibge::{
     calculate_ibge_dv, harmonize_ibge_code, reconcile_historical_ibge_code,
 };
@@ -37,9 +37,6 @@ use brhealth_core::domain::transforms::validators::{
 
 use crate::protocol::{ToolCallResult, ToolDefinition};
 use crate::receipt::{ReceiptRecord, ReceiptStore};
-
-/// Ano máximo oficialmente suportado para validação temporal (*Fail-Closed* para anos futuros).
-pub const MAX_SUPPORTED_YEAR: u16 = 2026;
 
 /// Limiar de $k$-anonimato LGPD aplicado em modo HTTP remoto ($1 \le N < 5$).
 pub const K_ANONYMITY_THRESHOLD: u64 = 5;
@@ -84,7 +81,7 @@ pub struct ToolExecutionContext {
     pub receipts: Arc<ReceiptStore>,
 }
 
-/// Retorna as definições JSON Schema das 6 ferramentas determinísticas do `brhealth-mcp`.
+/// Retorna as definições JSON Schema das 5 ferramentas determinísticas do `brhealth-mcp`.
 #[must_use]
 pub fn tool_definitions() -> Vec<ToolDefinition> {
     let lang_prop = json!({
@@ -178,7 +175,7 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
                     },
                     "year": {
                         "type": "integer",
-                        "description": "Reference epidemiological year (must be <= 2026; future years return DATA_UNAVAILABLE)."
+                        "description": "Reference epidemiological year (up to the current year; future years return DATA_UNAVAILABLE)."
                     },
                     "jurisdiction": {
                         "type": "string",
@@ -224,7 +221,7 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
                         "type": "number",
                         "minimum": 0,
                         "maximum": 1,
-                        "description": "Optional attributable impact fraction in [0.0, 1.0] (default: 0.50)."
+                        "description": "Required for indicator='primary_care_roi': assumed fraction of the avoidable cost that the investment prevents, in [0.0, 1.0]. It is an assumption of the analyst: ask the user for it and never make one up."
                     },
                     "csap_events": {
                         "type": "integer",
@@ -271,7 +268,7 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
                     },
                     "year": {
                         "type": "integer",
-                        "description": "Optional epidemiological year (<= 2026)."
+                        "description": "Optional epidemiological year, up to the current one."
                     },
                     "comparing_crude_rates": { "type": "boolean" },
                     "biological_inconsistencies": { "type": "integer", "minimum": 0 },
@@ -1060,16 +1057,19 @@ fn tool_compute_epidemiological_report(
         .and_then(|y| u16::try_from(y).ok());
 
     if let Some(y) = year
-        && y > MAX_SUPPORTED_YEAR
+        && y > current_year()
     {
         return fail_closed(
             locale,
-            &format!("Year {y} is not available (maximum supported year is {MAX_SUPPORTED_YEAR})."),
-            json!({ "year": y, "max_supported_year": MAX_SUPPORTED_YEAR }),
+            &format!(
+                "Year {y} is not available (maximum supported year is {}).",
+                current_year()
+            ),
+            json!({ "year": y, "max_supported_year": current_year() }),
         );
     }
 
-    let is_preliminary_year = year.is_some_and(|y| y >= 2025);
+    let is_preliminary_year = year.is_some_and(|y| y + 1 >= current_year());
     let comparing_crude_rates = args
         .get("comparing_crude_rates")
         .and_then(Value::as_bool)
@@ -1563,10 +1563,14 @@ fn compute_roi_report(
             json!({ "missing": "investment_brl" }),
         );
     };
-    let attributable_fraction = args
-        .get("attributable_fraction")
-        .and_then(Value::as_f64)
-        .unwrap_or(0.50);
+    let Some(attributable_fraction) = args.get("attributable_fraction").and_then(Value::as_f64)
+    else {
+        return fail_closed(
+            locale,
+            "Indicator 'primary_care_roi' requires 'attributable_fraction'.",
+            json!({ "missing": "attributable_fraction" }),
+        );
+    };
 
     let roi = match compute_primary_care_roi(avoidable_cost, investment, attributable_fraction) {
         Ok(r) => r,
@@ -1721,12 +1725,15 @@ fn tool_check_data_quality(
         .and_then(Value::as_u64)
         .and_then(|y| u16::try_from(y).ok());
     if let Some(y) = year
-        && y > MAX_SUPPORTED_YEAR
+        && y > current_year()
     {
         return fail_closed(
             locale,
-            &format!("Year {y} is not available (maximum supported year is {MAX_SUPPORTED_YEAR})."),
-            json!({ "year": y, "max_supported_year": MAX_SUPPORTED_YEAR }),
+            &format!(
+                "Year {y} is not available (maximum supported year is {}).",
+                current_year()
+            ),
+            json!({ "year": y, "max_supported_year": current_year() }),
         );
     }
 
@@ -1771,7 +1778,7 @@ fn tool_check_data_quality(
         null_rates,
         biological_inconsistencies,
         ill_defined_causes_pct,
-        is_preliminary_year: year.is_some_and(|y| y >= 2025),
+        is_preliminary_year: year.is_some_and(|y| y + 1 >= current_year()),
         include_observational_disclaimer: true,
     });
     let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);

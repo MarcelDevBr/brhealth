@@ -134,7 +134,7 @@ def main() -> None:
 
     print("\n    Procedimentos Hospitalares Estruturados (SIGTAP):")
     procedimentos = [
-        ("0408050012", "Amputação / desarticulação de membro"),
+        ("0408050012", "Amputação / desarticulação de membros inferiores"),
         ("0305010107", "Hemodiálise crônica (máximo 3 sessões por semana)"),
         ("0301010072", "Consulta médica em atenção primária"),
     ]

@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use std::io::{Cursor, Read};
 
@@ -181,7 +181,7 @@ impl HealthDataSourceSPI for InmetDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Horária / Diária",
             spatial_resolution: "Estação Meteorológica (Coordenadas WGS84)",
-            supported_years: 2000..=2026,
+            supported_years: 2000..=current_year(),
             requires_authentication: false,
         }
     }

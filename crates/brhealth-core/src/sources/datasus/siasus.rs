@@ -21,7 +21,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 
 const COLUMNS: [&str; 11] = [
@@ -125,7 +125,7 @@ impl HealthDataSourceSPI for SiasusDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município / Estabelecimento (CNES)",
-            supported_years: 2008..=2026,
+            supported_years: 2008..=current_year(),
             requires_authentication: false,
         }
     }

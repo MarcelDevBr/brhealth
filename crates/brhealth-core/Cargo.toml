@@ -44,3 +44,7 @@ path = "../../examples/sim_datasus_full_pipeline.rs"
 [[example]]
 name = "csap_health_economics_roi"
 path = "../../examples/csap_health_economics_roi.rs"
+
+[[example]]
+name = "nova_fonte"
+path = "../../examples/nova_fonte.rs"

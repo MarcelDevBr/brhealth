@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use std::io::{Cursor, Read};
 
@@ -69,7 +69,7 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
             category: SourceCategory::GlobalBurdenIndicators,
             temporal_resolution: "Anual",
             spatial_resolution: "País / Estado Subnacional",
-            supported_years: 1990..=2026,
+            supported_years: 1990..=current_year(),
             requires_authentication: true,
         }
     }

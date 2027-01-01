@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 use chrono::{Days, Months, NaiveDate};
 use serde::Deserialize;
@@ -186,7 +186,7 @@ impl HealthDataSourceSPI for Era5DataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Diária",
             spatial_resolution: "Grade de 0,25° / H3 Resolução 7",
-            supported_years: 1940..=2026,
+            supported_years: 1940..=current_year(),
             requires_authentication: false,
         }
     }

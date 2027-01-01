@@ -67,8 +67,8 @@ pub enum Commands {
         #[arg(long)]
         investment: f64,
 
-        /// Fração de impacto atribuível (entre 0.0 e 1.0).
-        #[arg(long, default_value_t = 0.50)]
+        /// Fração do custo evitável que se supõe evitada pelo investimento (0 a 1). É premissa sua: cite a fonte.
+        #[arg(long)]
         attributable_fraction: f64,
     },
 
@@ -175,7 +175,7 @@ pub enum Commands {
         #[arg(long, default_value_t = false)]
         stdio: bool,
 
-        /// Executa o servidor MCP Streamable HTTP via axum (ex: 0.0.0.0:8080 para Gemini Web / ChatGPT Web).
+        /// Executa o servidor MCP Streamable HTTP via axum (ex: 127.0.0.1:8080). Sem autenticação: não exponha à internet.
         #[arg(long)]
         http: Option<String>,
     },

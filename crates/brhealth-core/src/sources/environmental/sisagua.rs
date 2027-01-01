@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 use std::collections::HashMap;
 
@@ -99,7 +99,7 @@ impl HealthDataSourceSPI for SisaguaDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município / Ponto de Coleta (IBGE)",
-            supported_years: 2014..=2026,
+            supported_years: 2014..=current_year(),
             requires_authentication: false,
         }
     }

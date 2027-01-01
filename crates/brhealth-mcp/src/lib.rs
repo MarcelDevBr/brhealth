@@ -5,8 +5,8 @@
 //! # `brhealth-mcp` — Servidor MCP Dual-Mode Determinístico e Auditável
 //!
 //! Expõe o motor analítico [`brhealth_core`] via **Model Context Protocol (MCP 2025-03-26)**
-//! sobre **stdio** (uso local/offline LGPD) e **Streamable HTTP** (`axum`, uso remoto para
-//! Google Gemini Web e ChatGPT Web), aplicando:
+//! sobre **stdio** (uso local/offline LGPD) e **Streamable HTTP** (`axum`, para clientes
+//! HTTP e para o BRHealth Studio), aplicando:
 //!
 //! 1. Cálculo 100% determinístico em Rust (zero matemática no LLM);
 //! 2. Tabelas Markdown pré-renderizadas (`verified_markdown_table`) com instrução *verbatim*;

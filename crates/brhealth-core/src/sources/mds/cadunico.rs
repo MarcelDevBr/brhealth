@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 use crate::domain::transforms::ibge::harmonize_ibge_code;
 use crate::sources::tabular::{
@@ -56,7 +56,7 @@ impl HealthDataSourceSPI for CadUnicoDataSource {
             category: SourceCategory::SocioDemographic,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município (IBGE)",
-            supported_years: 2003..=2026,
+            supported_years: 2003..=current_year(),
             requires_authentication: false,
         }
     }

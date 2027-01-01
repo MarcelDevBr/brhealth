@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 use crate::sources::tabular::{
     BatchWriter, Cell, ZipEntry, check_year, for_each_line, read_remote, row_limit, run_blocking,
@@ -214,7 +214,7 @@ impl HealthDataSourceSPI for IbgePnadDataSource {
             category: SourceCategory::SocioDemographic,
             temporal_resolution: "Trimestral",
             spatial_resolution: "Unidade Federativa / Grande Região",
-            supported_years: 2012..=2026,
+            supported_years: 2012..=current_year(),
             requires_authentication: false,
         }
     }

@@ -145,7 +145,7 @@ def main() -> None:
     # Cenário de Política Pública:
     # Contratação e qualificação de equipe multiprofissional da ESF para controle de crônicos (HAS e Diabetes)
     investimento_aps = 1_500.0  # Investimento incremental na Atenção Primária
-    fracao_atribuivel = 0.45    # Redução plausível de 45% nas internações de crônicos (alpha = 0.45)
+    fracao_atribuivel = 0.45    # Premissa ilustrativa (alpha = 0.45), sem base em estudo: troque pela sua e cite a fonte
 
     roi_estimado = compute_roi(
         avoidable_cost=custo_evitavel,
@@ -160,7 +160,7 @@ def main() -> None:
     print(f"    - Fração Atribuível de Eficácia (alpha):   {fracao_atribuivel:>10.0%}")
     print(f"    - Economia Hospitalar Esperada (Bruta):   R$ {economia_esperada:>10,.2f}")
     print(f"    - Retorno Líquido para o Fundo Municipal: R$ {retorno_liquido:>10,.2f}")
-    print(f"    - ROI Calculado (Fórmula Oficial):         {roi_estimado * 100:>9.1f}%")
+    print(f"    - ROI sob essa premissa:                    {roi_estimado * 100:>9.1f}%")
     print(f"      (Cada R$ 1,00 investido na APS gera R$ {1.0 + roi_estimado:.2f} em benefícios econômico-sanitários)")
 
     print("\n" + "=" * 75)

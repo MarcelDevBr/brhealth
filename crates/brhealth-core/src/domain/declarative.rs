@@ -8,6 +8,9 @@
 //! endpoints REST de saúde global ou repositórios HTTP) sejam registradas no motor
 //! analítico através de manifestos declarativos versionados em tempo de execução,
 //! sem necessidade de recompilação do binário da aplicação.
+//!
+//! O conteúdo baixado precisa estar em Arrow IPC (formato stream). Outro formato, coluna ausente
+//! ou tipo diferente do manifesto resultam em erro, nunca em tabela vazia.
 
 use std::sync::Arc;
 
@@ -19,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::domain::ports::outbound::PortError;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 
 /// Definição de coluna no schema declarativo.
@@ -89,8 +92,8 @@ fn default_spatial() -> String {
 const fn default_start_year() -> u16 {
     1950
 }
-const fn default_end_year() -> u16 {
-    2026
+fn default_end_year() -> u16 {
+    current_year()
 }
 
 /// Adaptador concreto de fonte declarativa implementando o contrato SPI.
@@ -136,6 +139,26 @@ impl DeclarativeDataSource {
         let manifest: DeclarativeSourceManifest = serde_yaml::from_str(yaml_content)
             .map_err(|e| PortError::ValidationError(format!("Erro ao analisar YAML: {e}")))?;
         Self::new(manifest)
+    }
+
+    /// Seleciona as colunas declaradas no manifesto, conferindo nome, tipo e nulidade.
+    fn project(&self, batch: &RecordBatch) -> Result<RecordBatch, PortError> {
+        let columns = self
+            .target_schema
+            .fields()
+            .iter()
+            .map(|field| {
+                batch.column_by_name(field.name()).cloned().ok_or_else(|| {
+                    PortError::TransformationError(format!(
+                        "A fonte declarativa '{}' não trouxe a coluna '{}'",
+                        self.manifest.source_id,
+                        field.name()
+                    ))
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        RecordBatch::try_new(self.target_schema(), columns)
+            .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
 
@@ -220,6 +243,13 @@ impl HealthDataSourceSPI for DeclarativeDataSource {
             uri = uri.replace(&format!("{{{k}}}"), v);
         }
 
+        if let Some(start) = uri.find('{') {
+            return Err(PortError::ValidationError(format!(
+                "Falta informar um parâmetro do endereço da fonte '{}': {}",
+                self.manifest.source_id,
+                &uri[start..]
+            )));
+        }
         Ok(uri)
     }
 
@@ -231,24 +261,27 @@ impl HealthDataSourceSPI for DeclarativeDataSource {
         let uri = self.resolve_locator(params)?;
         let bytes = context.transport.fetch_bytes(&uri).await?;
 
-        // Se o payload for vazio, retorna um batch vazio com o target_schema
-        if bytes.is_empty() {
-            return Ok(vec![RecordBatch::new_empty(self.target_schema())]);
+        let decode_error = |e: arrow::error::ArrowError| {
+            PortError::TransformationError(format!(
+                "A fonte declarativa '{}' só lê Arrow IPC (stream), e '{uri}' não pôde ser lido: {e}",
+                self.manifest.source_id
+            ))
+        };
+        let reader = arrow::ipc::reader::StreamReader::try_new(std::io::Cursor::new(bytes), None)
+            .map_err(decode_error)?;
+        let batches = reader
+            .map(|batch| {
+                let batch = batch.map_err(decode_error)?;
+                self.project(&batch)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if batches.is_empty() {
+            return Err(PortError::TransformationError(format!(
+                "A fonte declarativa '{}' não trouxe nenhum registro em '{uri}'",
+                self.manifest.source_id
+            )));
         }
-
-        // Tenta decodificar como Arrow IPC Streaming ou fallback vazio tipado
-        match arrow::ipc::reader::StreamReader::try_new(std::io::Cursor::new(bytes), None) {
-            Ok(reader) => {
-                let mut batches = Vec::new();
-                for batch_res in reader {
-                    batches.push(
-                        batch_res.map_err(|e| PortError::TransformationError(e.to_string()))?,
-                    );
-                }
-                Ok(batches)
-            }
-            Err(_) => Ok(vec![RecordBatch::new_empty(self.target_schema())]),
-        }
+        Ok(batches)
     }
 }
 
@@ -299,5 +332,19 @@ schema_columns:
             locator,
             "https://ghoapi.azureedge.net/api/WHOSIS_000001?year=2023"
         );
+    }
+
+    #[test]
+    fn parametro_do_endereco_sem_valor_vira_erro() {
+        let source = DeclarativeDataSource::from_yaml_str(SAMPLE_YAML).unwrap();
+        let params = DataQueryParams {
+            scope: GeographicScope::GlobalGrid,
+            jurisdiction_code: None,
+            year: 2023,
+            month: None,
+            extra_filters: std::collections::HashMap::new(),
+            as_of_snapshot: None,
+        };
+        assert!(source.resolve_locator(&params).is_err());
     }
 }

@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use std::io::Read;
 
@@ -179,7 +179,7 @@ impl HealthDataSourceSPI for OpenAqDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Horário e Diário",
             spatial_resolution: "Estação Terrestre / Célula H3 Res 8",
-            supported_years: 2015..=2026,
+            supported_years: 2015..=current_year(),
             requires_authentication: false,
         }
     }
