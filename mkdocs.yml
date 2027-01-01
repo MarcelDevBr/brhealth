@@ -97,7 +97,13 @@ nav:
       - Objetos da API Universal: BRHealth_Objetos_API_Universal.md
       - Extensão de Fontes (SPI): EXTENDING_BRHEALTH.md
       - Governança e LGPD: LGPD_GOVERNANCE.md
-      - CI/CD e Workflows: CICD_AND_WORKFLOWS.md
+      - Testes e Publicação (CI/CD): CICD_AND_WORKFLOWS.md
+      - 🏎️ Desempenho: BENCHMARKS.md
+      - 📚 Catálogo das 27 Bases: CATALOGO_BASES.md
+  - 🤖 Assistentes de IA (MCP):
+      - 🔌 Servidor MCP: ai/BRHEALTH_MCP_SPEC.md
+      - 🛡️ Segurança dos Dados e Limites da IA: ai/DATA_SAFETY_AND_GUARDRAILS.md
+  - 🗂️ Registros Históricos:
       - Análise Técnica: BRHealth_Analise_Tecnica.md
       - Manifesto Conceitual: architecture/ideia.md
       - 🏆 Plano Mestre de Melhorias: ROADMAP_MELHORIAS.md
@@ -105,11 +111,7 @@ nav:
       - 📝 Log de Atividades dos Agentes: logs/AGENT_ACTIVITY_LOG.md
       - 🎓 Diário Científico (Pesquisa): academic/RESEARCH_LOG.md
       - 🧩 Framework Multi-Agente (Lições): academic/AGENTIC_FRAMEWORK_PLAYBOOK.md
-      - 🏎️ Benchmarks (Corrida DATASUS): BENCHMARKS.md
-      - 📚 Catálogo das 27 Bases: CATALOGO_BASES.md
       - 🔬 Relatório de Auditoria QA: academic/QA_AUDIT_REPORT.md
-  - 🤖 IA, MCP & Agentes:
+      - Lacunas de Implementação: architecture/backlog_pendencias_implementacao.md
       - 🎮 Playbook Antigravity: ai/ANTIGRAVITY_DEV_PLAYBOOK.md
       - 🐝 Agentes Independentes: ai/AGENTES_INDEPENDENTES.md
-      - 🔌 Especificação brhealth-mcp: ai/BRHEALTH_MCP_SPEC.md
-      - 🛡️ Segurança & Guardrails: ai/DATA_SAFETY_AND_GUARDRAILS.md

@@ -86,32 +86,24 @@ brhealth sources
 
 Recomendada para cientistas de dados, epidemiologistas computacionais e engenheiros de Machine Learning que utilizam notebooks Jupyter, Polars, Pandas e PyTorch.
 
-### Método A: Instalação via PyPI (Recomendado)
+### Método A: Direto do repositório (recomendado hoje)
 
-Para instalar a versão oficial estável via PyPI:
+Exige [Rust](https://rustup.rs), porque compila o código:
+
+```bash
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
+pip install polars pyarrow pandas   # opcionais
+```
+
+No Colab ou no Jupyter, coloque `!` antes de cada comando.
+
+### Método B: PyPI
+
+> [!WARNING]
+> O PyPI tem a versão 0.1.0, de setembro de 2026, **sem** as correções descritas no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md). Não a use para resultados até sair a próxima versão.
 
 ```bash
 pip install brhealth
-```
-
-No **Google Colab** ou em ambientes de **Jupyter Notebook**:
-```bash
-!pip install brhealth
-```
-
----
-
-### Método B: Instalação Direta via Git (Google Colab / Versão de Desenvolvimento)
-
-Para instalar diretamente a versão mais recente em desenvolvimento a partir do repositório GitHub (sem necessidade de clonar manualmente):
-
-```bash
-pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
-```
-
-No **Google Colab** ou em ambientes de **Jupyter Notebook**:
-```bash
-!pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
 ```
 
 ---
@@ -137,7 +129,7 @@ source .venv/bin/activate  # No Windows: .venv\Scripts\Activate.ps1
 
 # 3. Instalar o Maturin e as bibliotecas analíticas
 pip install --upgrade pip
-pip install maturin polars pyarrow torch
+pip install maturin polars pyarrow
 
 # 4. Compilar e instalar o brhealth no ambiente virtual Python
 cd crates/brhealth-python
@@ -154,65 +146,27 @@ python3 -c "import brhealth; print('Versão BRHealth:', brhealth.__version__); p
 
 ## 3. Trilha 2: R (Bioestatística e Epidemiologia)
 
-O **R** é a linguagem canônica da bioestatística e saúde pública no Brasil. A integração com o BRHealth opera através de interoperabilidade de memória contígua em **Apache Arrow** ou via **Reticulate**.
+O pacote nativo devolve `data.frame` e não depende de Python. Exige **R 4.2+** e **Rust**. Foi testado no Linux; no macOS ainda não, e no Windows não funciona.
 
-### Pré-requisitos Adicionais:
-- **R 4.2+**
-- Pacotes R: `arrow`, `reticulate` e `dplyr` (opcional: `tidyverse`).
+```r
+install.packages(c("jsonlite", "nanoarrow"))
+install.packages("crates/brhealth-r", repos = NULL, type = "source")  # na raiz do repositório
+```
 
-### Método A: Integração R com Apache Arrow via Reticulate (Zero-Copy)
+```r
+library(brhealth)
+sih <- sih_data("AC", year = 2022, month = 1)
+mean(sih$is_csap)  # proporção de CSAP
+```
 
-Este método permite chamar os métodos do BRHealth diretamente no R e converter os resultados para tabelas Arrow nativas do R sem nenhuma cópia de dados em disco ou rede:
+Sem instalar o pacote, exporte com a linha de comando e leia o Parquet no R:
 
 ```bash
-# 1. No terminal, certifique-se de que o pacote Python foi compilado (Trilha 1)
-# 2. Abra o console do R e instale as dependências:
+brhealth fetch --source datasus.sih --uf AC --year 2022 --month 1 --enrich-csap --out-parquet sih_ac.parquet
 ```
 
 ```r
-install.packages(c("reticulate", "arrow", "dplyr"))
-```
-
-Configuração no script R:
-```r
-library(reticulate)
-library(arrow)
-library(dplyr)
-
-# Apontar para o ambiente virtual onde o brhealth foi instalado
-use_virtualenv("./.venv", required = TRUE)
-
-brhealth <- import("brhealth")
-
-# Testar chamada de função
-print(brhealth$calculate_ibge_dv("355030")) # Retorna 8
-```
-
-### Método B: Pipeline Colunar CLI -> Arquivo Parquet -> R
-
-Para análises massivas de bases estaduais e nacionais, utilize a CLI para extrair microdados brutos em Parquet particionado e carregue instantaneamente em R:
-
-```bash
-# Executa extração colunar com harmonização e persistência no cache da HOME (~/.brhealth)
-brhealth fetch --source datasus.sih --uf SP --year 2023 --month 5 --enrich-csap --out-parquet ~/.brhealth/data/sih_sp.parquet
-```
-
-No R:
-```r
-library(arrow)
-library(dplyr)
-
-# Leitura multithreaded de alta performance
-dados_sih <- arrow::read_parquet("~/.brhealth/data/sih_sp.parquet")
-
-# Análise de internações evitáveis na Atenção Primária
-dados_csap <- dados_sih %>%
-  filter(is_csap == TRUE) %>%
-  group_by(municipio_residencia) %>%
-  summarise(
-    total_internacoes = n(),
-    custo_total = sum(valor_total_pago, na.rm = TRUE)
-  )
+sih <- arrow::read_parquet("sih_ac.parquet")
 ```
 
 ---

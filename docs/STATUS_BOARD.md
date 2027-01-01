@@ -69,7 +69,7 @@
 
 ## 6. Como Usar & Próximos Passos (Pós-Sprints 1–6)
 
-- **Abrir o `BRHealth Studio` (No-Code para sua esposa / médicos / enfermeiros) + MCP local:**
+- **Abrir o `BRHealth Studio` (No-Code, para médicos e enfermeiros) + MCP local:**
   ```bash
   cargo run -p brhealth-cli -- mcp --http 127.0.0.1:8080
   # 1) Abra http://127.0.0.1:8080 no navegador para usar o BRHealth Studio!

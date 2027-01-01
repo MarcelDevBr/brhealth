@@ -8,7 +8,7 @@ or a commercial license agreement directly with the author.
 
 O **BRHealth** (`import brhealth`) é o motor analítico colunar de alta performance para dados de saúde coletiva, bioestatística, determinantes sociais e vigilância epidemiológica no Brasil.
 
-Construído 100% em Rust sob a arquitetura **Hexagonal Orientada a Dados (Hexagonal DOD)**, o BRHealth conecta-se sem cópia de memória (**Zero-Copy**) com **Pandas**, **Polars**, **PyArrow** e **PyTorch**, eliminando dependências legadas em C, comandos de terminal lentos e gargalos de I/O.
+Construído 100% em Rust sob a arquitetura **Hexagonal Orientada a Dados (Hexagonal DOD)**, o BRHealth troca dados sem cópia com **Polars** e **PyArrow**, e converte para **Pandas** e **PyTorch**.
 
 ---
 
@@ -16,24 +16,15 @@ Construído 100% em Rust sob a arquitetura **Hexagonal Orientada a Dados (Hexago
 
 ### 1.1 Instalação via Pip (Terminal ou Notebook)
 
-Você pode instalar o **BRHealth** diretamente do PyPI ou a partir do repositório oficial:
-
 ```bash
-# 1. Instalação padrão via PyPI:
-pip install brhealth
-
-# 2. Ou instalação direta da versão mais recente do repositório:
-pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
-
-# Bibliotecas analíticas recomendadas (opcionais para integração Zero-Copy):
-pip install polars pyarrow pandas
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
+pip install polars pyarrow pandas   # opcionais
 ```
 
-> [!TIP]
-> No **Google Colab** ou **Jupyter Notebook**, utilize o prefixo `!`:
-> ```python
-> !pip install brhealth polars pyarrow pandas
-> ```
+> [!WARNING]
+> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
+
+No Colab ou no Jupyter, coloque `!` antes de cada comando. A instalação exige [Rust](https://rustup.rs).
 
 ### 1.2 Verificação da Instalação
 
@@ -166,7 +157,7 @@ nome_grupo = brhealth.csap_group_name(grupo_asma)
 print(f"Grupo {grupo_asma}: {nome_grupo}") # 'Asma'
 
 grupo_has = brhealth.classify_cid10("I10") # Retorna 9
-print(f"Grupo {grupo_has}: {brhealth.csap_group_name(grupo_has)}") # 'Hipertensão arterial sistêmica'
+print(f"Grupo {grupo_has}: {brhealth.csap_group_name(grupo_has)}") # 'Hipertensão'
 ```
 
 ### 4.2 Avaliação Econômica e Retorno sobre o Investimento (ROI)
@@ -217,19 +208,19 @@ print(f"Taxa de APVP: {taxa_apvp:.2f} por 100.000 hab.")
 Caso tenha carregado uma base com milhões de óbitos do SIM:
 
 ```python
-# Calcula estatísticas completas de APVP vetorizadamente em C++/Rust
+# APVP de todos os óbitos do lote
 metricas = brhealth.compute_batch_apvp(
     wrapper=batch_sim,
-    age_column="IDADE",
+    age_column="age_years",
     cutoff_age=70,
-    reference_population=1_200_000
+    reference_population=830_018,  # Acre, Censo 2022
 )
 
 print("Métricas de Mortalidade Prematura:")
 print(f"- Total APVP: {metricas['total_apvp']:,} anos")
 print(f"- Óbitos Prematuros: {metricas['premature_deaths']:,}")
 print(f"- Média de Anos Perdidos por Óbito: {metricas['mean_years_lost_per_death']:.1f} anos")
-print(f"- Taxa Padronizada por 100k hab: {metricas['apvp_rate_per_100k']:.2f}")
+print(f"- Taxa bruta por 100 mil hab.: {metricas['apvp_rate_per_100k']:.2f}")
 ```
 
 ### 5.3 Padronização Direta de Mortalidade (População Padrão OMS)
@@ -391,8 +382,8 @@ batch_sih = engine.hospital_morbidity.fetch(
 print(f"Internações SIH carregadas: {len(batch_sih)}")
 
 # 2. Estatísticas Vitais (SIM e SINASC)
-batch_sim = engine.vital_statistics.fetch(source="SIM", jurisdiction="RJ", year=2023)
-batch_sinasc = engine.vital_statistics.fetch(source="SINASC", jurisdiction="MG", year=2023)
+batch_sim = engine.vital_statistics.fetch(source="SIM", jurisdiction="AC", year=2022)
+batch_sinasc = engine.vital_statistics.fetch(source="SINASC", jurisdiction="AC", year=2022)
 
 # 3. Vigilância Epidemiológica (SINAN)
 batch_dengue = engine.notifications.fetch(disease="DENG", jurisdiction="BA", year=2024)
@@ -401,7 +392,7 @@ batch_dengue = engine.notifications.fetch(disease="DENG", jurisdiction="BA", yea
 batch_censo = engine.demographics.fetch(source="censo", jurisdiction="SP", year=2022)
 
 # 5. Atenção Ambulatorial e Estabelecimentos (SIA e CNES)
-batch_cnes = engine.ambulatory.fetch(source="CNES", jurisdiction="DF", year=2024)
+batch_cnes = engine.ambulatory.fetch(source="CNES", jurisdiction="DF", year=2024, month=1)  # mês obrigatório
 
 # 6. Clima e Ambiente (INMET, BDQueimadas, Prodes, Siságua)
 batch_queimadas = engine.environmental.fetch(source="bdqueimadas", year=2024)
@@ -431,20 +422,25 @@ df = batch.to_pandas()
 
 ---
 
-## 9. Interoperabilidade Zero-Copy e Machine Learning
+## 9. Uso com PyTorch
 
-O `RecordBatchWrapper` expõe a **Arrow C Data Interface** (`__arrow_c_array__`) e o protocolo **DLPack** (`__dlpack__`), permitindo transferir milhões de linhas para tensores sem overhead de serialização:
+Um tensor só aceita números. Escolha as colunas numéricas, decida o que fazer com os valores ausentes e converta pelo Polars:
 
+<!-- sem-teste: exige o PyTorch -->
 ```python
 import brhealth
-import torch
+import polars as pl
 
-batch = brhealth.fetch("datasus.sim", jurisdiction="AC", year=2022)
-
-# Passagem direta para PyTorch via DLPack sem cópia intermediária de buffers
-tensor = torch.from_dlpack(batch)
-print(f"Tensor Shape: {tensor.shape}, Dispositivo: {tensor.device}")
+sih = brhealth.fetch("datasus.sih", jurisdiction="AC", year=2022, month=1).to_polars()
+tensor = (
+    sih.select("length_of_stay_days", "total_paid_amount")
+    .drop_nulls()
+    .to_torch(dtype=pl.Float32)
+)
+print(tensor.shape)
 ```
+
+Aqui os dados são copiados. A troca **sem cópia**, pela Arrow C Data Interface, vale entre o BRHealth, o Polars e o PyArrow.
 
 ---
 
@@ -476,12 +472,11 @@ print(f"Tensor Shape: {tensor.shape}, Dispositivo: {tensor.device}")
 | `map_icd9_to_icd10(code)` | Função | Mapeia código histórico CID-9 para CID-10 canônico. |
 | `map_icd10_to_icd11(code)` | Função | Mapeia código CID-10 para CID-11. |
 | `map_icd10_to_snomed(code)` | Função | Mapeia CID-10 para identificador SNOMED-CT internacional. |
-| `is_amputation_procedure(code)` | Função | Verifica se procedimento SIGTAP é amputação de membro. |
+| `is_amputation_procedure(code)` | Função | Verifica se o procedimento SIGTAP é amputação de membro inferior. |
 | `is_dialysis_procedure(code)` | Função | Verifica se procedimento SIGTAP é diálise/terapia renal substitutiva. |
 | `parse_sigtap_code(code)` | Função | Decompõe código de 10 dígitos do SIGTAP nos seus atributos hierárquicos. |
 | `lookup_atc(code)` | Função | Retorna o princípio ativo de um código de medicamento da OMS (ATC). |
 | `map_atc_to_rxnorm(code)` | Função | Mapeia código ATC para conceito RxNorm. |
 | `compute_roi(cost, invest, frac)`| Função | Modela o Retorno sobre Investimento da Atenção Primária em custos evitados. |
-| `fetch(source_id, ...)` | Função | Ingestão e harmonização direta via motor global singleton. |
 | `Engine` | Classe | Motor analítico com acesso aos 8 accessors e registros de fontes. |
 | `RecordBatchWrapper` | Classe | Contêiner colunar Zero-Copy Arrow (`to_pandas`, `to_polars`, `to_pyarrow`, etc.). |

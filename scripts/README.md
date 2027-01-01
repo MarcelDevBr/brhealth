@@ -19,7 +19,7 @@ O BRHealth oferece três formas equivalentes e independentes de executar os test
 
 ## 1. Execução Completa da Suíte de Testes
 
-Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule / DLPack), doc-tests matemáticos, testes granulares das 27 fontes e testes da CLI binária.
+Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule), doc-tests matemáticos, testes granulares das 27 fontes e testes da CLI binária.
 
 ```bash
 # Universal (Linux, macOS, Windows)
@@ -122,3 +122,11 @@ cargo test --test test_real_excerpts test_source_global_copernicus_era5
 
 Todos os scripts são licenciados sob a **GNU Affero General Public License v3 (AGPLv3)**.  
 *Copyright (c) 2024-2027 Marcel <MarcelDevBr> and BRHealth Contributors.*
+
+## Exemplos da documentação
+
+`check_docs.py` executa os blocos de Python do README e de `docs/`, com dados reais. Precisa do `brhealth` instalado e de internet.
+
+```bash
+python3 scripts/check_docs.py
+```

@@ -1,5 +1,7 @@
 # BRHealth: Motor de Alta Performance para Dados de Saúde Coletiva e Determinantes Sociais do Brasil
 
+> ⚠️ **Registro histórico (2026).** Visão inicial do projeto: parte do que descreve não foi implementada, e os exemplos de código não rodam. O estado atual está em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Documento de Arquitetura de Engenharia de Dados, Bioestatística, Integrações Nativas, Extensibilidade Transnacional e Bindings Cross-Language**
 
 ---

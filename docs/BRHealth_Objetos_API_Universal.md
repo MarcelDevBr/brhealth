@@ -56,60 +56,20 @@ O motor disponibiliza um sub-objeto de gerenciamento de cache:
 
 ---
 
-## 3. Catálogo Oficial de Fontes de Dados Integradas
+## 3. Fontes e Acessores
 
-O catálogo do BRHealth é pré-carregado no núcleo com mais de 25 fontes prontas para consulta automática:
+As 27 fontes, com os anos que cada uma aceita, estão no [Catálogo das Bases](CATALOGO_BASES.md). Todas funcionam com `fetch(source_id, ...)`. Estas também têm um acessor próprio:
 
-### 3.1. Estatísticas Vitais e Assistenciais Nacionais (DATASUS / Ministério da Saúde)
-
-| Identificador (`source_id`) | Acessador Semântico | Sistema / Conteúdo | Resolução Espacial | Temporalidade |
-| :--- | :--- | :--- | :--- | :--- |
-| **`datasus.sih`** | `engine.hospital_morbidity` | SIH-SUS: Internações Hospitalares (AIH Reduzida) | Município (IBGE) | Mensal (1998–2026) |
-| **`datasus.sim`** | `engine.vital_statistics` | SIM-SUS: Declarações de Óbito e Mortalidade Geral | Município (IBGE) | Anual/Mensal (1996–2026) |
-| **`datasus.sinasc`** | `engine.vital_statistics` | SINASC: Nascidos Vivos e Condições Perinatais | Município (IBGE) | Anual/Mensal (1996–2026) |
-| **`datasus.sinan`** | `engine.notifications` | SINAN: Doenças e Agravos de Notificação Compulsória | Município (IBGE) | Mensal (2007–2026) |
-| **`datasus.sia`** | `engine.ambulatory` | SIA-SUS: Produção Ambulatorial de Média/Alta Complexidade | Município (IBGE) | Mensal (2008–2026) |
-| **`datasus.cnes`** | `engine.ambulatory` | CNES: Estabelecimentos, Leitos e Recursos Físicos | Estabelecimento | Mensal (2005–2026) |
-| **`datasus.sipni`** | `engine.vital_statistics` | SI-PNI: Cobertura Vacinal e Imunizações | Município (IBGE) | Mensal (2010–2026) |
-| **`datasus.sisvan`** | `engine.demographics` | SISVAN: Vigilância Alimentar e Nutricional | Município (IBGE) | Anual (2008–2026) |
-| **`datasus.siscan`** | `engine.ambulatory` | SISCAN: Rastreamento do Câncer de Mama e Colo Uterino | Município (IBGE) | Anual (2013–2026) |
-| **`datasus.bps`** | `engine.social` | BPS: Banco de Preços em Saúde (Medicamentos/Insumos) | Estado / Município | Mensal (2015–2026) |
-
-### 3.2. Demografia, Orçamentos e Censo (IBGE)
-
-| Identificador (`source_id`) | Acessador Semântico | Pesquisa / Conteúdo | Periodicidade |
-| :--- | :--- | :--- | :--- |
-| **`ibge.censo`** | `engine.demographics` | Censo Demográfico: População, idade, sexo, domicílios | Decenal (2010, 2022) |
-| **`ibge.pnad`** | `engine.demographics` | PNAD Contínua: Condições socioeconômicas e de trabalho | Trimestral / Anual |
-| **`ibge.pof`** | `engine.demographics` | POF: Despesas familiares com saúde e medicamentos | Quinquenal |
-| **`ibge.pense`** | `engine.demographics` | PeNSE: Saúde Escolar e Comportamentos de Risco | Amostral |
-| **`ibge.munic`** | `engine.demographics` | MUNIC: Estrutura da gestão de saúde nos municípios | Anual |
-
-### 3.3. Clima, Ambiente e Desmatamento
-
-| Identificador (`source_id`) | Acessador Semântico | Órgão / Conteúdo | Granularidade |
-| :--- | :--- | :--- | :--- |
-| **`environmental.inmet`** | `engine.environmental` | INMET: Estações Meteorológicas (Chuva, Temp, Umidade) | Coordenadas / Estação |
-| **`environmental.bdqueimadas`** | `engine.environmental` | INPE: Focos de Calor e Queimadas via Satélite | Ponto Geográfico (Lat/Lon) |
-| **`environmental.prodes`** | `engine.environmental` | INPE: Taxas de Desmatamento da Amazônia e Cerrado | Polígono / Município |
-| **`environmental.sisagua`** | `engine.environmental` | Ministério da Saúde: Qualidade da Água de Abastecimento | Município |
-
-### 3.4. Proteção Social (MDS)
-
-| Identificador (`source_id`) | Acessador Semântico | Órgão / Conteúdo | Granularidade |
-| :--- | :--- | :--- | :--- |
-| **`mds.cadunico`** | `engine.social` | MDS: Cadastro Único de Famílias Vulneráveis | Município (IBGE) |
-
-### 3.5. Supranacionais e Globais (Country Pack Global)
-
-| Identificador (`source_id`) | Organização | Conteúdo | Granularidade |
-| :--- | :--- | :--- | :--- |
-| **`global.who_gho`** | OMS | Global Health Observatory: Indicadores mundiais de saúde | Países |
-| **`global.ihme_gbd`** | IHME | Global Burden of Disease: Carga de doença (DALYs/YLLs) | Subnacional e Global |
-| **`global.copernicus_era5`** | ECMWF | Copernicus ERA5: Reanálise climática de alta resolução | Grade Global 0.25° |
-| **`global.worldpop`** | WorldPop | Grade populacional georreferenciada de alta resolução | Células 100m / 1km |
-| **`global.paho_plisa`** | OPAS | Indicadores de saúde pública integrados das Américas | Américas |
-| **`global.openaq`** | OpenAQ | Dados globais de poluentes atmosféricos ($PM_{2.5}$, $PM_{10}$, $O_3$) | Sensores / Estações |
+| Acessor | Fontes |
+| :--- | :--- |
+| `engine.hospital_morbidity` | SIH |
+| `engine.vital_statistics` | SIM e SINASC |
+| `engine.notifications` | SINAN, pelo agravo (`disease="DENG"`) |
+| `engine.ambulatory` | SIA e CNES, que exigem o mês |
+| `engine.demographics` | Censo e pesquisas do IBGE |
+| `engine.environmental` | INMET, BDQueimadas, PRODES e SISAGUA |
+| `engine.social` | CadÚnico |
+| `engine.global_climate` | ERA5 |
 
 ---
 
@@ -124,15 +84,15 @@ import brhealth
 engine = brhealth.Engine()
 
 # 2. Chamada padrão: usa o cache de até 30 dias ou baixa da fonte oficial
-batch_sp = engine.hospital_morbidity.fetch(
-    jurisdiction="SP",
-    year=2024,
+batch_ac = engine.hospital_morbidity.fetch(
+    jurisdiction="AC",
+    year=2022,
     month=1,
     harmonize_ibge=True  # padroniza municípios para 7 dígitos canônicos
 )
 
 # 3. Baixar de novo, ignorando o cache:
-batch_novo = brhealth.fetch("datasus.sih", jurisdiction="SP", year=2024, month=1, max_cache_days=0)
+batch_novo = brhealth.fetch("datasus.sih", jurisdiction="AC", year=2022, month=1, max_cache_days=0)
 
 # 4. Gestão e Limpeza Explícita de Cache:
 # Limpar registros do cache com mais de 60 dias:
@@ -141,13 +101,12 @@ engine.cache.clear_older_than(days=60)
 # Limpar apenas os dados cacheados do SIH:
 engine.cache.clear(source_id="datasus.sih")
 
-# Limpeza completa de todo o cache local:
-engine.cache.clear()
+# Para apagar todo o cache local: engine.cache.clear()
 
 # 5. Interoperabilidade direta Zero-Copy para Ciência de Dados
-df_polars = batch_sp.to_polars()
-table_arrow = batch_sp.to_arrow()
-tensor_torch = batch_sp.to_torch()
+df_polars = batch_ac.to_polars()
+tabela_arrow = batch_ac.to_pyarrow()
+df_pandas = batch_ac.to_pandas()
 ```
 
 ### 4.2. Consulta Unificada em Rust (`brhealth-core`)
@@ -199,8 +158,5 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Independentemente da fonte consultada, a saída é encapsulada em um contêiner colunar contíguo **Apache Arrow `RecordBatch`**, contendo:
 
 1. **Schema Rigoroso de Tipos**: Tipagem forte (inteiros de 32/64 bits, floats, timestamps, strings UTF-8 ou dicionários categóricos) sem perda de precisão ou truncamento.
-2. **Harmonização Territorial Embutida**: Colunas de municípios (`MUNIC_RES`, `MUNIC_MOV`, etc.) padronizadas em 7 dígitos canônicos oficiais do IBGE com DV calculado via Luhn Módulo 10.
-3. **Manifesto FAIR W3C PROV-O (`manifest`)**:
-   - `raw_sha256`: Hash criptográfico SHA-256 do arquivo original no órgão emissor.
-   - `created_at_utc`: Carimbo ISO-8601 exato do processamento.
-   - `transformations`: Grafo de operações aplicadas (descompressão Blast, decodificação DBF, CSAP, H3).
+2. **Municípios com 7 dígitos**, com o dígito verificador do IBGE.
+3. **Manifesto de proveniência**: endereço, data e SHA-256 de cada arquivo baixado, e as etapas aplicadas. Pode ser exportado em W3C PROV-O.

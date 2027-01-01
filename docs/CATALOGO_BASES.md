@@ -33,13 +33,13 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `datasus.sim` | Sistema de Informações sobre Mortalidade (SIM/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–2026 | Anos mais recentes podem ser preliminares; audite causas mal definidas (CID-10 `R00–R99`) e padronize por idade em comparações inter-regionais. |
-| `datasus.sinasc` | Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–2026 | Verifique completude de escolaridade materna, raça/cor e consultas pré-natal, especialmente antes de 2011 (revisão da DNV). |
-| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–2026 | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. |
-| `datasus.sinan` | SINAN - Sistema de Informação de Agravos de Notificação | DATASUS / Ministério da Saúde | `Stable` | Diária / Semanal / Mensal | 2000–2026 | Sujeito a atraso de digitação, encerramento tardio de casos e subnotificação durante picos epidêmicos. |
-| `datasus.siasus` | SIASUS - Sistema de Informações Ambulatoriais do SUS | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2008–2026 | Exige o mês. O valor é o aprovado. Volume elevado de produção ambulatorial (BPA/APAC); verifique regras de competência e notas técnicas da tabela SIGTAP antes de séries longas. |
-| `datasus.cnes` | CNES - Cadastro Nacional de Estabelecimentos de Saúde | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2005–2026 | Exige o mês. Cadastro mensal de estabelecimentos, leitos e equipes; filtre por competência (`ano/mês`) e distinga leitos SUS de não-SUS. |
-| `datasus.sisab` | Sistema de Informação em Saúde para a Atenção Básica (SISAB / e-SUS APS) | Ministério da Saúde (SAPS / DATASUS - Brasil) | `Stable` | Mensal | 2008–2026 | Mudanças metodológicas de financiamento federal (Previne Brasil / cofinanciamento APS) afetam séries temporais de cadastro e cobertura. |
+| `datasus.sim` | Sistema de Informações sobre Mortalidade (SIM/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–atual | Anos mais recentes podem ser preliminares; audite causas mal definidas (CID-10 `R00–R99`) e padronize por idade em comparações inter-regionais. |
+| `datasus.sinasc` | Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–atual | Verifique completude de escolaridade materna, raça/cor e consultas pré-natal, especialmente antes de 2011 (revisão da DNV). |
+| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–atual | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. |
+| `datasus.sinan` | SINAN - Sistema de Informação de Agravos de Notificação | DATASUS / Ministério da Saúde | `Stable` | Diária / Semanal / Mensal | 2000–atual | Sujeito a atraso de digitação, encerramento tardio de casos e subnotificação durante picos epidêmicos. |
+| `datasus.siasus` | SIASUS - Sistema de Informações Ambulatoriais do SUS | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2008–atual | Exige o mês. O valor é o aprovado. Volume elevado de produção ambulatorial (BPA/APAC); verifique regras de competência e notas técnicas da tabela SIGTAP antes de séries longas. |
+| `datasus.cnes` | CNES - Cadastro Nacional de Estabelecimentos de Saúde | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2005–atual | Exige o mês. Cadastro mensal de estabelecimentos, leitos e equipes; filtre por competência (`ano/mês`) e distinga leitos SUS de não-SUS. |
+| `datasus.sisab` | Sistema de Informação em Saúde para a Atenção Básica (SISAB / e-SUS APS) | Ministério da Saúde (SAPS / DATASUS - Brasil) | `Stable` | Mensal | 2008–atual | Mudanças metodológicas de financiamento federal (Previne Brasil / cofinanciamento APS) afetam séries temporais de cadastro e cobertura. |
 | `datasus.sipni` | SI-PNI - Sistema de Informações do Programa Nacional de Imunizações | DATASUS / CGPNI / Ministério da Saúde | `Beta` | Mensal (anual até 2003) | 1994–2019 | Doses aplicadas por município, não registros individuais. O DATASUS não publica esta série depois de 2019. |
 | `datasus.sisvan` | SISVAN - Sistema de Vigilância Alimentar e Nutricional | Ministério da Saúde / SAPS | `Beta` | Mensal / Anual | 2008–2023 | Um arquivo nacional por ano, de até 4,6 GB, mesmo para uma só UF. Cobre usuários da APS e de programas sociais: avalie a representatividade. |
 | `datasus.siscan` | SISCAN / SISMAMA / SISCOLO - Sistema de Informação do Câncer | INCA / DATASUS / Ministério da Saúde | `Beta` | Mensal | 2013–2025 | Filtro `exam_type`: `MAMOGRAFIA` (padrão), `CITO_COLO`, `CITO_MAMA`, `HISTO_COLO` ou `HISTO_MAMA`. Arquivos nacionais de 0,5 a 2 GB por ano. A adesão dos estados foi gradual. |
@@ -50,7 +50,7 @@ or a commercial license agreement directly with the author.
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
 | `ibge.censo` | IBGE Censo Demográfico | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Stable` | Decenal | 1970–2022 | Periodicidade decenal (Censo 2020 adiado para 2022); utilize estimativas ou projeções oficiais para denominadores intercensitários. |
-| `ibge.pnad` | IBGE PNAD Contínua - Pesquisa Nacional por Amostra de Domicílios | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Trimestral | 2012–2026 | Uma linha por domicílio; a edição trimestral só tem renda do trabalho. Use o peso amostral e considere o desenho da amostra. |
+| `ibge.pnad` | IBGE PNAD Contínua - Pesquisa Nacional por Amostra de Domicílios | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Trimestral | 2012–atual | Uma linha por domicílio; a edição trimestral só tem renda do trabalho. Use o peso amostral e considere o desenho da amostra. |
 | `ibge.pof` | Pesquisa de Orçamentos Familiares (POF) | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Quinquenal | 2017–2018 | Uma linha por família. Gastos mensais em reais de janeiro de 2018; use o peso amostral. |
 | `ibge.pense` | Pesquisa Nacional de Saúde do Escolar (PeNSE) | IBGE / Ministério da Saúde | `Beta` | Trienal | 2015 e 2019 | O público muda entre as edições: 9º ano em 2015, 13 a 17 anos em 2019. Use o peso amostral. |
 | `ibge.munic` | Pesquisa de Informações Básicas Municipais (MUNIC) | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Bienal | 2018 e 2021 | Só as edições com o bloco de saúde. O plano de contingência fica nulo. |
@@ -59,16 +59,16 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `mds.cadunico` | CadÚnico - Cadastro Único para Programas Sociais | Ministério do Desenvolvimento e Assistência Social (MDS) | `Beta` | Mensal | 2003–2026 | Totais mensais por município, não famílias individuais. Averiguações cadastrais afetam as contagens. |
+| `mds.cadunico` | CadÚnico - Cadastro Único para Programas Sociais | Ministério do Desenvolvimento e Assistência Social (MDS) | `Beta` | Mensal | 2003–atual | Totais mensais por município, não famílias individuais. Averiguações cadastrais afetam as contagens. |
 
 ### 2.4 Clima, Meio Ambiente e Saúde Planetária no Brasil (4 Fontes)
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `environmental.inmet` | INMET - Estações Meteorológicas de Superfície | Instituto Nacional de Meteorologia (INMET / MAPA) | `Stable` | Horária | 2000–2026 | Estações automáticas podem apresentar lacunas horárias/diárias por falha de sensor; audite taxas de nulidade (`missing_values()`) antes de agregações. |
+| `environmental.inmet` | INMET - Estações Meteorológicas de Superfície | Instituto Nacional de Meteorologia (INMET / MAPA) | `Stable` | Horária | 2000–atual | Estações automáticas podem apresentar lacunas horárias/diárias por falha de sensor; audite taxas de nulidade (`missing_values()`) antes de agregações. |
 | `environmental.bdqueimadas` | BDQueimadas - Focos de Calor e Fumaça por Satélite | Instituto Nacional de Pesquisas Espaciais (INPE / MCTI) | `Beta` | Diária / Satelital | 2003–2025 | Só o satélite de referência. Um foco não equivale a um incêndio nem a uma área queimada. |
-| `environmental.prodes` | Monitoramento de Desmatamento por Satélite (PRODES / INPE) | Instituto Nacional de Pesquisas Espaciais (INPE / MCTI) | `Beta` | Anual | 2008–2026 | O ano vai de agosto do anterior a julho. A soma das áreas é o incremento mapeado, diferente da taxa anual divulgada pelo INPE. |
-| `environmental.sisagua` | SISAGUA - Vigilância da Qualidade da Água para Consumo Humano | Ministério da Saúde / SVSA | `Beta` | Mensal | 2014–2026 | Uma linha por amostra. Resultado abaixo do limite de detecção fica nulo. A frequência de coleta varia entre municípios. |
+| `environmental.prodes` | Monitoramento de Desmatamento por Satélite (PRODES / INPE) | Instituto Nacional de Pesquisas Espaciais (INPE / MCTI) | `Beta` | Anual | 2008–atual | O ano vai de agosto do anterior a julho. A soma das áreas é o incremento mapeado, diferente da taxa anual divulgada pelo INPE. |
+| `environmental.sisagua` | SISAGUA - Vigilância da Qualidade da Água para Consumo Humano | Ministério da Saúde / SVSA | `Beta` | Mensal | 2014–atual | Uma linha por amostra. Resultado abaixo do limite de detecção fica nulo. A frequência de coleta varia entre municípios. |
 
 ---
 
@@ -76,16 +76,16 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `global.who_gho` | WHO GHO - Global Health Observatory | World Health Organization (OMS / WHO) | `Stable` | Anual | 1950–2026 | Indicadores reportados e modelados por Estados-Membros; inspecione intervalos de incerteza (`low`/`high`) e estratos de sexo/idade antes de comparar países. |
-| `global.openaq` | OpenAQ Global Air Quality Monitoring | OpenAQ Community / EPA / EEA | `Stable` | Horário | 2015–2026 | Exige o mês. Sem filtro, traz as estações da CETESB (SP); use `location_id` para outras. Só preenche valores em µg/m³. |
-| `global.copernicus_era5` | Copernicus ERA5 Reanalysis (via Open-Meteo) | European Centre for Medium-Range Weather Forecasts (ECMWF) | `Beta` | Diária | 1940–2026 | Vem do Open-Meteo, grátis só para uso não comercial. Traz as capitais ou o ponto de `latitude` e `longitude`, em grade de cerca de 25 km. |
-| `global.ihme_gbd` | IHME GBD - Global Burden of Disease Study | Institute for Health Metrics and Evaluation (IHME / Univ. Washington) | `RequiresApiKey` | Anual | 1990–2026 | Exige cadastro: exporte o CSV no site do IHME e informe o caminho em `local_file`. Cite o ciclo do GBD utilizado. |
+| `global.who_gho` | WHO GHO - Global Health Observatory | World Health Organization (OMS / WHO) | `Stable` | Anual | 1950–atual | Indicadores reportados e modelados por Estados-Membros; inspecione intervalos de incerteza (`low`/`high`) e estratos de sexo/idade antes de comparar países. |
+| `global.openaq` | OpenAQ Global Air Quality Monitoring | OpenAQ Community / EPA / EEA | `Stable` | Horário | 2015–atual | Exige o mês. Sem filtro, traz as estações da CETESB (SP); use `location_id` para outras. Só preenche valores em µg/m³. |
+| `global.copernicus_era5` | Copernicus ERA5 Reanalysis (via Open-Meteo) | European Centre for Medium-Range Weather Forecasts (ECMWF) | `Beta` | Diária | 1940–atual | Vem do Open-Meteo, grátis só para uso não comercial. Traz as capitais ou o ponto de `latitude` e `longitude`, em grade de cerca de 25 km. |
+| `global.ihme_gbd` | IHME GBD - Global Burden of Disease Study | Institute for Health Metrics and Evaluation (IHME / Univ. Washington) | `RequiresApiKey` | Anual | 1990–atual | Exige cadastro: exporte o CSV no site do IHME e informe o caminho em `local_file`. Cite o ciclo do GBD utilizado. |
 | `global.paho_plisa` | PAHO / OPAS PLISA - Dengue nas Américas (via OpenDengue) | Organização Pan-Americana da Saúde (OPAS / PAHO) | `Beta` | Semanal, mensal ou anual | 2014–2024 | Só dengue, pelo OpenDengue, que compila os dados da OPAS. O período de cada linha varia por país. |
 | `global.worldpop` | WorldPop - High Resolution Population Mapping | WorldPop Project / University of Southampton | `Beta` | Anual | 2000–2020 | Grade de 1 km, sem ajuste aos totais da ONU. Informe o país pelo código ISO de 3 letras. |
 
 ---
 
-## 4. Exemplos Lado a Lado: Python, R, CLI e Linguagem Natural (`@BRHealth` MCP)
+## 4. Exemplos Lado a Lado: Python, R, linha de comando e MCP
 
 ### 4.1 Ingestão e Análise em 1 Linha (Python vs. R vs. CLI)
 
@@ -143,14 +143,14 @@ brhealth dv 355030
 brhealth apvp 35 42 18 55 --cutoff 70 --population 100000
 brhealth roi --avoidable-cost 1500000 --investment 500000 --attributable-fraction 0.50
 
-# Iniciar servidor MCP (local offline LGPD ou HTTP para Gemini/ChatGPT Web)
+# Iniciar o servidor MCP (local ou HTTP)
 brhealth mcp --stdio
 brhealth mcp --http 127.0.0.1:8080
 ```
 
-### 4.2 Linguagem Natural via `@BRHealth` MCP (Gemini Web, ChatGPT Web, Claude Desktop)
+### 4.2 Com um assistente de IA (MCP)
 
-Todas as respostas via `brhealth-mcp` são **100% determinísticas em Rust**, acompanhadas de tabela verificada (*verbatim*), guardrails bioestatísticos automáticos e **Recibo de Auditoria 1-Clique (W3C PROV-O + SHA-256)**:
+O servidor MCP calcula em Rust com os números informados na conversa; ele **não consulta as bases**. Detalhes e limites: [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md).
 
 | Cenário | Prompt em Linguagem Natural | Ferramenta MCP Acionada |
 | :--- | :--- | :--- |

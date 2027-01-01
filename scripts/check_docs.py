@@ -11,7 +11,7 @@ Exige `brhealth`, `polars`, `pyarrow` e `pandas` instalados e acesso à internet
     python3 scripts/check_docs.py                        # README.md e docs/
     python3 scripts/check_docs.py docs/PYTHON_GUIDE.md   # só um arquivo
 
-Para pular um bloco, escreva `<!-- sem-teste: motivo -->` na linha anterior.
+Páginas marcadas como "Registro histórico" são ignoradas. Para pular um bloco, escreva `<!-- sem-teste: motivo -->` na linha anterior.
 """
 
 import contextlib
@@ -31,6 +31,8 @@ BLOCK = re.compile(r"(<!-- sem-teste:[^\n]*-->\n)?```python\n(.*?)```", re.S)
 def run_file(path: Path) -> int:
     """Executa os blocos de um arquivo e devolve quantos falharam."""
     text = path.read_text(encoding="utf-8")
+    if "**Registro histórico" in text:
+        return 0
     scope: dict = {"__name__": "__main__", "display": print}
     failures = ok = skipped = 0
     for match in BLOCK.finditer(text):
