@@ -6,6 +6,7 @@
 //! (`fetch`, `sim`, `sih`, `sisab`) e diagnóstico do ambiente Python (`check_environment`).
 
 use std::collections::HashMap;
+use std::ffi::CString;
 use std::sync::{Arc, OnceLock};
 
 use arrow::record_batch::RecordBatch;
@@ -173,7 +174,7 @@ impl Engine {
         let source_id_str = source_id.to_string();
 
         let result = py
-            .allow_threads(move || {
+            .detach(move || {
                 rt.block_on(async move {
                     app.execute_full_pipeline(&source_id_str, &params, &options)
                         .await
@@ -182,10 +183,10 @@ impl Engine {
             .map_err(map_port_error)?;
 
         if let DataFreshness::Stale { .. } = &result.data_freshness {
-            PyErr::warn_bound(
+            PyErr::warn(
                 py,
-                &py.get_type_bound::<PyUserWarning>(),
-                &format!("{source_id}: dado {}", result.data_freshness),
+                &py.get_type::<PyUserWarning>(),
+                &CString::new(format!("{source_id}: dado {}", result.data_freshness))?,
                 1,
             )?;
         }
@@ -219,7 +220,7 @@ impl Engine {
     ) -> PyResult<Bound<'py, PyDict>> {
         let batch = wrapper.batch.clone();
         let metrics = py
-            .allow_threads(move || compute_csap_metrics(&batch, reference_population))
+            .detach(move || compute_csap_metrics(&batch, reference_population))
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
         let avoidable_cost_proportion = if metrics.total_cost > 0.0 {
@@ -228,7 +229,7 @@ impl Engine {
             0.0
         };
 
-        let dict = PyDict::new_bound(py);
+        let dict = PyDict::new(py);
         dict.set_item("total_admissions", metrics.total_admissions)?;
         dict.set_item("csap_admissions", metrics.csap_admissions)?;
         dict.set_item("csap_proportion", metrics.csap_proportion)?;
@@ -410,10 +411,10 @@ pub fn sisab(
 /// Diagnóstico do ambiente Python: verifica a disponibilidade das bibliotecas 'pyarrow', 'polars', 'pandas' e 'torch'.
 #[pyfunction]
 pub fn check_environment<'py>(py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-    let dict = PyDict::new_bound(py);
-    dict.set_item("pyarrow", py.import_bound("pyarrow").is_ok())?;
-    dict.set_item("polars", py.import_bound("polars").is_ok())?;
-    dict.set_item("pandas", py.import_bound("pandas").is_ok())?;
-    dict.set_item("torch", py.import_bound("torch").is_ok())?;
+    let dict = PyDict::new(py);
+    dict.set_item("pyarrow", py.import("pyarrow").is_ok())?;
+    dict.set_item("polars", py.import("polars").is_ok())?;
+    dict.set_item("pandas", py.import("pandas").is_ok())?;
+    dict.set_item("torch", py.import("torch").is_ok())?;
     Ok(dict)
 }

@@ -107,7 +107,7 @@ impl HospitalMorbidityAccessor {
 
         let schema = all_batches[0].schema();
         let combined = py
-            .allow_threads(|| concat_batches(&schema, &all_batches))
+            .detach(|| concat_batches(&schema, &all_batches))
             .map_err(|e| PyValueError::new_err(format!("Erro ao concatenar lotes SIH: {e}")))?;
 
         Ok(RecordBatchWrapper::new(combined, combined_manifest))
@@ -480,7 +480,7 @@ impl CacheManager {
             .cache_status(source_id)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
-        let dict = PyDict::new_bound(py);
+        let dict = PyDict::new(py);
         dict.set_item("total_bytes", st.total_bytes)?;
         dict.set_item("snapshot_count", st.snapshot_count)?;
         dict.set_item("base_path", st.base_path)?;

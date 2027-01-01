@@ -2,82 +2,74 @@
 # Licensed under the GNU Affero General Public License v3 (AGPLv3)
 # or a commercial license agreement directly with the author.
 
-#' Fetch SIM (Mortality Information System) Data
+#' Fetch a BRHealth data source
 #'
-#' Downloads, decompresses natively (PKWARE DCL / Blast), and harmonizes DATASUS
-#' SIM mortality microdata using the BRHealth Rust engine.
+#' Downloads, decodes and harmonizes one source with the BRHealth Rust engine.
 #'
-#' @param uf Two-letter Brazilian state abbreviation or 2-digit IBGE code (e.g., `"SP"`, `"35"`), or `NULL` for national scope.
-#' @param year Reference year (default `2023L`).
+#' @param source_id Canonical source ID (e.g., `"datasus.sim"`).
+#' @param uf Two-letter Brazilian state abbreviation, or `NULL` where the source accepts it.
+#' @param year Reference year.
 #' @param month Optional reference month (`1L` to `12L`).
-#' @param harmonize_ibge Logical; if `TRUE`, harmonizes 6-digit IBGE codes to canonical 7-digit codes.
-#' @return A list containing Arrow IPC bytes or metadata/records returned by the native engine.
+#' @param harmonize_ibge Logical; if `TRUE`, converts municipality codes to 7 digits.
+#' @param enrich_csap Logical; adds the group of the Brazilian list of ambulatory care sensitive
+#'   conditions (Portaria SAS/MS 221/2008).
+#' @param filters Named character vector of source-specific filters (e.g., `c(disease = "DENG")`).
+#' @return A `data.frame`. Use [provenance()] to read the address, date and SHA-256 of every file
+#'   it came from. Missing values are `NA`.
 #' @export
-sim_data <- function(uf = NULL, year = 2023L, month = NULL, harmonize_ibge = TRUE) {
-  uf_arg <- if (is.null(uf)) "" else as.character(uf)
-  month_arg <- if (is.null(month)) 0L else as.integer(month)
-  raw_json <- .Call(
-    wrap__fetch_source_json,
-    "datasus.sim",
-    uf_arg,
+fetch_source <- function(source_id, uf = NULL, year, month = NULL,
+                         harmonize_ibge = TRUE, enrich_csap = FALSE, filters = NULL) {
+  result <- .Call(
+    wrap__fetch_source,
+    as.character(source_id),
+    if (is.null(uf)) "" else as.character(uf),
     as.integer(year),
-    month_arg,
+    if (is.null(month)) 0L else as.integer(month),
     isTRUE(harmonize_ibge),
-    FALSE
+    isTRUE(enrich_csap),
+    as.character(names(filters)),
+    as.character(filters)
   )
-  jsonlite::fromJSON(raw_json, simplifyVector = TRUE)
+  if (inherits(result, "error")) stop(result)
+  if (nzchar(result$stale)) warning(source_id, ": dado ", result$stale, call. = FALSE)
+  data <- as.data.frame(result$data)
+  attr(data, "brhealth_manifest") <- result$manifest
+  data
 }
 
-#' Fetch SIH-SUS (Hospital Morbidity / AIH) Data
+#' Read the provenance of data returned by BRHealth
 #'
-#' Downloads, decompresses natively, and harmonizes DATASUS SIH-SUS hospital
-#' admission records with optional CSAP enrichment (Portaria MS/SAS 221/2008).
+#' Subsetting or transforming a `data.frame` may drop the manifest; read it from the original.
 #'
-#' @param uf Two-letter Brazilian state abbreviation or 2-digit IBGE code, or `NULL`.
-#' @param year Reference year (default `2023L`).
-#' @param month Optional reference month (`1L` to `12L`).
-#' @param harmonize_ibge Logical; harmonize IBGE municipality codes.
-#' @param enrich_csap Logical; classify primary ICD-10 diagnosis against the Brazilian CSAP list.
-#' @return A parsed summary/record structure from the native BRHealth engine.
+#' @param data A `data.frame` returned by [fetch_source()] or its shortcuts.
+#' @return A list with the engine version, the source files (address, SHA-256, download date) and
+#'   the processing steps.
 #' @export
-sih_data <- function(uf = NULL, year = 2023L, month = NULL, harmonize_ibge = TRUE, enrich_csap = TRUE) {
-  uf_arg <- if (is.null(uf)) "" else as.character(uf)
-  month_arg <- if (is.null(month)) 0L else as.integer(month)
-  raw_json <- .Call(
-    wrap__fetch_source_json,
-    "datasus.sih",
-    uf_arg,
-    as.integer(year),
-    month_arg,
-    isTRUE(harmonize_ibge),
-    isTRUE(enrich_csap)
-  )
-  jsonlite::fromJSON(raw_json, simplifyVector = TRUE)
+provenance <- function(data) {
+  manifest <- attr(data, "brhealth_manifest", exact = TRUE)
+  if (is.null(manifest)) stop("'data' has no BRHealth manifest")
+  jsonlite::fromJSON(manifest)
 }
 
-#' Fetch SISAB (Primary Health Care / e-SUS APS) Data
+#' Mortality (SIM), hospital admissions (SIH) and primary care (SISAB) shortcuts
 #'
-#' Retrieves Primary Health Care production and coverage indicators from SISAB.
-#'
-#' @param uf Two-letter Brazilian state abbreviation or 2-digit IBGE code, or `NULL`.
-#' @param year Reference year (default `2023L`).
-#' @param month Optional reference month (`1L` to `12L`).
-#' @param harmonize_ibge Logical; harmonize IBGE municipality codes.
-#' @return A parsed summary/record structure from the native BRHealth engine.
+#' @inheritParams fetch_source
+#' @return See [fetch_source()].
 #' @export
-sisab_data <- function(uf = NULL, year = 2023L, month = NULL, harmonize_ibge = TRUE) {
-  uf_arg <- if (is.null(uf)) "" else as.character(uf)
-  month_arg <- if (is.null(month)) 0L else as.integer(month)
-  raw_json <- .Call(
-    wrap__fetch_source_json,
-    "datasus.sisab",
-    uf_arg,
-    as.integer(year),
-    month_arg,
-    isTRUE(harmonize_ibge),
-    FALSE
-  )
-  jsonlite::fromJSON(raw_json, simplifyVector = TRUE)
+sim_data <- function(uf = NULL, year, harmonize_ibge = TRUE) {
+  fetch_source("datasus.sim", uf, year, harmonize_ibge = harmonize_ibge)
+}
+
+#' @rdname sim_data
+#' @export
+sih_data <- function(uf, year, month = NULL, harmonize_ibge = TRUE, enrich_csap = TRUE) {
+  fetch_source("datasus.sih", uf, year, month, harmonize_ibge, enrich_csap)
+}
+
+#' @rdname sim_data
+#' @export
+sisab_data <- function(uf = NULL, year, month = NULL, harmonize_ibge = TRUE) {
+  fetch_source("datasus.sisab", uf, year, month, harmonize_ibge)
 }
 
 #' Inspect Self-Documenting Metadata for a BRHealth Data Source

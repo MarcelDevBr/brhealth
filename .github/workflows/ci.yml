@@ -106,6 +106,31 @@ jobs:
           python -c "import brhealth; assert hasattr(brhealth, 'BRHealthError'), 'BRHealthError ausente no modulo Python'"
           python -c "import brhealth; e = brhealth.Engine(); cm = e.cache; assert cm is not None; assert hasattr(brhealth, 'CacheManager'); print('Engine e CacheManager OK')"
 
+  r-package:
+    name: R Package Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install R Dependencies
+        run: Rscript -e 'install.packages(c("jsonlite", "nanoarrow", "testthat"))'
+
+      - name: Install Package
+        run: R CMD INSTALL crates/brhealth-r
+
+      - name: Run Offline Tests
+        working-directory: crates/brhealth-r/tests
+        run: Rscript testthat.R
+
   security-audit:
     name: Supply Chain Security Audit
     runs-on: ubuntu-latest

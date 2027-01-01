@@ -19,9 +19,10 @@ extension-module = ["pyo3/extension-module"]
 brhealth-core = { path = "../brhealth-core" }
 arrow = { workspace = true }
 chrono = { workspace = true }
-pyo3 = { version = "0.22", features = ["abi3-py310"] }
+serde_json = { workspace = true }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
 tokio = { workspace = true }
 
 [dev-dependencies]
-pyo3 = { version = "0.22", features = ["auto-initialize"] }
+pyo3 = { version = "0.30", features = ["auto-initialize"] }
 

@@ -205,10 +205,10 @@ pub fn compute_batch_apvp<'py>(
     let cutoff = cutoff_age.unwrap_or(70);
 
     let metrics = py
-        .allow_threads(move || core_compute_batch_apvp(&batch, &col, cutoff, reference_population))
+        .detach(move || core_compute_batch_apvp(&batch, &col, cutoff, reference_population))
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("total_apvp", metrics.total_apvp)?;
     dict.set_item("premature_deaths", metrics.premature_deaths)?;
     dict.set_item(
@@ -269,7 +269,7 @@ pub fn icd10_chapter<'py>(py: Python<'py>, code: &str) -> PyResult<Bound<'py, Py
         ))
     })?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("number", chapter as u8)?;
     dict.set_item("roman", chapter.roman_numeral())?;
     dict.set_item("title_pt", chapter.title_pt())?;
@@ -384,7 +384,7 @@ pub fn info<'py>(py: Python<'py>, source_id: &str, lang: &str) -> PyResult<Bound
     let catalog =
         core_source_info(source_id).map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("id", &catalog.id)?;
     dict.set_item("display_name", &catalog.display_name)?;
     dict.set_item("agency", &catalog.agency)?;
@@ -414,9 +414,9 @@ pub fn variables<'py>(
     let vars = core_source_variables(source_id)
         .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let list = PyList::empty_bound(py);
+    let list = PyList::empty(py);
     for var in &vars {
-        let d = PyDict::new_bound(py);
+        let d = PyDict::new(py);
         d.set_item("name", &var.name)?;
         d.set_item("canonical_name", &var.canonical_name)?;
         d.set_item("arrow_type", &var.arrow_type)?;
@@ -440,9 +440,9 @@ pub fn dictionary<'py>(
     let entries = core_source_dictionary(source_id, column)
         .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let list = PyList::empty_bound(py);
+    let list = PyList::empty(py);
     for entry in &entries {
-        let d = PyDict::new_bound(py);
+        let d = PyDict::new(py);
         d.set_item("code", &entry.code)?;
         d.set_item("label", entry.label(locale))?;
         d.set_item("label_pt", &entry.label_pt)?;
