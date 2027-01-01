@@ -164,17 +164,18 @@ fn test_country_pack_global_locators() {
         },
         jurisdiction_code: Some("BRA".into()),
         year: 2023,
-        month: None,
+        month: Some(1),
         extra_filters: {
             let mut m = HashMap::new();
             m.insert("indicator".into(), "WHOSIS_000001".into());
+            m.insert("local_file".into(), "gbd.csv".into());
             m
         },
         as_of_snapshot: None,
     };
 
     for source in pack {
-        let loc = source.resolve_locator(&params);
+        let loc = source.resolve_locator(&within_coverage(source.as_ref(), &params));
         assert!(
             loc.is_ok(),
             "Falha ao resolver locator para fonte global '{}': {:?}",
@@ -182,7 +183,11 @@ fn test_country_pack_global_locators() {
             loc.err()
         );
         let uri = loc.unwrap();
-        assert!(uri.starts_with("https://"), "URI global deve ser HTTPS");
+        // O GBD só existe como arquivo exportado pelo próprio usuário
+        assert!(
+            uri.starts_with("https://") || source.metadata().requires_authentication,
+            "URI global deve ser HTTPS"
+        );
     }
 }
 
@@ -217,20 +222,28 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
         jurisdiction_code: Some("AC".into()),
         year: 2022,
         month: Some(1),
-        extra_filters: HashMap::new(),
+        extra_filters: HashMap::from([
+            ("local_file".into(), "gbd.csv".into()),
+            ("location_id".into(), "5220".into()),
+        ]),
         as_of_snapshot: None,
     };
 
-    // Para cada fonte, registrar uma resposta mock simulada e verificar resiliência de fetch_and_decode
+    // Arquivo inválido tem de virar erro, nunca tabela vazia
     for source in &all_sources {
-        let params = within_coverage(source.as_ref(), &params);
+        let mut params = within_coverage(source.as_ref(), &params);
+        if source.metadata().id == "global.worldpop" {
+            params.jurisdiction_code = Some("BRA".into());
+        }
         let loc = source.resolve_locator(&params).unwrap();
         transport.register_response(&loc, vec![0u8; 32]);
 
-        // Executar fetch_and_decode assíncrono garantindo que propaga erro sem panic em payload simulado curto
         let res = source.fetch_and_decode(&params, &context).await;
-        // Espera-se Ok ou Err dependendo se a fonte aceita fallback vazio ou exige decodificação estrita
-        assert!(res.is_ok() || res.is_err());
+        assert!(
+            res.is_err(),
+            "'{}' aceitou um arquivo inválido",
+            source.metadata().id
+        );
     }
 }
 

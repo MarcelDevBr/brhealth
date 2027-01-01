@@ -8,6 +8,7 @@ pub mod ftp;
 pub mod health_check;
 pub mod http;
 pub mod resilience;
+mod stream;
 
 pub use ftp::{AsyncFtpTransport, FtpClientConfig};
 pub use health_check::{HealthReport, SourceHealthChecker, SourceHealthEntry, SourceStatus};
@@ -15,6 +16,7 @@ pub use http::{AsyncHttpTransport, HttpClientConfig};
 pub use resilience::{DataFreshness, FetchOutcome, ResiliencePolicy, ResilientTransport};
 
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::Path;
 use std::sync::RwLock;
 
@@ -34,6 +36,14 @@ impl TransportPort for FileTransport {
         tokio::fs::read(path).await.map_err(|e| {
             PortError::TransportError(format!("Falha ao ler arquivo local em '{uri}': {e}"))
         })
+    }
+
+    async fn fetch_stream(&self, uri: &str) -> Result<Box<dyn Read + Send>, PortError> {
+        let path = uri.strip_prefix("file://").unwrap_or(uri);
+        let file = std::fs::File::open(path).map_err(|e| {
+            PortError::TransportError(format!("Falha ao ler arquivo local em '{uri}': {e}"))
+        })?;
+        Ok(Box::new(file))
     }
 }
 
@@ -116,6 +126,16 @@ impl TransportPort for MultiProtocolTransport {
             Err(PortError::TransportError(format!(
                 "Esquema de transporte não suportado na URI: '{uri}'"
             )))
+        }
+    }
+
+    async fn fetch_stream(&self, uri: &str) -> Result<Box<dyn Read + Send>, PortError> {
+        if uri.starts_with("ftp://") {
+            self.ftp.fetch_stream(uri).await
+        } else if uri.starts_with("http://") || uri.starts_with("https://") {
+            self.http.fetch_stream(uri).await
+        } else {
+            self.file.fetch_stream(uri).await
         }
     }
 }

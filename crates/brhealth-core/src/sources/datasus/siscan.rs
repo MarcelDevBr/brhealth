@@ -2,19 +2,16 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Sistema de Informação do Câncer (SISCAN / SISCOLO / SISMAMA - INCA / DATASUS).
+//! Adaptador SPI do SISCAN (Sistema de Informação do Câncer).
+//!
+//! Microdados nacionais de 2013 a 2025, um CSV por ano e tipo de exame.
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, BooleanBuilder};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use super::helpers::{
-    build_str_opt_col, get_bool_value, get_date32_value, get_str_value, get_u8_value,
-};
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -22,12 +19,109 @@ use crate::domain::source_spi::{
     SourceMetadata,
 };
 use crate::domain::transforms::ibge::harmonize_ibge_code;
+use crate::sources::tabular::{
+    BatchWriter, Cell, CsvTable, TextEncoding, month_filter, read_remote, row_limit, uf_filter,
+};
 
-/// Adaptador SPI para o SISCAN (Rastreamento de Câncer de Mama e Colo Uterino).
+/// BI-RADS por código, conforme a tabela `CBIRARDS.CNV` do TabWin do SISCAN.
+const BIRADS: [&str; 7] = [
+    "BI-RADS 0",
+    "BI-RADS 1",
+    "BI-RADS 2",
+    "BI-RADS 3",
+    "BI-RADS 4",
+    "BI-RADS 5",
+    "BI-RADS 6",
+];
+
+/// Laudo por código, conforme a tabela `laudo_citopatologico.cnv` do TabWin do SISCAN.
+const PAP_SMEAR: [&str; 13] = [
+    "Carcinoma epidermoide invasor",
+    "Adenocarcinoma invasor",
+    "Adenocarcinoma in situ",
+    "Lesão intraepitelial de alto grau",
+    "Atipia glandular indeterminada, alto grau",
+    "ASC-H",
+    "Origem indefinida, alto grau",
+    "Lesão intraepitelial de baixo grau",
+    "Atipia glandular indeterminada, não neoplásica",
+    "ASC-US",
+    "Origem indefinida, não neoplásica",
+    "Outras neoplasias",
+    "Negativo",
+];
+
+/// Indicação da mamografia, conforme a tabela `INDICLINIC.CNV`.
+const MAMMOGRAM_INDICATIONS: [&str; 2] = ["Diagnóstica", "Rastreamento"];
+
+/// Motivo do citopatológico, conforme a tabela `motivo_exame.CNV`.
+const PAP_SMEAR_REASONS: [&str; 3] = ["Rastreamento", "Repetição", "Seguimento"];
+
+/// Coluna do arquivo e o significado dos códigos, a partir de 1.
+type Coded = (&'static str, &'static [&'static str]);
+
+struct Exam {
+    name: &'static str,
+    cancer: &'static str,
+    period: &'static str,
+    age: Option<&'static str>,
+    indication: Option<Coded>,
+    result: Option<Coded>,
+}
+
+const EXAMS: [Exam; 5] = [
+    Exam {
+        name: "MAMOGRAFIA",
+        cancer: "BREAST",
+        period: "NU_ANO_MES_COMPETENCIA",
+        age: Some("CO_IDADE_PACIENTE"),
+        indication: Some(("CO_IND_CLINICA", &MAMMOGRAM_INDICATIONS)),
+        result: Some(("CO_BIRADS", &BIRADS)),
+    },
+    Exam {
+        name: "CITO_COLO",
+        cancer: "CERVICAL",
+        period: "CO_ANO_MES_LIBERACAO",
+        age: Some("CO_IDADE_PACIENTE"),
+        indication: Some(("TP_MOTIVO_EXAME", &PAP_SMEAR_REASONS)),
+        result: Some(("CO_LAUDO_CITOPATOLOGICO", &PAP_SMEAR)),
+    },
+    Exam {
+        name: "CITO_MAMA",
+        cancer: "BREAST",
+        period: "NU_ANO_MES_COMPETENCIA",
+        age: None,
+        indication: None,
+        result: None,
+    },
+    Exam {
+        name: "HISTO_COLO",
+        cancer: "CERVICAL",
+        period: "CO_ANO_MES_COMPETENCIA",
+        age: None,
+        indication: None,
+        result: None,
+    },
+    Exam {
+        name: "HISTO_MAMA",
+        cancer: "BREAST",
+        period: "NU_ANO_MES_COMPETENCIA",
+        age: Some("CO_IDADE_PACIENTE"),
+        indication: None,
+        result: None,
+    },
+];
+
+/// Adaptador SPI para os exames de rastreamento e diagnóstico do SISCAN.
+///
+/// O filtro `exam_type` escolhe o exame: `MAMOGRAFIA` (padrão), `CITO_COLO`, `CITO_MAMA`,
+/// `HISTO_COLO` ou `HISTO_MAMA`. A UF é a de residência. O arquivo não traz o dia do exame, só
+/// a competência, e por isso `exam_date` fica nulo. Os resultados de `CITO_MAMA` e dos
+/// histopatológicos ainda não são interpretados e também ficam nulos.
+///
+/// Mamografias e citopatológicos do colo têm de 0,5 a 2 GB por ano.
 #[derive(Debug, Default, Clone)]
 pub struct SiscanDataSource;
-
-use crate::domain::schema::default_values::{DEFAULT_IBGE_MUNICIPALITY, PREFIX_EXAM};
 
 impl SiscanDataSource {
     /// Cria uma nova instância de `SiscanDataSource`.
@@ -36,112 +130,31 @@ impl SiscanDataSource {
         Self
     }
 
-    /// Harmoniza o `RecordBatch` para o schema canônico de rastreamento oncológico.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_cancer_screening_schema();
-
-        // 1. exam_id (CO_EXAME ou NU_PEDIDO)
-        let id_col: ArrayRef = {
-            let mut id_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 12);
-            for i in 0..num_rows {
-                let id = get_str_value(raw_batch, "CO_EXAME", i)
-                    .or_else(|| get_str_value(raw_batch, "NU_PEDIDO", i))
-                    .unwrap_or("");
-                if id.is_empty() {
-                    id_builder.append_value(format!("{PREFIX_EXAM}_{i}"));
-                } else {
-                    id_builder.append_value(id);
-                }
-            }
-            Arc::new(id_builder.finish())
+    fn exam(params: &DataQueryParams) -> Result<&'static Exam, PortError> {
+        let wanted = params
+            .extra_filters
+            .get("exam_type")
+            .map_or("MAMOGRAFIA".into(), |name| name.to_uppercase());
+        let wanted = match wanted.as_str() {
+            "MAM" | "MAMO" => "MAMOGRAFIA",
+            "CIT" | "CITO" => "CITO_COLO",
+            other => other,
         };
+        EXAMS
+            .iter()
+            .find(|exam| exam.name == wanted)
+            .ok_or_else(|| {
+                PortError::ValidationError(format!(
+                    "Exame '{wanted}' desconhecido no SISCAN. Use {}",
+                    EXAMS.map(|exam| exam.name).join(", ")
+                ))
+            })
+    }
 
-        // 2. cancer_type (TP_EXAME: "MAMO" -> "BREAST", "CITO" -> "CERVICAL")
-        let type_col: ArrayRef = {
-            let mut type_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 8);
-            for i in 0..num_rows {
-                let raw_type = get_str_value(raw_batch, "TP_EXAME", i).unwrap_or("MAMO");
-                let normed = if raw_type.contains("CITO") || raw_type.contains("COLO") {
-                    "CERVICAL"
-                } else {
-                    "BREAST"
-                };
-                type_builder.append_value(normed);
-            }
-            Arc::new(type_builder.finish())
-        };
-
-        // 3. exam_date (DT_EXAME ou DT_COLETA)
-        let dt_col: ArrayRef = {
-            let mut dt_builder = arrow::array::Date32Builder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let dt = get_date32_value(raw_batch, "DT_EXAME", i)
-                    .or_else(|| get_date32_value(raw_batch, "DT_COLETA", i))
-                    .unwrap_or(0);
-                dt_builder.append_value(dt);
-            }
-            Arc::new(dt_builder.finish())
-        };
-
-        // 4. patient_municipality (CO_MUNICIPIO_IBGE ou CODMUNRES)
-        let mun_col: ArrayRef = {
-            let mut mun_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 7);
-            for i in 0..num_rows {
-                let resolved = get_str_value(raw_batch, "CO_MUNICIPIO_IBGE", i)
-                    .or_else(|| get_str_value(raw_batch, "CODMUNRES", i))
-                    .and_then(|m| harmonize_ibge_code(m).ok())
-                    .unwrap_or_else(|| DEFAULT_IBGE_MUNICIPALITY.to_string());
-                mun_builder.append_value(resolved);
-            }
-            Arc::new(mun_builder.finish())
-        };
-
-        // 5. patient_age_years (NU_IDADE)
-        let age_col: ArrayRef = {
-            let mut age_builder = arrow::array::UInt8Builder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let age = get_u8_value(raw_batch, "NU_IDADE", i).unwrap_or(50);
-                age_builder.append_value(age);
-            }
-            Arc::new(age_builder.finish())
-        };
-
-        let ind_col = build_str_opt_col(raw_batch, "DS_INDICACAO_CLINICA", 16, num_rows);
-
-        // 7. diagnostic_result (DS_RESULTADO_DIAGNOSTICO ou DS_CONCLUSAO)
-        let res_col: ArrayRef = {
-            let mut res_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 20);
-            for i in 0..num_rows {
-                let res = get_str_value(raw_batch, "DS_RESULTADO_DIAGNOSTICO", i)
-                    .or_else(|| get_str_value(raw_batch, "DS_CONCLUSAO", i))
-                    .unwrap_or("BI-RADS 1 / NORMAL");
-                res_builder.append_value(res);
-            }
-            Arc::new(res_builder.finish())
-        };
-
-        // 8. biopsy_recommended (ST_RECOMENDA_BIOPSIA)
-        let bio_col: ArrayRef = {
-            let mut bio_builder = BooleanBuilder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let bio = get_bool_value(raw_batch, "ST_RECOMENDA_BIOPSIA", i).unwrap_or(false);
-                bio_builder.append_value(bio);
-            }
-            Arc::new(bio_builder.finish())
-        };
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, type_col, dt_col, mun_col, age_col, ind_col, res_col, bio_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+    /// Significado de um código numérico que começa em 1.
+    fn meaning(code: Option<f64>, labels: &'static [&'static str]) -> Option<&'static str> {
+        let position = (code? as usize).checked_sub(1)?;
+        labels.get(position).copied()
     }
 }
 
@@ -158,7 +171,7 @@ impl HealthDataSourceSPI for SiscanDataSource {
             category: SourceCategory::ClinicalMorbidity,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município / Estabelecimento (IBGE)",
-            supported_years: 2013..=2026,
+            supported_years: 2013..=2025,
             requires_authentication: false,
         }
     }
@@ -168,22 +181,16 @@ impl HealthDataSourceSPI for SiscanDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let exam = params
-            .extra_filters
-            .get("exam_type")
-            .map(|s| s.as_str())
-            .unwrap_or("MAM"); // MAM = Mamografia, CIT = Citopatológico
-        let year_short = params.year % 100;
-        let filename = format!(
-            "{}{}{:02}.dbc",
-            exam.to_uppercase(),
-            uf.to_uppercase(),
-            year_short
-        );
-
+        if !self.metadata().supported_years.contains(&params.year) {
+            return Err(PortError::ResourceNotFound(format!(
+                "O SISCAN publica dados de 2013 a 2025, não de {}",
+                params.year
+            )));
+        }
         Ok(format!(
-            "ftp://ftp.datasus.gov.br/dissemin/publicos/SISCAN/DADOS/{filename}"
+            "ftp://ftp.datasus.gov.br/dissemin/publicos/SISCAN/SISCAN/SISCAN_{}_{}.csv",
+            Self::exam(params)?.name,
+            params.year
         ))
     }
 
@@ -192,14 +199,60 @@ impl HealthDataSourceSPI for SiscanDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
-        let dbf_bytes = context.decompressor.decompress(&raw_bytes)?;
+        let uri = self.resolve_locator(params)?;
+        let exam = Self::exam(params)?;
+        let uf = uf_filter(params)?;
+        let month = month_filter(params);
+        let limit = row_limit(params)?;
+        let schema = self.target_schema();
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = decoder.decode_to_record_batch(&dbf_bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
+        let batch = read_remote(context.transport.as_ref(), &uri, move |reader| {
+            // 2013 é separado por vírgula; os demais anos, por ponto e vírgula
+            let mut table = CsvTable::detect(reader, TextEncoding::Latin1)?;
+            let id = table
+                .find_column(|name| name.starts_with("CO_SEQ_SISCAN_"))
+                .ok_or_else(|| PortError::TabularDecodeError("O arquivo não é do SISCAN".into()))?;
+            let state = table.column("CO_UF_RESIDENCIA")?;
+            let city = table.column("CO_MUN_RESIDENCIA")?;
+            let period = table.column(exam.period)?;
+            let age = exam.age.map(|name| table.column(name)).transpose()?;
+            let coded = |source: Option<Coded>| -> Result<_, PortError> {
+                source
+                    .map(|(name, labels)| Ok((table.column(name)?, labels)))
+                    .transpose()
+            };
+            let indication = coded(exam.indication)?;
+            let result = coded(exam.result)?;
 
-        Ok(vec![harmonized])
+            let mut writer = BatchWriter::new(schema)?;
+            while writer.rows() < limit && table.advance()? {
+                if uf.is_some_and(|(_, code)| !table.equals(state, code))
+                    || month.as_ref().is_some_and(|m| !table.equals(period, m))
+                {
+                    continue;
+                }
+                let label = |source: Option<(usize, &'static [&'static str])>| {
+                    source.and_then(|(column, labels)| Self::meaning(table.number(column), labels))
+                };
+                writer.push([
+                    table.text(id).into(),
+                    exam.cancer.into(),
+                    Cell::Null,
+                    table
+                        .text(city)
+                        .and_then(|code| harmonize_ibge_code(&code).ok())
+                        .into(),
+                    age.and_then(|column| table.number(column)).into(),
+                    label(indication).into(),
+                    label(result).into(),
+                    Cell::Null,
+                    table.text(period).into(),
+                    exam.name.into(),
+                ])?;
+            }
+            writer.finish()
+        })
+        .await?;
+        Ok(vec![batch])
     }
 }

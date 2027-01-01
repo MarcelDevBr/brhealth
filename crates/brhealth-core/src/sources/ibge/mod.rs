@@ -6,6 +6,7 @@
 
 pub mod censo;
 pub mod munic;
+pub mod municipios;
 pub mod pense;
 pub mod pnad;
 pub mod pof;

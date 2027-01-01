@@ -66,9 +66,9 @@ run_step "Testes de Integração Python (PyO3 & Arrow PyCapsule)" \
 run_step "Doc-tests da Documentação Formal (LaTeX & Formulas)" \
     cargo test --doc
 
-# 6. Teste de Todas as 26 Fontes Oficiais Individuais
-run_step "Validação Granular das 26 Fontes Oficiais (test_each_source)" \
-    cargo test --test test_each_source
+# 6. Teste de Todas as 27 Fontes Oficiais Individuais
+run_step "Validação Granular das 27 Fontes Oficiais (test_each_source)" \
+    cargo test -p brhealth-core --test test_each_source --test test_real_excerpts
 
 # 7. Testes da CLI Binária em Ação
 run_step "Validação dos Subcomandos da CLI Nativa" \

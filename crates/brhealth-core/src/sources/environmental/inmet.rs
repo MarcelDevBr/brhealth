@@ -2,31 +2,46 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI de Estações Meteorológicas de Superfície (INMET - MAPA).
+//! Adaptador SPI das estações meteorológicas automáticas do INMET.
+//!
+//! Dados históricos horários, um ZIP por ano com um CSV por estação, desde 2000.
 
 use std::sync::Arc;
 
-use arrow::array::{
-    Array, ArrayRef, Date32Array, Float32Array, Float32Builder, Float64Array, Float64Builder,
-    Int64Array, StringArray, StringBuilder, TimestampSecondBuilder, UInt64Builder,
-};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
 
-use crate::decoders::csv::CsvDecoder;
-use crate::decoders::json::JsonOdataDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMaturity, SourceMetadata,
 };
-use crate::domain::spatial::coord_to_h3_index;
-use crate::sources::datasus::helpers::get_str_value;
+use std::io::{Cursor, Read};
 
-/// Adaptador SPI para estações meteorológicas do INMET.
+use chrono::{NaiveDate, NaiveTime};
+
+use crate::domain::source_spi::with_source_uri;
+use crate::domain::spatial::h3::coord_to_h3_index;
+use crate::sources::tabular::{
+    BatchWriter, Cell, TextEncoding, month_filter, parse_number, row_limit, run_blocking, uf_filter,
+};
+
+/// Como reconhecer cada coluna. Os títulos mudam de acentuação e de detalhe entre os anos.
+const MEASURES: [&str; 6] = [
+    "BULBO SECO",
+    "TEMPERATURA MÁXIMA",
+    "TEMPERATURA MÍNIMA",
+    "UMIDADE RELATIVA DO AR",
+    "PRECIPITA",
+    "RADIACAO GLOBAL",
+];
+
+/// Adaptador SPI para as medições horárias das estações automáticas do INMET.
+///
+/// Cada linha é uma hora em uma estação. A temperatura média é a do ar na hora cheia; a máxima e a
+/// mínima são da hora anterior. Medição ausente fica nula.
 #[derive(Debug, Default, Clone)]
 pub struct InmetDataSource;
 
@@ -37,256 +52,120 @@ impl InmetDataSource {
         Self
     }
 
-    /// Extrai um `f64` aceitando separador decimal brasileiro (`,`) ou ponto (`.`).
-    fn get_inmet_f64(batch: &RecordBatch, col_name: &str, row: usize) -> Option<f64> {
-        let idx = batch.schema().index_of(col_name).ok()?;
-        let col = batch.column(idx);
-        if let Some(c) = col.as_any().downcast_ref::<Float64Array>() {
-            c.is_valid(row).then(|| c.value(row))
-        } else if let Some(c) = col.as_any().downcast_ref::<Float32Array>() {
-            c.is_valid(row).then(|| f64::from(c.value(row)))
-        } else if let Some(c) = col.as_any().downcast_ref::<Int64Array>() {
-            c.is_valid(row).then(|| c.value(row) as f64)
-        } else if let Some(c) = col.as_any().downcast_ref::<StringArray>() {
-            if !c.is_valid(row) {
-                return None;
-            }
-            let raw = c.value(row).trim();
-            if raw.is_empty() {
-                return None;
-            }
-            raw.replace(',', ".").parse::<f64>().ok()
-        } else {
-            None
-        }
-    }
-
-    fn get_inmet_f32(batch: &RecordBatch, col_name: &str, row: usize) -> Option<f32> {
-        Self::get_inmet_f64(batch, col_name, row).map(|v| v as f32)
-    }
-
-    /// Faz parse de data/hora INMET (`DT_MEDICAO` + opcional `HR_MEDICAO`) sem valores fictícios.
-    fn parse_inmet_timestamp_utc(batch: &RecordBatch, row: usize) -> Option<i64> {
-        // Suporte a coluna já inferida como Date32 pelo Arrow CsvReader
-        if let Ok(idx) = batch.schema().index_of("DT_MEDICAO") {
-            let col = batch.column(idx);
-            if let Some(d32) = col.as_any().downcast_ref::<Date32Array>() {
-                if d32.is_valid(row) {
-                    let days = i64::from(d32.value(row));
-                    let base_secs = days * 86_400;
-                    let extra_secs = Self::parse_hour_offset_secs(batch, row).unwrap_or(0);
-                    return Some(base_secs + extra_secs);
-                }
-                return None;
-            }
-        }
-
-        let raw_date = get_str_value(batch, "DT_MEDICAO", row)
-            .or_else(|| get_str_value(batch, "DATA", row))
-            .or_else(|| get_str_value(batch, "timestamp_utc", row))?;
-
-        if raw_date.is_empty() {
-            return None;
-        }
-
-        if let Ok(dt) = DateTime::parse_from_rfc3339(raw_date) {
-            return Some(dt.timestamp());
-        }
-        if let Ok(ndt) = NaiveDateTime::parse_from_str(raw_date, "%Y-%m-%d %H:%M:%S") {
-            return Some(ndt.and_utc().timestamp());
-        }
-
-        let date = NaiveDate::parse_from_str(raw_date, "%Y-%m-%d")
-            .or_else(|_| NaiveDate::parse_from_str(raw_date, "%Y/%m/%d"))
-            .or_else(|_| NaiveDate::parse_from_str(raw_date, "%d/%m/%Y"))
-            .ok()?;
-
-        let time = Self::parse_hour_time(batch, row).unwrap_or_default();
+    /// Data `2022/01/01` ou `2018-01-01` e hora `0100 UTC` ou `01:00`, em segundos.
+    fn timestamp(date: &str, time: &str) -> Option<i64> {
+        let date = NaiveDate::parse_from_str(&date.replace('/', "-"), "%Y-%m-%d").ok()?;
+        let digits: String = time.chars().filter(char::is_ascii_digit).collect();
+        let time = NaiveTime::parse_from_str(digits.get(..4)?, "%H%M").ok()?;
         Some(date.and_time(time).and_utc().timestamp())
     }
 
-    fn parse_hour_time(batch: &RecordBatch, row: usize) -> Option<NaiveTime> {
-        let raw_hr = get_str_value(batch, "HR_MEDICAO", row)
-            .or_else(|| get_str_value(batch, "HORA_UTC", row))?;
-        let cleaned = raw_hr.trim().trim_end_matches("UTC").trim();
-        if let Ok(t) = NaiveTime::parse_from_str(cleaned, "%H:%M:%S") {
-            return Some(t);
-        }
-        if let Ok(t) = NaiveTime::parse_from_str(cleaned, "%H:%M") {
-            return Some(t);
-        }
-        if cleaned.len() == 4
-            && let (Ok(h), Ok(m)) = (cleaned[0..2].parse::<u32>(), cleaned[2..4].parse::<u32>())
-        {
-            return NaiveTime::from_hms_opt(h, m, 0);
-        }
-        None
+    /// Medição, com -9999 como ausente.
+    fn measure(text: Option<&&str>) -> Option<f64> {
+        parse_number(text?).filter(|&value| value > -9999.0)
     }
 
-    fn parse_hour_offset_secs(batch: &RecordBatch, row: usize) -> Option<i64> {
-        let t = Self::parse_hour_time(batch, row)?;
-        Some(i64::from(t.num_seconds_from_midnight()))
-    }
-
-    fn decode_payload(raw_bytes: &[u8]) -> Result<RecordBatch, PortError> {
-        let stripped = raw_bytes
-            .strip_prefix(&[0xEF, 0xBB, 0xBF])
-            .unwrap_or(raw_bytes);
-        if stripped.is_empty() {
-            return Err(PortError::TabularDecodeError(
-                "Payload INMET vazio".to_string(),
-            ));
-        }
-
-        let first_non_ws = stripped.iter().copied().find(|b| !b.is_ascii_whitespace());
-
-        if matches!(first_non_ws, Some(b'{' | b'[')) {
-            JsonOdataDecoder::new().decode_to_record_batch(raw_bytes)
-        } else {
-            CsvDecoder::new().decode_to_record_batch(raw_bytes)
-        }
-    }
-
-    /// Harmoniza o lote de medições climáticas para o schema canônico de clima.
-    ///
-    /// Preserva estritamente valores nulos para timestamp, latitude, longitude e H3
-    /// quando ausentes nos dados brutos, sem injeção de coordenadas ou datas fictícias.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_climate_schema();
-
-        // 1. station_or_grid_id (CD_ESTACAO)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 8);
-        for i in 0..num_rows {
-            let id = get_str_value(raw_batch, "CD_ESTACAO", i)
-                .or_else(|| get_str_value(raw_batch, "ESTACAO", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'CD_ESTACAO' ausente na linha {i} do INMET"
-                    ))
-                })?;
-            id_builder.append_value(id);
-        }
-        let id_col: ArrayRef = Arc::new(id_builder.finish());
-
-        // 2. timestamp_utc (DT_MEDICAO + opcional HR_MEDICAO — preserva null se ausente)
-        let mut ts_builder = TimestampSecondBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(ts) = Self::parse_inmet_timestamp_utc(raw_batch, i) {
-                ts_builder.append_value(ts);
-            } else {
-                ts_builder.append_null();
+    fn read_station(
+        content: &str,
+        month: Option<&str>,
+        limit: usize,
+        writer: &mut BatchWriter,
+    ) -> Result<(), PortError> {
+        let unexpected =
+            |what: &str| PortError::TabularDecodeError(format!("{what} ausente no CSV do INMET"));
+        let mut lines = content.lines();
+        let (mut station, mut latitude, mut longitude) = (None, None, None);
+        let header = loop {
+            let line = lines.next().ok_or_else(|| unexpected("Cabeçalho"))?;
+            let upper = line.to_uppercase();
+            let value = line
+                .split_once(';')
+                .map_or("", |(_, v)| v.trim_matches(';').trim());
+            if upper.starts_with("DATA;") || upper.starts_with("DATA (") {
+                break upper;
+            } else if upper.starts_with("CODIGO") {
+                station = Some(value.to_string());
+            } else if upper.starts_with("LATITUDE") {
+                latitude = parse_number(value);
+            } else if upper.starts_with("LONGITUDE") {
+                longitude = parse_number(value);
             }
+        };
+        let station = station.ok_or_else(|| unexpected("Código da estação"))?;
+        let titles: Vec<&str> = header.split(';').collect();
+        let mut columns = [0; MEASURES.len()];
+        for (column, title) in columns.iter_mut().zip(MEASURES) {
+            *column = titles
+                .iter()
+                .position(|name| name.contains(title))
+                .ok_or_else(|| unexpected(title))?;
         }
-        let ts_col: ArrayRef = Arc::new(ts_builder.finish().with_timezone("UTC"));
+        let cell = latitude
+            .zip(longitude)
+            .and_then(|(lat, lon)| coord_to_h3_index(lat, lon, 7).ok());
 
-        // 3, 4, 5. latitude, longitude e h3_index_res7 (preserva nulls estritamente)
-        let mut lat_builder = Float64Builder::with_capacity(num_rows);
-        let mut lon_builder = Float64Builder::with_capacity(num_rows);
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lat = Self::get_inmet_f64(raw_batch, "VL_LATITUDE", i)
-                .or_else(|| Self::get_inmet_f64(raw_batch, "LATITUDE", i));
-            let lon = Self::get_inmet_f64(raw_batch, "VL_LONGITUDE", i)
-                .or_else(|| Self::get_inmet_f64(raw_batch, "LONGITUDE", i));
-
-            match lat {
-                Some(v) => lat_builder.append_value(v),
-                None => lat_builder.append_null(),
+        for line in lines {
+            if writer.rows() >= limit {
+                break;
             }
-            match lon {
-                Some(v) => lon_builder.append_value(v),
-                None => lon_builder.append_null(),
-            }
-            match (lat, lon) {
-                (Some(la), Some(lo)) => {
-                    if let Ok(h3) = coord_to_h3_index(la, lo, 7) {
-                        h3_builder.append_value(h3);
-                    } else {
-                        h3_builder.append_null();
-                    }
+            let fields: Vec<&str> = line.split(';').collect();
+            let (Some(date), Some(time)) = (fields.first(), fields.get(1)) else {
+                continue;
+            };
+            if let Some(month) = month {
+                let found: String = date.chars().filter(char::is_ascii_digit).take(6).collect();
+                if found != month {
+                    continue;
                 }
-                _ => h3_builder.append_null(),
             }
+            let Some(seconds) = Self::timestamp(date, time) else {
+                continue;
+            };
+            let prefix = [
+                station.as_str().into(),
+                Cell::Seconds(seconds),
+                latitude.into(),
+                longitude.into(),
+                cell.map_or(Cell::Null, Cell::Index),
+            ];
+            let measures = columns.map(|column| Self::measure(fields.get(column)).into());
+            writer.push(prefix.into_iter().chain(measures))?;
         }
-        let lat_col: ArrayRef = Arc::new(lat_builder.finish());
-        let lon_col: ArrayRef = Arc::new(lon_builder.finish());
-        let h3_col: ArrayRef = Arc::new(h3_builder.finish());
+        Ok(())
+    }
 
-        // 6. temperature_mean_c (TEM_MED)
-        let mut tmed_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(t) = Self::get_inmet_f32(raw_batch, "TEM_MED", i) {
-                tmed_builder.append_value(t);
-            } else {
-                tmed_builder.append_null();
+    fn decode(
+        bytes: Vec<u8>,
+        uf: Option<&str>,
+        month: Option<&str>,
+        limit: usize,
+        mut writer: BatchWriter,
+    ) -> Result<RecordBatch, PortError> {
+        let invalid = |e: &dyn std::fmt::Display| {
+            PortError::DecompressionError(format!("ZIP do INMET inválido: {e}"))
+        };
+        let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| invalid(&e))?;
+        for i in 0..zip.len() {
+            if writer.rows() >= limit {
+                break;
             }
-        }
-        let tmed_col: ArrayRef = Arc::new(tmed_builder.finish());
-
-        // 7. temperature_max_c (TEM_MAX)
-        let mut tmax_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(t) = Self::get_inmet_f32(raw_batch, "TEM_MAX", i) {
-                tmax_builder.append_value(t);
-            } else {
-                tmax_builder.append_null();
+            let mut file = zip.by_index(i).map_err(|e| invalid(&e))?;
+            // INMET_{região}_{UF}_{código}_{cidade}_{período}.CSV, às vezes dentro de uma pasta
+            let name = file.name().map_err(|e| invalid(&e))?.to_uppercase();
+            let name = name.rsplit('/').next().unwrap_or_default();
+            if !name.ends_with(".CSV") || uf.is_some_and(|uf| name.split('_').nth(2) != Some(uf)) {
+                continue;
             }
+            let mut content = Vec::new();
+            file.read_to_end(&mut content).map_err(|e| invalid(&e))?;
+            Self::read_station(
+                &TextEncoding::Latin1.decode(&content),
+                month,
+                limit,
+                &mut writer,
+            )?;
         }
-        let tmax_col: ArrayRef = Arc::new(tmax_builder.finish());
-
-        // 8. temperature_min_c (TEM_MIN)
-        let mut tmin_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(t) = Self::get_inmet_f32(raw_batch, "TEM_MIN", i) {
-                tmin_builder.append_value(t);
-            } else {
-                tmin_builder.append_null();
-            }
-        }
-        let tmin_col: ArrayRef = Arc::new(tmin_builder.finish());
-
-        // 9. relative_humidity_percent (UMD_MED)
-        let mut umd_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(u) = Self::get_inmet_f32(raw_batch, "UMD_MED", i) {
-                umd_builder.append_value(u);
-            } else {
-                umd_builder.append_null();
-            }
-        }
-        let umd_col: ArrayRef = Arc::new(umd_builder.finish());
-
-        // 10. precipitation_total_mm (CHUVA)
-        let mut chv_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(c) = Self::get_inmet_f32(raw_batch, "CHUVA", i) {
-                chv_builder.append_value(c);
-            } else {
-                chv_builder.append_null();
-            }
-        }
-        let chv_col: ArrayRef = Arc::new(chv_builder.finish());
-
-        // 11. solar_radiation_kj_m2 (RAD_GLO)
-        let mut rad_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(r) = Self::get_inmet_f32(raw_batch, "RAD_GLO", i) {
-                rad_builder.append_value(r);
-            } else {
-                rad_builder.append_null();
-            }
-        }
-        let rad_col: ArrayRef = Arc::new(rad_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, ts_col, lat_col, lon_col, h3_col, tmed_col, tmax_col, tmin_col, umd_col,
-                chv_col, rad_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+        writer.finish()
     }
 }
 
@@ -303,7 +182,7 @@ impl HealthDataSourceSPI for InmetDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Horária / Diária",
             spatial_resolution: "Estação Meteorológica (Coordenadas WGS84)",
-            supported_years: 1961..=2026,
+            supported_years: 2000..=2026,
             requires_authentication: false,
         }
     }
@@ -317,9 +196,15 @@ impl HealthDataSourceSPI for InmetDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let year = params.year;
+        if !self.metadata().supported_years.contains(&params.year) {
+            return Err(PortError::ResourceNotFound(format!(
+                "O INMET publica estações automáticas a partir de 2000, não de {}",
+                params.year
+            )));
+        }
         Ok(format!(
-            "https://portal.inmet.gov.br/dadoshistoricos/{year}.csv"
+            "https://portal.inmet.gov.br/uploads/dadoshistoricos/{}.zip",
+            params.year
         ))
     }
 
@@ -328,12 +213,41 @@ impl HealthDataSourceSPI for InmetDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let uri = self.resolve_locator(params)?;
+        let uf = uf_filter(params)?.map(|(sigla, _)| sigla);
+        let month = month_filter(params);
+        let limit = row_limit(params)?;
+        let writer = BatchWriter::new(self.target_schema())?;
+        let bytes = context.transport.fetch_bytes(&uri).await?;
+        let batch =
+            run_blocking(move || Self::decode(bytes, uf, month.as_deref(), limit, writer)).await?;
+        Ok(vec![with_source_uri(batch, &uri)?])
+    }
+}
 
-        let raw_batch = Self::decode_payload(&raw_bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        Ok(vec![harmonized])
+    #[test]
+    fn test_timestamp_formats() {
+        // 2022-01-01T01:00Z
+        assert_eq!(
+            InmetDataSource::timestamp("2022/01/01", "0100 UTC"),
+            Some(1_640_998_800)
+        );
+        assert_eq!(
+            InmetDataSource::timestamp("2022-01-01", "01:00"),
+            Some(1_640_998_800)
+        );
+        assert_eq!(InmetDataSource::timestamp("", "0100 UTC"), None);
+    }
+
+    #[test]
+    fn test_missing_measures() {
+        assert_eq!(InmetDataSource::measure(Some(&",4")), Some(0.4));
+        assert_eq!(InmetDataSource::measure(Some(&"-9999")), None);
+        assert_eq!(InmetDataSource::measure(Some(&"")), None);
+        assert_eq!(InmetDataSource::measure(None), None);
     }
 }

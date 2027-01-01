@@ -72,8 +72,8 @@ def main() -> int:
             ["cargo", "test", "--doc"],
         ),
         (
-            "Validação Granular das 26 Fontes Oficiais",
-            ["cargo", "test", "--test", "test_each_source"],
+            "Validação Granular das 27 Fontes Oficiais",
+            ["cargo", "test", "-p", "brhealth-core", "--test", "test_each_source", "--test", "test_real_excerpts"],
         ),
         (
             "Testes da Interface de Linha de Comando (CLI)",

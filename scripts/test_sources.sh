@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Copyright (c) 2024-2027 Marcel <MarcelDevBr> and BRHealth Contributors.
 # Licensed under the GNU Affero General Public License v3 (AGPLv3)
 # or a commercial license agreement directly with the author.
 
@@ -19,7 +19,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${ROOT_DIR}"
 
-# Lista canônica das 26 fontes oficiais suportadas pelo BRHealth
+# Lista canônica das 27 fontes oficiais suportadas pelo BRHealth
 DATASUS_SOURCES=(
     "datasus_sim:datasus.sim:Mortalidade (SIM)"
     "datasus_sinasc:datasus.sinasc:Nascidos Vivos (SINASC)"
@@ -31,6 +31,7 @@ DATASUS_SOURCES=(
     "datasus_sisvan:datasus.sisvan:Vigilância Alimentar e Nutricional (SISVAN)"
     "datasus_siscan:datasus.siscan:Câncer / Mamografia / Colo (SISCAN)"
     "datasus_bps:datasus.bps:Preços em Saúde e Fármacos (BPS/CMED)"
+    "datasus_sisab:datasus.sisab:Atenção Básica (SISAB / e-SUS APS)"
 )
 
 IBGE_SOURCES=(
@@ -64,8 +65,8 @@ GLOBAL_SOURCES=(
 print_help() {
     echo -e "${BOLD}Uso:${RESET} ./scripts/test_sources.sh [OPÇÕES | FONTE]"
     echo -e "\n${BOLD}Exemplos de uso:${RESET}"
-    echo -e "  ./scripts/test_sources.sh --all                Testa todas as 26 fontes oficiais"
-    echo -e "  ./scripts/test_sources.sh --list               Lista todas as 26 fontes disponíveis"
+    echo -e "  ./scripts/test_sources.sh --all                Testa todas as 27 fontes oficiais"
+    echo -e "  ./scripts/test_sources.sh --list               Lista todas as 27 fontes disponíveis"
     echo -e "  ./scripts/test_sources.sh --pack brasil        Testa todas as 20 fontes nacionais do Pack Brasil"
     echo -e "  ./scripts/test_sources.sh --pack global        Testa as 6 fontes do Pack Global"
     echo -e "  ./scripts/test_sources.sh --pack datasus       Testa as 10 fontes do DATASUS"
@@ -77,37 +78,37 @@ print_help() {
 }
 
 list_sources() {
-    echo -e "${BOLD}${CYAN}=== Fontes Nacionais - DATASUS (10 fontes) ===${RESET}"
+    echo -e "${BOLD}${CYAN}=== Fontes Nacionais - DATASUS (11 fontes) ===${RESET}"
     for item in "${DATASUS_SOURCES[@]}"; do
         IFS=":" read -r fn id name <<< "${item}"
-        printf "  %-26s %s\n" "${id}" "${name}"
+        printf "  %-27s %s\n" "${id}" "${name}"
     done
 
     echo -e "\n${BOLD}${CYAN}=== Fontes Nacionais - IBGE (5 fontes) ===${RESET}"
     for item in "${IBGE_SOURCES[@]}"; do
         IFS=":" read -r fn id name <<< "${item}"
-        printf "  %-26s %s\n" "${id}" "${name}"
+        printf "  %-27s %s\n" "${id}" "${name}"
     done
 
     echo -e "\n${BOLD}${CYAN}=== Fontes Nacionais - MDS (1 fonte) ===${RESET}"
     for item in "${MDS_SOURCES[@]}"; do
         IFS=":" read -r fn id name <<< "${item}"
-        printf "  %-26s %s\n" "${id}" "${name}"
+        printf "  %-27s %s\n" "${id}" "${name}"
     done
 
     echo -e "\n${BOLD}${CYAN}=== Fontes Nacionais - Meio Ambiente e Clima (4 fontes) ===${RESET}"
     for item in "${ENVIRONMENTAL_SOURCES[@]}"; do
         IFS=":" read -r fn id name <<< "${item}"
-        printf "  %-26s %s\n" "${id}" "${name}"
+        printf "  %-27s %s\n" "${id}" "${name}"
     done
 
     echo -e "\n${BOLD}${CYAN}=== Fontes Supranacionais - Pack Global (6 fontes) ===${RESET}"
     for item in "${GLOBAL_SOURCES[@]}"; do
         IFS=":" read -r fn id name <<< "${item}"
-        printf "  %-26s %s\n" "${id}" "${name}"
+        printf "  %-27s %s\n" "${id}" "${name}"
     done
 
-    echo -e "\n${BOLD}Total de Fontes Oficiais Cadastradas: 26${RESET}"
+    echo -e "\n${BOLD}Total de Fontes Oficiais Cadastradas: 27${RESET}"
 }
 
 run_source_test() {
@@ -125,7 +126,8 @@ run_source_test() {
     
     # Executa o teste unitário específico no harness Rust
     local output
-    if output=$(cargo test -q --test test_each_source "test_source_${test_fn}" -- --exact 2>&1); then
+    if output=$(cargo test -q -p brhealth-core --test test_each_source --test test_real_excerpts "test_source_${test_fn}" 2>&1) \
+        && grep -qE "ok\. [1-9][0-9]* passed" <<< "${output}"; then
         local end_ms
         if date +%s%N 2>&1 | grep -qv "N"; then
             end_ms=$(( $(date +%s%N) / 1000000 ))
@@ -180,7 +182,7 @@ case "$1" in
         ;;
     -a|--all)
         echo -e "${BOLD}${CYAN}================================================================${RESET}"
-        echo -e "${BOLD}${CYAN}       BRHealth - Teste Exaustivo de Todas as 26 Fontes         ${RESET}"
+        echo -e "${BOLD}${CYAN}       BRHealth - Teste Exaustivo de Todas as 27 Fontes         ${RESET}"
         echo -e "${BOLD}${CYAN}================================================================${RESET}"
         
         test_source_group "DATASUS" "${DATASUS_SOURCES[@]}" || TOTAL_FAILED=$((TOTAL_FAILED + $?))

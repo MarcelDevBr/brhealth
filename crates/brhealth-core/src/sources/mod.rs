@@ -9,6 +9,7 @@ pub mod environmental;
 pub mod global;
 pub mod ibge;
 pub mod mds;
+pub mod tabular;
 
 use std::sync::Arc;
 

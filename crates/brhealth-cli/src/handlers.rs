@@ -4,7 +4,6 @@
 
 //! Handlers de execução para cada subcomando da CLI do BRHealth.
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -28,6 +27,7 @@ struct FetchRequest {
     uf: Option<String>,
     year: u16,
     month: Option<u8>,
+    filters: Vec<(String, String)>,
     harmonize_ibge: bool,
     h3_resolution: Option<u8>,
     enrich_csap: bool,
@@ -62,6 +62,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
             uf,
             year,
             month,
+            filters,
             harmonize_ibge,
             h3_resolution,
             enrich_csap,
@@ -74,6 +75,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
                 uf,
                 year,
                 month,
+                filters,
                 harmonize_ibge,
                 h3_resolution,
                 enrich_csap,
@@ -313,7 +315,7 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         jurisdiction_code: req.uf,
         year: req.year,
         month: req.month,
-        extra_filters: HashMap::new(),
+        extra_filters: req.filters.into_iter().collect(),
         as_of_snapshot: None,
     };
 

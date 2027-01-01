@@ -2,28 +2,96 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Copernicus ERA5 (ECMWF / União Europeia - Reanálise Climática Global).
+//! Adaptador SPI da reanálise climática ERA5 (Copernicus / ECMWF).
+//!
+//! Lê o ERA5 pela API pública do Open-Meteo, que dispensa a chave do Copernicus.
 
 use std::sync::Arc;
 
-use arrow::array::{
-    ArrayRef, Float32Builder, Float64Builder, StringBuilder, TimestampSecondBuilder, UInt64Builder,
-};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMetadata,
 };
-use crate::domain::spatial::coord_to_h3_index;
-use crate::sources::datasus::helpers::{get_float32_value, get_float64_value, get_str_value};
+use chrono::{Days, Months, NaiveDate};
+use serde::Deserialize;
 
-/// Adaptador SPI para reanálise climática global do Copernicus ERA5.
+use crate::domain::source_spi::with_source_uri;
+use crate::domain::spatial::h3::coord_to_h3_index;
+use crate::sources::datasus::helpers::parse_iso_date;
+use crate::sources::tabular::{BatchWriter, Cell, row_limit, uf_filter};
+
+/// Coordenadas da sede das capitais: UF, latitude e longitude.
+const CAPITALS: [(&str, f64, f64); 27] = [
+    ("AC", -9.97, -67.81),
+    ("AL", -9.67, -35.74),
+    ("AM", -3.12, -60.02),
+    ("AP", 0.03, -51.07),
+    ("BA", -12.97, -38.50),
+    ("CE", -3.72, -38.54),
+    ("DF", -15.78, -47.93),
+    ("ES", -20.32, -40.34),
+    ("GO", -16.68, -49.25),
+    ("MA", -2.53, -44.30),
+    ("MG", -19.92, -43.94),
+    ("MS", -20.44, -54.65),
+    ("MT", -15.60, -56.10),
+    ("PA", -1.46, -48.50),
+    ("PB", -7.12, -34.86),
+    ("PE", -8.05, -34.88),
+    ("PI", -5.09, -42.80),
+    ("PR", -25.43, -49.27),
+    ("RJ", -22.90, -43.21),
+    ("RN", -5.79, -35.21),
+    ("RO", -8.76, -63.90),
+    ("RR", 2.82, -60.67),
+    ("RS", -30.03, -51.23),
+    ("SC", -27.60, -48.55),
+    ("SE", -10.91, -37.07),
+    ("SP", -23.55, -46.63),
+    ("TO", -10.17, -48.33),
+];
+
+const SECONDS_PER_DAY: i64 = 86_400;
+
+#[derive(Deserialize)]
+struct Point {
+    latitude: f64,
+    longitude: f64,
+    daily: Daily,
+}
+
+#[derive(Deserialize)]
+struct Daily {
+    time: Vec<String>,
+    temperature_2m_mean: Vec<Option<f64>>,
+    temperature_2m_max: Vec<Option<f64>>,
+    temperature_2m_min: Vec<Option<f64>>,
+    relative_humidity_2m_mean: Vec<Option<f64>>,
+    precipitation_sum: Vec<Option<f64>>,
+    shortwave_radiation_sum: Vec<Option<f64>>,
+}
+
+/// A API devolve um objeto para um ponto e uma lista para vários.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Answer {
+    One(Box<Point>),
+    Many(Vec<Point>),
+}
+
+/// Adaptador SPI para os valores diários do ERA5 em um ou mais pontos.
+///
+/// Sem coordenadas, usa as capitais: a da UF pedida ou as 27. Com os filtros `latitude` e
+/// `longitude`, usa aquele ponto, em qualquer lugar do mundo. Os valores são da célula da grade
+/// (cerca de 25 km), não de uma estação, e os dias seguem o horário UTC.
+///
+/// O Open-Meteo redistribui os dados sob CC BY 4.0 e restringe o uso gratuito a fins não comerciais.
 #[derive(Debug, Default, Clone)]
 pub struct Era5DataSource;
 
@@ -34,135 +102,77 @@ impl Era5DataSource {
         Self
     }
 
-    /// Harmoniza o lote de células climáticas para o schema canônico de clima.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_climate_schema();
+    fn points(params: &DataQueryParams) -> Result<Vec<(f64, f64)>, PortError> {
+        let coordinate = |name: &str, max: f64| -> Result<Option<f64>, PortError> {
+            let Some(text) = params.extra_filters.get(name) else {
+                return Ok(None);
+            };
+            text.parse()
+                .ok()
+                .filter(|value: &f64| value.abs() <= max)
+                .map(Some)
+                .ok_or_else(|| PortError::ValidationError(format!("'{name}' inválida: '{text}'")))
+        };
+        match (
+            coordinate("latitude", 90.0)?,
+            coordinate("longitude", 180.0)?,
+        ) {
+            (Some(latitude), Some(longitude)) => Ok(vec![(latitude, longitude)]),
+            (None, None) => {
+                let uf = uf_filter(params)?;
+                Ok(CAPITALS
+                    .iter()
+                    .filter(|(sigla, ..)| uf.is_none_or(|(wanted, _)| *sigla == wanted))
+                    .map(|&(_, latitude, longitude)| (latitude, longitude))
+                    .collect())
+            }
+            _ => Err(PortError::ValidationError(
+                "Informe 'latitude' e 'longitude' juntas".into(),
+            )),
+        }
+    }
 
-        // 1. station_or_grid_id (cell_id / grid_id)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 10);
-        for i in 0..num_rows {
-            let id = get_str_value(raw_batch, "cell_id", i)
-                .or_else(|| get_str_value(raw_batch, "grid_id", i))
-                .unwrap_or("");
-            if id.is_empty() {
-                id_builder.append_value(format!("ERA5_{i}"));
-            } else {
-                id_builder.append_value(id);
+    fn decode(
+        payload: &[u8],
+        limit: usize,
+        mut writer: BatchWriter,
+    ) -> Result<RecordBatch, PortError> {
+        let answer: Answer = serde_json::from_slice(payload)
+            .map_err(|e| PortError::TabularDecodeError(format!("Resposta inesperada: {e}")))?;
+        let points = match answer {
+            Answer::One(point) => vec![*point],
+            Answer::Many(points) => points,
+        };
+        for point in points {
+            let (lat, lon) = (point.latitude, point.longitude);
+            let id = format!("ERA5_{lat:.2}_{lon:.2}");
+            let h3 = coord_to_h3_index(lat, lon, 7).ok();
+            let daily = point.daily;
+            for (i, day) in daily.time.iter().enumerate() {
+                if writer.rows() >= limit {
+                    break;
+                }
+                let value = |series: &[Option<f64>]| series.get(i).copied().flatten();
+                // MJ/m² para kJ/m²
+                let radiation = value(&daily.shortwave_radiation_sum).map(|mj| mj * 1000.0);
+                writer.push([
+                    id.as_str().into(),
+                    parse_iso_date(day).map_or(Cell::Null, |days| {
+                        Cell::Seconds(i64::from(days) * SECONDS_PER_DAY)
+                    }),
+                    lat.into(),
+                    lon.into(),
+                    h3.map_or(Cell::Null, Cell::Index),
+                    value(&daily.temperature_2m_mean).into(),
+                    value(&daily.temperature_2m_max).into(),
+                    value(&daily.temperature_2m_min).into(),
+                    value(&daily.relative_humidity_2m_mean).into(),
+                    value(&daily.precipitation_sum).into(),
+                    radiation.into(),
+                ])?;
             }
         }
-        let id_col: ArrayRef = Arc::new(id_builder.finish());
-
-        // 2. timestamp_utc
-        let mut ts_builder = TimestampSecondBuilder::with_capacity(num_rows);
-        for _ in 0..num_rows {
-            ts_builder.append_value(1704067200);
-        }
-        let ts_col: ArrayRef = Arc::new(ts_builder.finish().with_timezone("UTC"));
-
-        // 3. latitude (latitude / lat)
-        let mut lat_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lat = get_float64_value(raw_batch, "latitude", i)
-                .or_else(|| get_float64_value(raw_batch, "lat", i))
-                .unwrap_or(0.0);
-            lat_builder.append_value(lat);
-        }
-        let lat_col: ArrayRef = Arc::new(lat_builder.finish());
-
-        // 4. longitude (longitude / lon)
-        let mut lon_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lon = get_float64_value(raw_batch, "longitude", i)
-                .or_else(|| get_float64_value(raw_batch, "lon", i))
-                .unwrap_or(0.0);
-            lon_builder.append_value(lon);
-        }
-        let lon_col: ArrayRef = Arc::new(lon_builder.finish());
-
-        // 5. h3_index_res7
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lat = get_float64_value(raw_batch, "latitude", i).unwrap_or(0.0);
-            let lon = get_float64_value(raw_batch, "longitude", i).unwrap_or(0.0);
-            let h3 = coord_to_h3_index(lat, lon, 7).unwrap_or(0);
-            h3_builder.append_value(h3);
-        }
-        let h3_col: ArrayRef = Arc::new(h3_builder.finish());
-
-        // 6. temperature_mean_c (t2m_c ou temp_mean)
-        let mut tmed_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let t = get_float32_value(raw_batch, "t2m_c", i)
-                .or_else(|| get_float32_value(raw_batch, "temp_mean", i))
-                .unwrap_or(24.0);
-            tmed_builder.append_value(t);
-        }
-        let tmed_col: ArrayRef = Arc::new(tmed_builder.finish());
-
-        // 7. temperature_max_c (t2m_max)
-        let mut tmax_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(t) = get_float32_value(raw_batch, "t2m_max", i) {
-                tmax_builder.append_value(t);
-            } else {
-                tmax_builder.append_null();
-            }
-        }
-        let tmax_col: ArrayRef = Arc::new(tmax_builder.finish());
-
-        // 8. temperature_min_c (t2m_min)
-        let mut tmin_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(t) = get_float32_value(raw_batch, "t2m_min", i) {
-                tmin_builder.append_value(t);
-            } else {
-                tmin_builder.append_null();
-            }
-        }
-        let tmin_col: ArrayRef = Arc::new(tmin_builder.finish());
-
-        // 9. relative_humidity_percent (rh)
-        let mut rh_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(r) = get_float32_value(raw_batch, "rh", i) {
-                rh_builder.append_value(r);
-            } else {
-                rh_builder.append_null();
-            }
-        }
-        let rh_col: ArrayRef = Arc::new(rh_builder.finish());
-
-        // 10. precipitation_total_mm (tp_mm)
-        let mut prec_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(p) = get_float32_value(raw_batch, "tp_mm", i) {
-                prec_builder.append_value(p);
-            } else {
-                prec_builder.append_null();
-            }
-        }
-        let prec_col: ArrayRef = Arc::new(prec_builder.finish());
-
-        // 11. solar_radiation_kj_m2 (ssrd)
-        let mut rad_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(s) = get_float32_value(raw_batch, "ssrd", i) {
-                rad_builder.append_value(s);
-            } else {
-                rad_builder.append_null();
-            }
-        }
-        let rad_col: ArrayRef = Arc::new(rad_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, ts_col, lat_col, lon_col, h3_col, tmed_col, tmax_col, tmin_col, rh_col,
-                prec_col, rad_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+        writer.finish()
     }
 }
 
@@ -171,19 +181,15 @@ impl HealthDataSourceSPI for Era5DataSource {
     fn metadata(&self) -> SourceMetadata {
         SourceMetadata {
             id: "global.copernicus_era5",
-            display_name: "Copernicus ERA5-Land Reanalysis",
+            display_name: "Copernicus ERA5 Reanalysis (via Open-Meteo)",
             maintaining_agency: "European Centre for Medium-Range Weather Forecasts (ECMWF)",
             scope: GeographicScope::GlobalGrid,
             category: SourceCategory::EnvironmentalPlanetary,
-            temporal_resolution: "Horária / Diária / Mensal",
-            spatial_resolution: "Grade Geodésica 0.1° / H3 Resolução 7",
-            supported_years: 1950..=2026,
+            temporal_resolution: "Diária",
+            spatial_resolution: "Grade de 0,25° / H3 Resolução 7",
+            supported_years: 1940..=2026,
             requires_authentication: false,
         }
-    }
-
-    fn maturity(&self) -> SourceMaturity {
-        SourceMaturity::RequiresApiKey
     }
 
     fn target_schema(&self) -> Arc<Schema> {
@@ -191,9 +197,24 @@ impl HealthDataSourceSPI for Era5DataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let year = params.year;
+        let (first, last) = match params.month {
+            None => (
+                format!("{}-01-01", params.year),
+                format!("{}-12-31", params.year),
+            ),
+            Some(month) => {
+                let first = NaiveDate::from_ymd_opt(i32::from(params.year), u32::from(month), 1)
+                    .ok_or_else(|| PortError::ValidationError(format!("Mês inválido: {month}")))?;
+                let last = first + Months::new(1) - Days::new(1);
+                (first.to_string(), last.to_string())
+            }
+        };
+        let points = Self::points(params)?;
+        let join = |values: Vec<String>| values.join(",");
+        let latitudes = join(points.iter().map(|(lat, _)| lat.to_string()).collect());
+        let longitudes = join(points.iter().map(|(_, lon)| lon.to_string()).collect());
         Ok(format!(
-            "https://cds.climate.copernicus.eu/api/v2/resources/reanalysis-era5-land-{year}.parquet"
+            "https://archive-api.open-meteo.com/v1/archive?latitude={latitudes}&longitude={longitudes}&start_date={first}&end_date={last}&models=era5&timezone=GMT&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,shortwave_radiation_sum"
         ))
     }
 
@@ -202,53 +223,40 @@ impl HealthDataSourceSPI for Era5DataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let uri = self.resolve_locator(params)?;
+        let payload = context.transport.fetch_bytes(&uri).await?;
+        let writer = BatchWriter::new(self.target_schema())?;
+        let batch = Self::decode(&payload, row_limit(params)?, writer)?;
+        Ok(vec![with_source_uri(batch, &uri)?])
+    }
+}
 
-        if raw_bytes.is_empty() {
-            return Ok(vec![RecordBatch::new_empty(self.target_schema())]);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params(uf: Option<&str>) -> DataQueryParams {
+        DataQueryParams {
+            scope: GeographicScope::GlobalGrid,
+            jurisdiction_code: uf.map(Into::into),
+            year: 2024,
+            month: Some(2),
+            extra_filters: Default::default(),
+            as_of_snapshot: None,
         }
+    }
 
-        // 1. Verifica se o payload é um arquivo Apache Parquet (Magic number 'PAR1')
-        if raw_bytes.len() >= 4 && &raw_bytes[0..4] == b"PAR1" {
-            use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+    #[test]
+    fn test_points_and_period() {
+        assert_eq!(Era5DataSource::points(&params(None)).unwrap().len(), 27);
+        let mut one = params(Some("AC"));
+        assert_eq!(Era5DataSource::points(&one).unwrap(), [(-9.97, -67.81)]);
+        let uri = Era5DataSource::new().resolve_locator(&one).unwrap();
+        assert!(uri.contains("start_date=2024-02-01&end_date=2024-02-29"));
 
-            let mem_bytes = bytes::Bytes::from(raw_bytes);
-            let builder = ParquetRecordBatchReaderBuilder::try_new(mem_bytes).map_err(|e| {
-                PortError::TabularDecodeError(format!("Falha ao ler cabeçalho Parquet ERA5: {e}"))
-            })?;
-            let reader = builder.build().map_err(|e| {
-                PortError::TabularDecodeError(format!(
-                    "Falha ao construir leitor Parquet ERA5: {e}"
-                ))
-            })?;
-
-            let mut harmonized_batches = Vec::new();
-            for batch_res in reader {
-                let batch = batch_res.map_err(|e| {
-                    PortError::TabularDecodeError(format!(
-                        "Erro na leitura de batch Parquet ERA5: {e}"
-                    ))
-                })?;
-                let harmonized = self.harmonize_batch(&batch)?;
-                harmonized_batches.push(harmonized);
-            }
-            return Ok(harmonized_batches);
-        }
-
-        // 2. Fallback para decodificador DBF
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
-        };
-
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
-
-        Ok(vec![harmonized])
+        one.extra_filters.insert("latitude".into(), "48.85".into());
+        assert!(Era5DataSource::points(&one).is_err(), "falta a longitude");
+        one.extra_filters.insert("longitude".into(), "2.35".into());
+        assert_eq!(Era5DataSource::points(&one).unwrap(), [(48.85, 2.35)]);
     }
 }

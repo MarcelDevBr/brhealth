@@ -2,29 +2,39 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do BDQueimadas (INPE / MCTI - Focos de Calor e Fumaça).
+//! Adaptador SPI do Programa Queimadas (BDQueimadas - INPE).
+//!
+//! Focos do satélite de referência no Brasil, um CSV compactado por ano desde 2003.
 
 use std::sync::Arc;
 
-use arrow::array::{
-    ArrayRef, Float32Builder, Float64Builder, StringBuilder, TimestampSecondBuilder, UInt64Builder,
-};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMetadata,
 };
-use crate::domain::spatial::coord_to_h3_index;
-use crate::domain::transforms::ibge::harmonize_ibge_code;
-use crate::sources::datasus::helpers::{get_float32_value, get_float64_value, get_str_value};
+use chrono::NaiveDateTime;
 
-/// Adaptador SPI para focos de calor do BDQueimadas / INPE.
+use crate::domain::spatial::h3::coord_to_h3_index;
+use crate::sources::ibge::municipios::MunicipalityIndex;
+use crate::sources::tabular::{
+    BatchWriter, Cell, CsvTable, TextEncoding, ZipEntry, month_filter, read_remote, row_limit,
+    uf_filter,
+};
+
+/// Satélite usado como referência nos arquivos anuais.
+const REFERENCE_SATELLITE: &str = "AQUA_M-T";
+
+/// Adaptador SPI para os focos de calor do satélite de referência do INPE.
+///
+/// O satélite de referência (AQUA, passagem da tarde) permite comparar anos. Os arquivos anuais não
+/// trazem potência radiativa nem material particulado: essas colunas ficam nulas. O município vem
+/// por nome e é convertido para o código IBGE.
 #[derive(Debug, Default, Clone)]
 pub struct BdQueimadasDataSource;
 
@@ -35,116 +45,12 @@ impl BdQueimadasDataSource {
         Self
     }
 
-    /// Harmoniza o lote para o schema canônico de focos de calor e fumaça.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_wildfire_smoke_schema();
-
-        // 1. fire_event_id (ID_FOCO)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 12);
-        for i in 0..num_rows {
-            let id = get_str_value(raw_batch, "ID_FOCO", i).unwrap_or("");
-            if id.is_empty() {
-                id_builder.append_value(format!("FIRE_{i}"));
-            } else {
-                id_builder.append_value(id);
-            }
-        }
-        let id_col: ArrayRef = Arc::new(id_builder.finish());
-
-        // 2. satellite_sensor (SATELITE)
-        let mut sat_builder = StringBuilder::with_capacity(num_rows, num_rows * 8);
-        for i in 0..num_rows {
-            let sat = get_str_value(raw_batch, "SATELITE", i).unwrap_or("AQUA_M-T");
-            sat_builder.append_value(sat);
-        }
-        let sat_col: ArrayRef = Arc::new(sat_builder.finish());
-
-        // 3. detection_timestamp_utc
-        let mut ts_builder = TimestampSecondBuilder::with_capacity(num_rows);
-        for _ in 0..num_rows {
-            ts_builder.append_value(1704067200);
-        }
-        let ts_col: ArrayRef = Arc::new(ts_builder.finish().with_timezone("UTC"));
-
-        // 4. latitude (LATITUDE)
-        let mut lat_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lat = get_float64_value(raw_batch, "LATITUDE", i).unwrap_or(-3.4653);
-            lat_builder.append_value(lat);
-        }
-        let lat_col: ArrayRef = Arc::new(lat_builder.finish());
-
-        // 5. longitude (LONGITUDE)
-        let mut lon_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lon = get_float64_value(raw_batch, "LONGITUDE", i).unwrap_or(-62.2159);
-            lon_builder.append_value(lon);
-        }
-        let lon_col: ArrayRef = Arc::new(lon_builder.finish());
-
-        // 6. h3_index_res8
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let lat = get_float64_value(raw_batch, "LATITUDE", i).unwrap_or(-3.4653);
-            let lon = get_float64_value(raw_batch, "LONGITUDE", i).unwrap_or(-62.2159);
-            let h3 = coord_to_h3_index(lat, lon, 8).unwrap_or(0);
-            h3_builder.append_value(h3);
-        }
-        let h3_col: ArrayRef = Arc::new(h3_builder.finish());
-
-        // 7. municipality_code (ID_MUNICIPIO)
-        let mut mun_builder = StringBuilder::with_capacity(num_rows, num_rows * 7);
-        for i in 0..num_rows {
-            let resolved = get_str_value(raw_batch, "ID_MUNICIPIO", i)
-                .and_then(|m| harmonize_ibge_code(m).ok())
-                .unwrap_or_else(|| "0000000".to_string());
-            mun_builder.append_value(resolved);
-        }
-        let mun_col: ArrayRef = Arc::new(mun_builder.finish());
-
-        // 8. biome_name (BIOMA)
-        let mut biome_builder = StringBuilder::with_capacity(num_rows, num_rows * 10);
-        for i in 0..num_rows {
-            let b = get_str_value(raw_batch, "BIOMA", i).unwrap_or("AMAZONIA");
-            biome_builder.append_value(b);
-        }
-        let biome_col: ArrayRef = Arc::new(biome_builder.finish());
-
-        // 9. fire_radiative_power_mw (FRP)
-        let mut frp_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(frp) = get_float32_value(raw_batch, "FRP", i) {
-                frp_builder.append_value(frp);
-            } else {
-                frp_builder.append_null();
-            }
-        }
-        let frp_col: ArrayRef = Arc::new(frp_builder.finish());
-
-        // 10. estimated_pm25_ug_m3 (estimado a partir do FRP ou lido de PM25)
-        let mut pm_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let pm = get_float32_value(raw_batch, "PM25", i).or_else(|| {
-                let frp = get_float32_value(raw_batch, "FRP", i)?;
-                Some(frp * 0.45) // Fator linear de dispersão de particulado
-            });
-            if let Some(val) = pm {
-                pm_builder.append_value(val);
-            } else {
-                pm_builder.append_null();
-            }
-        }
-        let pm_col: ArrayRef = Arc::new(pm_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, sat_col, ts_col, lat_col, lon_col, h3_col, mun_col, biome_col, frp_col,
-                pm_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+    /// Data e hora da passagem, em UTC.
+    fn timestamp(text: &str) -> Option<i64> {
+        ["%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S"]
+            .iter()
+            .find_map(|format| NaiveDateTime::parse_from_str(text, format).ok())
+            .map(|time| time.and_utc().timestamp())
     }
 }
 
@@ -161,7 +67,7 @@ impl HealthDataSourceSPI for BdQueimadasDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Diária / Satelital",
             spatial_resolution: "Ponto Geográfico (WGS84)",
-            supported_years: 1998..=2026,
+            supported_years: 2003..=2025,
             requires_authentication: false,
         }
     }
@@ -171,9 +77,15 @@ impl HealthDataSourceSPI for BdQueimadasDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let year = params.year;
+        if !self.metadata().supported_years.contains(&params.year) {
+            return Err(PortError::ResourceNotFound(format!(
+                "O INPE publica focos anuais de 2003 a 2025, não de {}",
+                params.year
+            )));
+        }
         Ok(format!(
-            "https://queimadas.dgi.inpe.br/queimadas/dados-abertos/download/?ano={year}&pais=Brasil"
+            "https://dataserver-coids.inpe.br/queimadas/queimadas/focos/csv/anual/Brasil_sat_ref/focos_br_ref_{}.zip",
+            params.year
         ))
     }
 
@@ -182,21 +94,68 @@ impl HealthDataSourceSPI for BdQueimadasDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let uri = self.resolve_locator(params)?;
+        let uf = uf_filter(params)?;
+        let month = month_filter(params);
+        let limit = row_limit(params)?;
+        let schema = self.target_schema();
+        let cities = MunicipalityIndex::fetch(context.transport.as_ref()).await?;
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
-        };
+        let batch = read_remote(context.transport.as_ref(), &uri, move |reader| {
+            let mut table = CsvTable::new(ZipEntry::open(reader)?, b',', TextEncoding::Utf8)?;
+            let id = table.column("FOCO_ID")?;
+            let latitude = table.column("LAT")?;
+            let longitude = table.column("LON")?;
+            let passage = table.column("DATA_PAS")?;
+            let state = table.column("ESTADO")?;
+            let city = table.column("MUNICIPIO")?;
+            let biome = table.column("BIOMA")?;
 
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
-
-        Ok(vec![harmonized])
+            let mut writer = BatchWriter::new(schema)?;
+            while writer.rows() < limit && table.advance()? {
+                let municipality = table
+                    .text(state)
+                    .zip(table.text(city))
+                    .and_then(|(state, name)| cities.code(&state, &name));
+                // O estado vem por extenso; sem município reconhecido, compara pelo nome
+                if let Some((sigla, _)) = uf
+                    && !table
+                        .text(state)
+                        .is_some_and(|name| cities.same_state(sigla, &name))
+                {
+                    continue;
+                }
+                let passage = table.text(passage);
+                if let Some(month) = &month {
+                    let found: Option<String> = passage
+                        .as_deref()
+                        .map(|text| text.chars().filter(char::is_ascii_digit).take(6).collect());
+                    if found.as_ref() != Some(month) {
+                        continue;
+                    }
+                }
+                let (lat, lon) = (table.number(latitude), table.number(longitude));
+                let h3 = lat
+                    .zip(lon)
+                    .and_then(|(lat, lon)| coord_to_h3_index(lat, lon, 8).ok());
+                writer.push([
+                    table.text(id).into(),
+                    REFERENCE_SATELLITE.into(),
+                    passage
+                        .and_then(|text| Self::timestamp(&text))
+                        .map_or(Cell::Null, Cell::Seconds),
+                    lat.into(),
+                    lon.into(),
+                    h3.map_or(Cell::Null, Cell::Index),
+                    municipality.into(),
+                    table.text(biome).into(),
+                    Cell::Null,
+                    Cell::Null,
+                ])?;
+            }
+            writer.finish()
+        })
+        .await?;
+        Ok(vec![batch])
     }
 }

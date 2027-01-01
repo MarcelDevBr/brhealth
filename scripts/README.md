@@ -19,7 +19,7 @@ O BRHealth oferece três formas equivalentes e independentes de executar os test
 
 ## 1. Execução Completa da Suíte de Testes
 
-Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule / DLPack), doc-tests matemáticos, testes granulares das 26 fontes e testes da CLI binária.
+Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule / DLPack), doc-tests matemáticos, testes granulares das 27 fontes e testes da CLI binária.
 
 ```bash
 # Universal (Linux, macOS, Windows)
@@ -36,7 +36,7 @@ python3 scripts/run_all_tests.py
 
 ## Status das Fontes (rede real)
 
-Baixa e decodifica uma amostra de cada fonte e mostra `OK`, `SUSPEITA`, `VAZIA` ou `ERRO`. Sai com código 1 se alguma não estiver `OK`, o que permite agendar no CI. `OK` não garante que os valores estejam corretos.
+Baixa e decodifica uma amostra de cada fonte e mostra `OK`, `SUSPEITA`, `VAZIA`, `ERRO` ou `CADASTRO` (a fonte exige um cadastro seu, como o IHME). Sai com código 1 se alguma falhar, o que permite agendar no CI. `OK` não garante que os valores estejam corretos.
 
 ```bash
 python3 scripts/check_sources.py            # todas as fontes
@@ -72,15 +72,15 @@ cargo run -p brhealth-cli -- clean-cache --cargo
 
 ---
 
-## 3. Testes Granulares por Fonte de Dados (26 Fontes Oficiais)
+## 3. Testes Granulares por Fonte de Dados (27 Fontes Oficiais)
 
-Permite testar de forma isolada, por grupo ou exaustiva cada uma das **26 fontes oficiais** suportadas pelo motor analítico BRHealth (DATASUS, IBGE, MDS, órgãos ambientais e fontes globais/supranacionais).
+Permite testar de forma isolada, por grupo ou exaustiva cada uma das **27 fontes oficiais** suportadas pelo motor analítico BRHealth (DATASUS, IBGE, MDS, órgãos ambientais e fontes globais/supranacionais).
 
 ```bash
 # Universal (Linux, macOS, Windows)
-python3 scripts/test_sources.py --list               # Listar todas as 26 fontes
-python3 scripts/test_sources.py --all                # Testar todas as 26 fontes
-python3 scripts/test_sources.py --pack brasil        # Testar 20 fontes nacionais
+python3 scripts/test_sources.py --list               # Listar todas as 27 fontes
+python3 scripts/test_sources.py --all                # Testar todas as 27 fontes
+python3 scripts/test_sources.py --pack brasil        # Testar 21 fontes nacionais
 python3 scripts/test_sources.py --pack global        # Testar 6 fontes globais
 python3 scripts/test_sources.py datasus.sim          # Testar fonte individual SIM
 python3 scripts/test_sources.py ibge.censo           # Testar fonte individual Censo
@@ -99,7 +99,7 @@ python3 scripts/test_sources.py copernicus_era5      # Testar fonte individual E
 # Nativamente via Cargo (Qualquer OS)
 cargo test --test test_each_source test_source_datasus_sim
 cargo test --test test_each_source test_source_ibge_censo
-cargo test --test test_each_source test_source_global_copernicus_era5
+cargo test --test test_real_excerpts test_source_global_copernicus_era5
 ```
 
 ---
@@ -107,4 +107,4 @@ cargo test --test test_each_source test_source_global_copernicus_era5
 ## Licença e Direitos Autorais
 
 Todos os scripts são licenciados sob a **GNU Affero General Public License v3 (AGPLv3)**.  
-*Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*
+*Copyright (c) 2024-2027 Marcel <MarcelDevBr> and BRHealth Contributors.*

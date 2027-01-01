@@ -11,7 +11,7 @@ use arrow::array::{
 };
 use arrow::datatypes::DataType;
 use arrow::record_batch::RecordBatch;
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate, TimeDelta};
 use std::sync::Arc;
 
 use crate::domain::schema::default_values::DEFAULT_IBGE_MUNICIPALITY;
@@ -61,7 +61,42 @@ pub fn parse_datasus_date(text: &str) -> Option<i32> {
         6 => build(&text[..4], &text[4..], "01"),
         _ => None,
     }?;
+    days_since_epoch(date)
+}
+
+fn days_since_epoch(date: NaiveDate) -> Option<i32> {
     i32::try_from((date - NaiveDate::default()).num_days()).ok()
+}
+
+/// Data no formato DD/MM/AAAA ou DD/MM/AA, em dias desde 1970-01-01.
+#[must_use]
+pub fn parse_slash_date(text: &str) -> Option<i32> {
+    let text = text.trim();
+    let format = if text.len() == 8 {
+        "%d/%m/%y"
+    } else {
+        "%d/%m/%Y"
+    };
+    NaiveDate::parse_from_str(text, format)
+        .ok()
+        .and_then(days_since_epoch)
+}
+
+/// Mês (1 a 12) de uma data em dias desde 1970-01-01.
+#[must_use]
+pub fn month_of(days: i32) -> Option<u32> {
+    NaiveDate::default()
+        .checked_add_signed(TimeDelta::days(i64::from(days)))
+        .map(|date| date.month())
+}
+
+/// Data no formato AAAA-MM-DD ou AAAA/MM/DD, com ou sem hora depois, em dias desde 1970-01-01.
+#[must_use]
+pub fn parse_iso_date(text: &str) -> Option<i32> {
+    let day = text.trim().get(..10)?.replace('/', "-");
+    NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+        .ok()
+        .and_then(days_since_epoch)
 }
 
 /// Extrai com segurança um valor numérico de ponto flutuante `f64` do `RecordBatch`.
@@ -83,12 +118,6 @@ pub fn get_float64_value(batch: &RecordBatch, col_name: &str, row: usize) -> Opt
     } else {
         None
     }
-}
-
-/// Extrai com segurança um valor `f32` de uma coluna do `RecordBatch`.
-#[inline]
-pub fn get_float32_value(batch: &RecordBatch, col_name: &str, row: usize) -> Option<f32> {
-    get_float64_value(batch, col_name, row).map(|v| v as f32)
 }
 
 /// Extrai com segurança um valor `u32` de uma coluna do `RecordBatch`.
@@ -461,6 +490,19 @@ mod tests {
     fn day(y: i32, m: u32, d: u32) -> Option<i32> {
         let date = NaiveDate::from_ymd_opt(y, m, d)?;
         i32::try_from((date - NaiveDate::default()).num_days()).ok()
+    }
+
+    #[test]
+    fn test_slash_and_iso_dates() {
+        // 2022-01-20
+        for text in ["20/01/2022", "20/01/22"] {
+            assert_eq!(parse_slash_date(text), Some(19012), "{text}");
+        }
+        for text in ["2022-01-20", "2022/01/20 00:00:00.000"] {
+            assert_eq!(parse_iso_date(text), Some(19012), "{text}");
+        }
+        assert_eq!(parse_slash_date("31/02/2022"), None);
+        assert_eq!(parse_iso_date("2022"), None);
     }
 
     #[test]

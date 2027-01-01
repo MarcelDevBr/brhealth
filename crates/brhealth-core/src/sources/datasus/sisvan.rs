@@ -2,20 +2,16 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Sistema de Vigilância Alimentar e Nutricional (SISVAN - DATASUS / SAPS).
+//! Adaptador SPI do SISVAN (Sistema de Vigilância Alimentar e Nutricional).
+//!
+//! Microdados nacionais de estado nutricional, um ZIP por ano com 1 a 4,6 GB.
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, Float32Builder};
-use arrow::datatypes::{DataType, Schema};
+use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use super::helpers::{
-    build_date32_opt_col, build_null_col, build_record_id_col, build_sex_col, build_u16_col,
-    get_float32_value, get_str_value,
-};
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -23,12 +19,27 @@ use crate::domain::source_spi::{
     SourceMetadata,
 };
 use crate::domain::transforms::ibge::harmonize_ibge_code;
+use crate::sources::datasus::helpers::parse_slash_date;
+use crate::sources::tabular::{
+    BatchWriter, Cell, CsvTable, TextEncoding, ZipEntry, month_filter, read_remote, row_limit,
+    uf_filter,
+};
 
-/// Adaptador SPI para o SISVAN (Nutrição e Antropometria) do Ministério da Saúde.
+/// Classificações por fase da vida. No máximo uma vem preenchida por pessoa.
+const CLASSIFICATIONS: [&str; 5] = [
+    "CO_ESTADO_NUTRI_ADULTO",
+    "CO_ESTADO_NUTRI_IDOSO",
+    "CO_ESTADO_NUTRI_IMC_SEMGEST",
+    "CRI. IMC X IDADE",
+    "ADO. IMC X IDADE",
+];
+
+/// Adaptador SPI para os acompanhamentos nutricionais do SISVAN.
+///
+/// O arquivo é nacional: mesmo filtrando por UF ou mês, o ano inteiro é baixado.
+/// A idade vem em anos completos; `age_months` fica nulo.
 #[derive(Debug, Default, Clone)]
 pub struct SisvanDataSource;
-
-use crate::domain::schema::default_values::{DEFAULT_IBGE_MUNICIPALITY, PREFIX_NUTRI};
 
 impl SisvanDataSource {
     /// Cria uma nova instância de `SisvanDataSource`.
@@ -37,99 +48,9 @@ impl SisvanDataSource {
         Self
     }
 
-    /// Harmoniza o `RecordBatch` para o schema canônico de vigilância nutricional.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_nutritional_surveillance_schema();
-
-        let id_col = build_record_id_col(raw_batch, "ID_ACOMP", PREFIX_NUTRI, num_rows);
-        let dt_col = build_date32_opt_col(raw_batch, "DT_ACOMP", num_rows);
-
-        // patient_municipality (CO_MUNICIPIO_IBGE)
-        let mun_col: ArrayRef = {
-            let mut mun_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 7);
-            for i in 0..num_rows {
-                let resolved = get_str_value(raw_batch, "CO_MUNICIPIO_IBGE", i)
-                    .or_else(|| get_str_value(raw_batch, "CODMUNRES", i))
-                    .and_then(|m| harmonize_ibge_code(m).ok())
-                    .unwrap_or_else(|| DEFAULT_IBGE_MUNICIPALITY.to_string());
-                mun_builder.append_value(resolved);
-            }
-            Arc::new(mun_builder.finish())
-        };
-
-        let h3_col = build_null_col(&DataType::UInt64, num_rows);
-        let age_col = build_u16_col(raw_batch, "NU_IDADE_MESES", 0, num_rows);
-        let sex_col = build_sex_col(raw_batch, "SG_SEXO", num_rows);
-
-        // weight_kg (NU_PESO)
-        let wt_col: ArrayRef = {
-            let mut wt_builder = Float32Builder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let w = get_float32_value(raw_batch, "NU_PESO", i).unwrap_or(0.0);
-                wt_builder.append_value(w);
-            }
-            Arc::new(wt_builder.finish())
-        };
-
-        // height_cm (NU_ALTURA)
-        let ht_col: ArrayRef = {
-            let mut ht_builder = Float32Builder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let h = get_float32_value(raw_batch, "NU_ALTURA", i).unwrap_or(0.0);
-                ht_builder.append_value(h);
-            }
-            Arc::new(ht_builder.finish())
-        };
-
-        // bmi (calculado ou extraído de NU_IMC)
-        let bmi_col: ArrayRef = {
-            let mut bmi_builder = Float32Builder::with_capacity(num_rows);
-            for i in 0..num_rows {
-                let bmi = get_float32_value(raw_batch, "NU_IMC", i).or_else(|| {
-                    let w = get_float32_value(raw_batch, "NU_PESO", i)?;
-                    let h_cm = get_float32_value(raw_batch, "NU_ALTURA", i)?;
-                    if h_cm > 0.0 {
-                        let h_m = h_cm / 100.0;
-                        Some(w / (h_m * h_m))
-                    } else {
-                        None
-                    }
-                });
-                if let Some(b) = bmi {
-                    bmi_builder.append_value(b);
-                } else {
-                    bmi_builder.append_null();
-                }
-            }
-            Arc::new(bmi_builder.finish())
-        };
-
-        // who_growth_classification (DS_FAIXA_IMC ou CLAS_ESTADO_NUTRICIONAL)
-        let class_col: ArrayRef = {
-            let mut class_builder =
-                arrow::array::StringBuilder::with_capacity(num_rows, num_rows * 16);
-            for i in 0..num_rows {
-                if let Some(c) = get_str_value(raw_batch, "DS_FAIXA_IMC", i)
-                    .or_else(|| get_str_value(raw_batch, "CLAS_ESTADO_NUTRICIONAL", i))
-                {
-                    class_builder.append_value(c);
-                } else {
-                    class_builder.append_null();
-                }
-            }
-            Arc::new(class_builder.finish())
-        };
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, dt_col, mun_col, h3_col, age_col, sex_col, wt_col, ht_col, bmi_col,
-                class_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+    /// Altura em centímetros. Parte dos registros traz o valor em metros.
+    fn height_cm(value: f64) -> f64 {
+        if value < 3.0 { value * 100.0 } else { value }
     }
 }
 
@@ -146,7 +67,7 @@ impl HealthDataSourceSPI for SisvanDataSource {
             category: SourceCategory::SocioDemographic,
             temporal_resolution: "Mensal / Anual",
             spatial_resolution: "Município / UBS (IBGE)",
-            supported_years: 2008..=2026,
+            supported_years: 2008..=2023,
             requires_authentication: false,
         }
     }
@@ -156,12 +77,15 @@ impl HealthDataSourceSPI for SisvanDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let year = params.year;
-        let filename = format!("VAN_{}_{}.dbc", uf.to_uppercase(), year);
-
+        if !self.metadata().supported_years.contains(&params.year) {
+            return Err(PortError::ResourceNotFound(format!(
+                "O SISVAN publica microdados de 2008 a 2023, não de {}",
+                params.year
+            )));
+        }
         Ok(format!(
-            "ftp://ftp.datasus.gov.br/dissemin/publicos/SISVAN/DADOS/{filename}"
+            "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SISVAN/estado_nutricional/sisvan_estado_nutricional_{}.zip",
+            params.year
         ))
     }
 
@@ -170,14 +94,72 @@ impl HealthDataSourceSPI for SisvanDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
-        let dbf_bytes = context.decompressor.decompress(&raw_bytes)?;
+        let uri = self.resolve_locator(params)?;
+        let uf = uf_filter(params)?;
+        let month = month_filter(params);
+        let limit = row_limit(params)?;
+        let schema = self.target_schema();
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = decoder.decode_to_record_batch(&dbf_bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
+        let batch = read_remote(context.transport.as_ref(), &uri, move |reader| {
+            let mut table = CsvTable::new(ZipEntry::open(reader)?, b';', TextEncoding::Latin1)?;
+            let id = table.column("CO_ACOMPANHAMENTO")?;
+            let date = table.column("DT_ACOMPANHAMENTO")?;
+            let period = table.column("NU_COMPETENCIA")?;
+            let city = table.column("CO_MUNICIPIO_IBGE")?;
+            let state = table.column("SG_UF")?;
+            let age = table.column("NU_IDADE_ANO")?;
+            let sex = table.column("SG_SEXO")?;
+            let weight = table.column("NU_PESO")?;
+            let height = table.column("NU_ALTURA")?;
+            let bmi = table.column("DS_IMC")?;
+            let classes = CLASSIFICATIONS
+                .iter()
+                .map(|name| table.column(name))
+                .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(vec![harmonized])
+            let mut writer = BatchWriter::new(schema)?;
+            while writer.rows() < limit && table.advance()? {
+                if uf.is_some_and(|(sigla, _)| !table.equals(state, sigla))
+                    || month.as_ref().is_some_and(|m| !table.equals(period, m))
+                {
+                    continue;
+                }
+                let class = classes.iter().find_map(|&column| table.text(column));
+                writer.push([
+                    table.text(id).into(),
+                    table
+                        .text(date)
+                        .and_then(|d| parse_slash_date(&d))
+                        .map_or(Cell::Null, Cell::Days),
+                    table
+                        .text(city)
+                        .and_then(|code| harmonize_ibge_code(&code).ok())
+                        .into(),
+                    Cell::Null,
+                    Cell::Null,
+                    table.text(sex).into(),
+                    table.number(weight).into(),
+                    table.number(height).map(Self::height_cm).into(),
+                    table.number(bmi).into(),
+                    class.into(),
+                    table.number(age).into(),
+                    table.text(period).into(),
+                ])?;
+            }
+            writer.finish()
+        })
+        .await?;
+        Ok(vec![batch])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_height_in_meters_or_centimeters() {
+        assert_eq!(SisvanDataSource::height_cm(1.6), 160.0);
+        assert_eq!(SisvanDataSource::height_cm(48.0), 48.0);
     }
 }

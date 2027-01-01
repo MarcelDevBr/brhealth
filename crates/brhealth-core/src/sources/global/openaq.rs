@@ -2,30 +2,53 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI da Rede Global de Monitoramento da Qualidade do Ar (OpenAQ).
+//! Adaptador SPI da qualidade do ar medida em estações (OpenAQ).
+//!
+//! Lê o arquivo público da OpenAQ na AWS, que dispensa a chave exigida pela API.
 
 use std::sync::Arc;
 
-use arrow::array::{
-    Array, ArrayRef, Float32Builder, Float64Builder, Int64Array, StringArray, StringBuilder,
-    TimestampSecondBuilder, UInt64Builder,
-};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
-use chrono::DateTime;
 
-use crate::decoders::json::JsonOdataDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMaturity, SourceMetadata,
 };
-use crate::domain::spatial::coord_to_h3_index;
-use crate::sources::datasus::helpers::{get_float32_value, get_float64_value, get_str_value};
+use std::io::Read;
 
-/// Adaptador SPI para a plataforma OpenAQ (Qualidade do Ar Global).
+use chrono::DateTime;
+use flate2::read::MultiGzDecoder;
+use tokio::task::JoinSet;
+
+use crate::domain::source_spi::with_source_uri;
+use crate::domain::spatial::h3::coord_to_h3_index;
+use crate::sources::tabular::{BatchWriter, Cell, CsvTable, TextEncoding, row_limit, uf_filter};
+
+const ARCHIVE: &str = "https://openaq-data-archive.s3.amazonaws.com";
+
+/// Estações da CETESB na OpenAQ, localizadas em janeiro de 2027 a partir do próprio arquivo.
+const CETESB_STATIONS: [u32; 56] = [
+    5220, 5222, 5231, 5233, 5239, 5243, 5252, 5254, 5255, 5256, 5257, 5258, 5259, 5260, 5261, 5262,
+    5263, 5264, 5265, 5266, 5267, 5268, 5269, 5270, 5271, 5272, 5273, 5274, 5275, 5276, 5277, 5278,
+    5279, 5280, 5281, 5282, 5283, 5284, 5285, 5286, 5288, 5289, 5290, 5291, 5293, 5295, 5296, 5297,
+    5298, 5299, 5300, 5301, 5302, 5303, 5304, 5305,
+];
+
+/// Downloads simultâneos: os arquivos são pequenos e numerosos.
+const PARALLEL_DOWNLOADS: usize = 16;
+
+/// Adaptador SPI para as medições horárias de poluentes da OpenAQ.
+///
+/// O arquivo público é organizado por estação, sem índice por país. Sem filtro, usa as estações da
+/// CETESB no estado de São Paulo; com o filtro `location_id` (um ou mais números, separados por
+/// vírgula), usa estações de qualquer lugar. Outras UFs exigem esse filtro.
+///
+/// Há um arquivo por estação e dia, e por isso é preciso informar o mês. O valor só é preenchido
+/// quando a origem já está em µg/m³.
 #[derive(Debug, Default, Clone)]
 pub struct OpenAqDataSource;
 
@@ -36,146 +59,113 @@ impl OpenAqDataSource {
         Self
     }
 
-    fn normalize_country_iso3(raw: &str) -> String {
-        match raw.trim().to_uppercase().as_str() {
-            "BR" => "BRA".to_string(),
-            "US" => "USA".to_string(),
-            "GB" | "UK" => "GBR".to_string(),
-            "AR" => "ARG".to_string(),
-            "CL" => "CHL".to_string(),
-            "CO" => "COL".to_string(),
-            "MX" => "MEX".to_string(),
-            "PT" => "PRT".to_string(),
-            "ES" => "ESP".to_string(),
-            "FR" => "FRA".to_string(),
-            "DE" => "DEU".to_string(),
-            other => other.to_string(),
+    fn stations(params: &DataQueryParams) -> Result<Vec<u32>, PortError> {
+        if let Some(list) = params.extra_filters.get("location_id") {
+            return list
+                .split(',')
+                .map(|id| {
+                    id.trim().parse().map_err(|_| {
+                        PortError::ValidationError(format!("'location_id' inválido: '{id}'"))
+                    })
+                })
+                .collect();
+        }
+        match uf_filter(params)? {
+            None | Some(("SP", _)) => Ok(CETESB_STATIONS.to_vec()),
+            Some((uf, _)) => Err(PortError::ValidationError(format!(
+                "Sem lista de estações da OpenAQ para {uf}: informe o filtro 'location_id'"
+            ))),
         }
     }
 
-    fn get_string_or_int(batch: &RecordBatch, col_name: &str, row: usize) -> Option<String> {
-        let idx = batch.schema().index_of(col_name).ok()?;
-        let col = batch.column(idx);
-        if let Some(s) = col.as_any().downcast_ref::<StringArray>() {
-            s.is_valid(row).then(|| s.value(row).trim().to_string())
-        } else if let Some(n) = col.as_any().downcast_ref::<Int64Array>() {
-            n.is_valid(row).then(|| n.value(row).to_string())
-        } else {
-            None
-        }
+    fn listing_uri(station: u32, year: u16, month: u8) -> String {
+        format!(
+            "{ARCHIVE}/?list-type=2&prefix=records/csv.gz/locationid={station}/year={year}/month={month:02}/"
+        )
     }
 
-    /// Harmoniza o lote OpenAQ (`{"results": [...]}`) para o schema canônico de qualidade do ar.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_openaq_schema();
+    /// Nomes dos arquivos na listagem XML do S3.
+    fn keys(listing: &[u8]) -> Vec<String> {
+        String::from_utf8_lossy(listing)
+            .split("<Key>")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("</Key>"))
+            .map(|(key, _)| key.to_string())
+            .collect()
+    }
 
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 16);
-        let mut loc_builder = StringBuilder::with_capacity(num_rows, num_rows * 24);
-        let mut country_builder = StringBuilder::with_capacity(num_rows, num_rows * 3);
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        let mut ts_builder = TimestampSecondBuilder::with_capacity(num_rows);
-        let mut pol_builder = StringBuilder::with_capacity(num_rows, num_rows * 6);
-        let mut val_builder = Float32Builder::with_capacity(num_rows);
-        let mut lat_builder = Float64Builder::with_capacity(num_rows);
-        let mut lon_builder = Float64Builder::with_capacity(num_rows);
-
-        for i in 0..num_rows {
-            let id = Self::get_string_or_int(raw_batch, "measurement_id", i)
-                .or_else(|| Self::get_string_or_int(raw_batch, "id", i))
-                .or_else(|| Self::get_string_or_int(raw_batch, "locationId", i))
-                .unwrap_or_else(|| format!("OPENAQ_{i}"));
-            id_builder.append_value(id);
-
-            let location = get_str_value(raw_batch, "location", i)
-                .or_else(|| get_str_value(raw_batch, "location_name", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'location' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            loc_builder.append_value(location);
-
-            let country_raw = get_str_value(raw_batch, "country", i)
-                .or_else(|| get_str_value(raw_batch, "country_iso3", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'country' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            country_builder.append_value(Self::normalize_country_iso3(country_raw));
-
-            let ts_str = get_str_value(raw_batch, "date.utc", i)
-                .or_else(|| get_str_value(raw_batch, "datetime", i))
-                .or_else(|| get_str_value(raw_batch, "timestamp_utc", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória de timestamp ('date.utc') ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            let parsed_ts = DateTime::parse_from_rfc3339(ts_str).map_err(|e| {
-                PortError::TabularDecodeError(format!(
-                    "Timestamp RFC3339 inválido '{ts_str}' na linha {i} do OpenAQ: {e}"
-                ))
-            })?;
-            ts_builder.append_value(parsed_ts.timestamp());
-
-            let pollutant = get_str_value(raw_batch, "parameter", i)
-                .or_else(|| get_str_value(raw_batch, "pollutant", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'parameter' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            pol_builder.append_value(pollutant);
-
-            let value = get_float32_value(raw_batch, "value", i)
-                .or_else(|| get_float32_value(raw_batch, "value_micrograms_m3", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'value' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            val_builder.append_value(value);
-
-            let lat = get_float64_value(raw_batch, "coordinates.latitude", i)
-                .or_else(|| get_float64_value(raw_batch, "latitude", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'coordinates.latitude' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            let lon = get_float64_value(raw_batch, "coordinates.longitude", i)
-                .or_else(|| get_float64_value(raw_batch, "longitude", i))
-                .ok_or_else(|| {
-                    PortError::TabularDecodeError(format!(
-                        "Coluna obrigatória 'coordinates.longitude' ausente na linha {i} do OpenAQ"
-                    ))
-                })?;
-            lat_builder.append_value(lat);
-            lon_builder.append_value(lon);
-
-            if let Ok(h3) = coord_to_h3_index(lat, lon, 8) {
-                h3_builder.append_value(h3);
-            } else {
-                h3_builder.append_null();
+    /// Baixa tudo em paralelo, na ordem pedida.
+    async fn fetch_all(
+        context: &SourceExecutionContext,
+        uris: Vec<String>,
+    ) -> Result<Vec<Vec<u8>>, PortError> {
+        let mut results = vec![Vec::new(); uris.len()];
+        let mut pending = uris.into_iter().enumerate();
+        let mut tasks = JoinSet::new();
+        loop {
+            while tasks.len() < PARALLEL_DOWNLOADS
+                && let Some((i, uri)) = pending.next()
+            {
+                let transport = context.transport.clone();
+                tasks.spawn(async move { (i, transport.fetch_bytes(&uri).await) });
             }
+            let Some(done) = tasks.join_next().await else {
+                return Ok(results);
+            };
+            let (i, bytes) = done.map_err(|e| PortError::TransportError(e.to_string()))?;
+            results[i] = bytes?;
         }
+    }
 
-        let cols: Vec<ArrayRef> = vec![
-            Arc::new(id_builder.finish()),
-            Arc::new(loc_builder.finish()),
-            Arc::new(country_builder.finish()),
-            Arc::new(h3_builder.finish()),
-            Arc::new(ts_builder.finish().with_timezone("UTC")),
-            Arc::new(pol_builder.finish()),
-            Arc::new(val_builder.finish()),
-            Arc::new(lat_builder.finish()),
-            Arc::new(lon_builder.finish()),
-        ];
-
-        RecordBatch::try_new(target_schema, cols)
-            .map_err(|e| PortError::TransformationError(e.to_string()))
+    fn read_day(
+        compressed: &[u8],
+        limit: usize,
+        writer: &mut BatchWriter,
+    ) -> Result<(), PortError> {
+        let mut content = Vec::new();
+        MultiGzDecoder::new(compressed)
+            .read_to_end(&mut content)
+            .map_err(|e| PortError::DecompressionError(format!("Arquivo da OpenAQ: {e}")))?;
+        let mut table = CsvTable::new(content.as_slice(), b',', TextEncoding::Utf8)?;
+        let location = table.column("LOCATION")?;
+        let sensor = table.column("SENSORS_ID")?;
+        let time = table.column("DATETIME")?;
+        let latitude = table.column("LAT")?;
+        let longitude = table.column("LON")?;
+        let parameter = table.column("PARAMETER")?;
+        let units = table.column("UNITS")?;
+        let value = table.column("VALUE")?;
+        while writer.rows() < limit && table.advance()? {
+            let seconds = table
+                .text(time)
+                .and_then(|text| DateTime::parse_from_rfc3339(&text).ok())
+                .map(|time| time.timestamp());
+            let id = table
+                .text(sensor)
+                .zip(seconds)
+                .map(|(sensor, seconds)| format!("{sensor}_{seconds}"));
+            let (lat, lon) = (table.number(latitude), table.number(longitude));
+            let h3 = lat
+                .zip(lon)
+                .and_then(|(lat, lon)| coord_to_h3_index(lat, lon, 8).ok());
+            let micrograms = matches!(table.text(units).as_deref(), Some("µg/m³" | "μg/m³"));
+            writer.push([
+                id.into(),
+                table.text(location).into(),
+                Cell::Null,
+                h3.map_or(Cell::Null, Cell::Index),
+                seconds.map_or(Cell::Null, Cell::Seconds),
+                table.text(parameter).into(),
+                // Valor negativo é defeito do sensor
+                table
+                    .number(value)
+                    .filter(|&value| micrograms && value >= 0.0)
+                    .into(),
+                lat.into(),
+                lon.into(),
+            ])?;
+        }
+        Ok(())
     }
 }
 
@@ -204,14 +194,14 @@ impl HealthDataSourceSPI for OpenAqDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let country = match &params.scope {
-            GeographicScope::National { iso_3166_alpha3 } => iso_3166_alpha3.as_str(),
-            _ => "BRA",
-        };
-        Ok(format!(
-            "https://api.openaq.org/v2/measurements?country={country}&year={}",
-            params.year
-        ))
+        let month = params.month.ok_or_else(|| {
+            PortError::ValidationError("A OpenAQ tem um arquivo por dia: informe o mês".into())
+        })?;
+        let stations = Self::stations(params)?;
+        let first = stations
+            .first()
+            .ok_or_else(|| PortError::ValidationError("Nenhuma estação em 'location_id'".into()))?;
+        Ok(Self::listing_uri(*first, params.year, month))
     }
 
     async fn fetch_and_decode(
@@ -220,12 +210,33 @@ impl HealthDataSourceSPI for OpenAqDataSource {
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
         let uri = self.resolve_locator(params)?;
-        let bytes = context.transport.fetch_bytes(&uri).await?;
-
-        let decoder = JsonOdataDecoder::new();
-        let raw_batch = decoder.decode_to_record_batch(&bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
-
-        Ok(vec![harmonized])
+        let month = params.month.unwrap_or(1);
+        let limit = row_limit(params)?;
+        let listings = Self::stations(params)?
+            .into_iter()
+            .map(|station| Self::listing_uri(station, params.year, month))
+            .collect();
+        let files: Vec<String> = Self::fetch_all(context, listings)
+            .await?
+            .iter()
+            .flat_map(|listing| Self::keys(listing))
+            .map(|key| format!("{ARCHIVE}/{key}"))
+            .collect();
+        if files.is_empty() {
+            return Err(PortError::ResourceNotFound(format!(
+                "A OpenAQ não tem medições dessas estações em {month:02}/{}",
+                params.year
+            )));
+        }
+        let mut writer = BatchWriter::new(self.target_schema())?;
+        for group in files.chunks(PARALLEL_DOWNLOADS * 4) {
+            if writer.rows() >= limit {
+                break;
+            }
+            for day in Self::fetch_all(context, group.to_vec()).await? {
+                Self::read_day(&day, limit, &mut writer)?;
+            }
+        }
+        Ok(vec![with_source_uri(writer.finish()?, &uri)?])
     }
 }

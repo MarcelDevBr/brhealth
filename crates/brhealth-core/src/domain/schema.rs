@@ -162,45 +162,53 @@ impl CanonicalSchemas {
     /// Schema Canônico para Vigilância Alimentar e Nutricional (SISVAN)
     pub fn canonical_nutritional_surveillance_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("assessment_id", DataType::Utf8, false),
+            Field::new("assessment_id", DataType::Utf8, true),
             Field::new("assessment_date", DataType::Date32, true),
-            Field::new("patient_municipality", DataType::Utf8, false),
+            Field::new("patient_municipality", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("age_months", DataType::UInt16, false),
-            Field::new("sex", DataType::Utf8, false),
-            Field::new("weight_kg", DataType::Float32, false),
-            Field::new("height_cm", DataType::Float32, false),
+            Field::new("age_months", DataType::UInt16, true),
+            Field::new("sex", DataType::Utf8, true),
+            Field::new("weight_kg", DataType::Float32, true),
+            Field::new("height_cm", DataType::Float32, true),
             Field::new("bmi", DataType::Float32, true),
             Field::new("who_growth_classification", DataType::Utf8, true),
+            // O SISVAN publica a idade em anos; meses só quando a origem informar.
+            Field::new("age_years", DataType::UInt8, true),
+            Field::new("reference_period", DataType::Utf8, true),
         ]))
     }
 
     /// Schema Canônico para Rastreamento e Diagnóstico de Câncer (SISCAN / SISCOLO / SISMAMA)
     pub fn canonical_cancer_screening_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("exam_id", DataType::Utf8, false),
+            Field::new("exam_id", DataType::Utf8, true),
             Field::new("cancer_type", DataType::Utf8, false), // "CERVICAL" ou "BREAST"
-            Field::new("exam_date", DataType::Date32, false),
-            Field::new("patient_municipality", DataType::Utf8, false),
-            Field::new("patient_age_years", DataType::UInt8, false),
+            Field::new("exam_date", DataType::Date32, true),
+            Field::new("patient_municipality", DataType::Utf8, true),
+            Field::new("patient_age_years", DataType::UInt8, true),
             Field::new("clinical_indication", DataType::Utf8, true),
-            Field::new("diagnostic_result", DataType::Utf8, false),
-            Field::new("biopsy_recommended", DataType::Boolean, false),
+            Field::new("diagnostic_result", DataType::Utf8, true),
+            Field::new("biopsy_recommended", DataType::Boolean, true),
+            Field::new("competence_year_month", DataType::Utf8, true),
+            Field::new("exam_type", DataType::Utf8, true),
         ]))
     }
 
     /// Schema Canônico para Banco de Preços em Saúde e Fármacos (BPS / CMED)
     pub fn canonical_drug_price_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("purchase_id", DataType::Utf8, false),
-            Field::new("procurement_date", DataType::Date32, false),
-            Field::new("buyer_jurisdiction", DataType::Utf8, false),
-            Field::new("active_ingredient", DataType::Utf8, false),
+            Field::new("purchase_id", DataType::Utf8, true),
+            Field::new("procurement_date", DataType::Date32, true),
+            Field::new("buyer_jurisdiction", DataType::Utf8, true),
+            Field::new("active_ingredient", DataType::Utf8, true),
             Field::new("atc_code", DataType::Utf8, true),
-            Field::new("dosage_form", DataType::Utf8, false),
-            Field::new("quantity_purchased", DataType::UInt32, false),
-            Field::new("unit_price_brl", DataType::Float64, false),
-            Field::new("total_price_brl", DataType::Float64, false),
+            Field::new("dosage_form", DataType::Utf8, true),
+            Field::new("quantity_purchased", DataType::UInt32, true),
+            Field::new("unit_price_brl", DataType::Float64, true),
+            Field::new("total_price_brl", DataType::Float64, true),
+            Field::new("catmat_code", DataType::Utf8, true),
+            Field::new("supply_unit", DataType::Utf8, true),
+            Field::new("buyer_name", DataType::Utf8, true),
         ]))
     }
 
@@ -226,44 +234,52 @@ impl CanonicalSchemas {
             Field::new("survey_year", DataType::UInt16, false),
             Field::new("survey_quarter", DataType::UInt8, false),
             Field::new("state_code", DataType::Utf8, false),
-            Field::new("sample_weight", DataType::Float64, false),
-            Field::new("head_of_household_sex", DataType::Utf8, false),
+            Field::new("sample_weight", DataType::Float64, true),
+            Field::new("head_of_household_sex", DataType::Utf8, true),
             Field::new("per_capita_household_income", DataType::Float64, true),
-            Field::new("has_private_health_insurance", DataType::Boolean, false),
+            Field::new("has_private_health_insurance", DataType::Boolean, true),
             Field::new("education_level_years", DataType::UInt8, true),
+            // Rendimento habitual de todos os trabalhos. Não inclui aposentadoria nem benefícios.
+            Field::new("per_capita_labor_income", DataType::Float64, true),
         ]))
     }
 
     /// Schema Canônico para Vulnerabilidade Social (CadÚnico / MDS)
     pub fn canonical_social_vulnerability_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("family_id", DataType::Utf8, false),
-            Field::new("municipality_code", DataType::Utf8, false),
+            Field::new("family_id", DataType::Utf8, true),
+            Field::new("municipality_code", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("is_extreme_poverty", DataType::Boolean, false),
-            Field::new("receives_income_transfer", DataType::Boolean, false),
-            Field::new("number_of_family_members", DataType::UInt8, false),
-            Field::new("has_piped_water", DataType::Boolean, false),
-            Field::new("has_sewage_network", DataType::Boolean, false),
-            Field::new("has_electricity", DataType::Boolean, false),
+            Field::new("is_extreme_poverty", DataType::Boolean, true),
+            Field::new("receives_income_transfer", DataType::Boolean, true),
+            Field::new("number_of_family_members", DataType::UInt8, true),
+            Field::new("has_piped_water", DataType::Boolean, true),
+            Field::new("has_sewage_network", DataType::Boolean, true),
+            Field::new("has_electricity", DataType::Boolean, true),
+            Field::new("reference_period", DataType::Utf8, true),
+            // Totais do município no mês: o MDS não publica famílias individualmente.
+            Field::new("registered_families", DataType::UInt32, true),
+            Field::new("registered_people", DataType::UInt32, true),
+            Field::new("families_in_poverty", DataType::UInt32, true),
+            Field::new("low_income_families", DataType::UInt32, true),
         ]))
     }
 
     /// Schema Canônico para Focos de Calor e Fumaça (BDQueimadas / INPE)
     pub fn canonical_wildfire_smoke_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("fire_event_id", DataType::Utf8, false),
-            Field::new("satellite_sensor", DataType::Utf8, false),
+            Field::new("fire_event_id", DataType::Utf8, true),
+            Field::new("satellite_sensor", DataType::Utf8, true),
             Field::new(
                 "detection_timestamp_utc",
                 DataType::Timestamp(TimeUnit::Second, Some("UTC".into())),
-                false,
+                true,
             ),
-            Field::new("latitude", DataType::Float64, false),
-            Field::new("longitude", DataType::Float64, false),
-            Field::new("h3_index_res8", DataType::UInt64, false),
-            Field::new("municipality_code", DataType::Utf8, false),
-            Field::new("biome_name", DataType::Utf8, false),
+            Field::new("latitude", DataType::Float64, true),
+            Field::new("longitude", DataType::Float64, true),
+            Field::new("h3_index_res8", DataType::UInt64, true),
+            Field::new("municipality_code", DataType::Utf8, true),
+            Field::new("biome_name", DataType::Utf8, true),
             Field::new("fire_radiative_power_mw", DataType::Float32, true),
             Field::new("estimated_pm25_ug_m3", DataType::Float32, true),
         ]))
@@ -272,13 +288,13 @@ impl CanonicalSchemas {
     /// Schema Canônico para Vigilância da Qualidade da Água (SISAGUA / SNIS)
     pub fn canonical_water_quality_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("sample_id", DataType::Utf8, false),
-            Field::new("collection_date", DataType::Date32, false),
-            Field::new("municipality_code", DataType::Utf8, false),
-            Field::new("water_supply_system_id", DataType::Utf8, false),
-            Field::new("sampling_point_type", DataType::Utf8, false),
-            Field::new("total_coliforms_detected", DataType::Boolean, false),
-            Field::new("escherichia_coli_detected", DataType::Boolean, false),
+            Field::new("sample_id", DataType::Utf8, true),
+            Field::new("collection_date", DataType::Date32, true),
+            Field::new("municipality_code", DataType::Utf8, true),
+            Field::new("water_supply_system_id", DataType::Utf8, true),
+            Field::new("sampling_point_type", DataType::Utf8, true),
+            Field::new("total_coliforms_detected", DataType::Boolean, true),
+            Field::new("escherichia_coli_detected", DataType::Boolean, true),
             Field::new("free_residual_chlorine_mg_l", DataType::Float32, true),
             Field::new("turbidity_ntu", DataType::Float32, true),
             Field::new("fluoride_mg_l", DataType::Float32, true),
@@ -303,16 +319,18 @@ impl CanonicalSchemas {
     /// Schema Canônico para Carga Global de Doenças (IHME GBD)
     pub fn canonical_global_burden_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("measure_name", DataType::Utf8, false), // "DALYs", "YLDs", "YLLs", "Deaths"
-            Field::new("cause_code", DataType::Utf8, false),
-            Field::new("cause_name", DataType::Utf8, false),
-            Field::new("country_iso3", DataType::Utf8, false),
+            Field::new("measure_name", DataType::Utf8, true), // "DALYs", "YLDs", "YLLs", "Deaths"
+            Field::new("cause_code", DataType::Utf8, true),
+            Field::new("cause_name", DataType::Utf8, true),
+            Field::new("country_iso3", DataType::Utf8, true),
             Field::new("subnational_code", DataType::Utf8, true),
             Field::new("year", DataType::UInt16, false),
-            Field::new("age_group_id", DataType::UInt8, false),
-            Field::new("sex", DataType::Utf8, false),
-            Field::new("metric_value", DataType::Float64, false),
-            Field::new("metric_rate_per_100k", DataType::Float64, false),
+            Field::new("age_group_id", DataType::UInt8, true),
+            Field::new("sex", DataType::Utf8, true),
+            Field::new("metric_value", DataType::Float64, true),
+            Field::new("metric_rate_per_100k", DataType::Float64, true),
+            Field::new("location_name", DataType::Utf8, true),
+            Field::new("age_group_name", DataType::Utf8, true),
         ]))
     }
 
@@ -333,16 +351,20 @@ impl CanonicalSchemas {
     /// Schema Canônico para Vigilância Pan-Americana de Arboviroses (PAHO / PLISA)
     pub fn canonical_panamerican_surveillance_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("report_id", DataType::Utf8, false),
-            Field::new("disease_name", DataType::Utf8, false), // "Dengue", "Chikungunya", "Zika", "Oropouche"
-            Field::new("country_iso3", DataType::Utf8, false),
+            Field::new("report_id", DataType::Utf8, true),
+            Field::new("disease_name", DataType::Utf8, true), // "Dengue", "Chikungunya", "Zika", "Oropouche"
+            Field::new("country_iso3", DataType::Utf8, true),
             Field::new("subnational_iso", DataType::Utf8, true),
             Field::new("epidemiological_year", DataType::UInt16, false),
-            Field::new("epidemiological_week", DataType::UInt8, false),
-            Field::new("suspected_cases", DataType::UInt32, false),
-            Field::new("confirmed_cases", DataType::UInt32, false),
-            Field::new("severe_cases", DataType::UInt32, false),
-            Field::new("deaths", DataType::UInt32, false),
+            Field::new("epidemiological_week", DataType::UInt8, true),
+            Field::new("suspected_cases", DataType::UInt32, true),
+            Field::new("confirmed_cases", DataType::UInt32, true),
+            Field::new("severe_cases", DataType::UInt32, true),
+            Field::new("deaths", DataType::UInt32, true),
+            // Total sem classificação. A semana fica nula quando o país só publica mês ou ano.
+            Field::new("total_cases", DataType::UInt32, true),
+            Field::new("period_start", DataType::Date32, true),
+            Field::new("period_end", DataType::Date32, true),
         ]))
     }
 
@@ -350,56 +372,60 @@ impl CanonicalSchemas {
     pub fn canonical_pof_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
             Field::new("household_id", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("reference_year", DataType::UInt16, false),
-            Field::new("total_monthly_income", DataType::Float64, false),
-            Field::new("health_expenditure_total", DataType::Float64, false),
-            Field::new("medication_expenditure", DataType::Float64, false),
-            Field::new("health_insurance_expenditure", DataType::Float64, false),
-            Field::new("catastrophic_expenditure_flag", DataType::Boolean, false),
+            Field::new("total_monthly_income", DataType::Float64, true),
+            Field::new("health_expenditure_total", DataType::Float64, true),
+            Field::new("medication_expenditure", DataType::Float64, true),
+            Field::new("health_insurance_expenditure", DataType::Float64, true),
+            Field::new("catastrophic_expenditure_flag", DataType::Boolean, true),
+            Field::new("sample_weight", DataType::Float64, true),
         ]))
     }
 
     /// Schema Canônico para Pesquisa Nacional de Saúde do Escolar (IBGE PeNSE)
     pub fn canonical_pense_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("student_id", DataType::Utf8, false),
-            Field::new("school_id", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("student_id", DataType::Utf8, true),
+            Field::new("school_id", DataType::Utf8, true),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("survey_year", DataType::UInt16, false),
-            Field::new("age_years", DataType::UInt8, false),
-            Field::new("sex", DataType::Utf8, false),
-            Field::new("tobacco_use_past_30d", DataType::Boolean, false),
-            Field::new("alcohol_use_past_30d", DataType::Boolean, false),
-            Field::new("physical_activity_minutes_weekly", DataType::UInt16, false),
-            Field::new("soda_consumption_daily", DataType::Boolean, false),
+            Field::new("age_years", DataType::UInt8, true),
+            Field::new("sex", DataType::Utf8, true),
+            Field::new("tobacco_use_past_30d", DataType::Boolean, true),
+            Field::new("alcohol_use_past_30d", DataType::Boolean, true),
+            Field::new("physical_activity_minutes_weekly", DataType::UInt16, true),
+            Field::new("soda_consumption_daily", DataType::Boolean, true),
+            Field::new("sample_weight", DataType::Float64, true),
+            Field::new("age_group", DataType::Utf8, true),
         ]))
     }
 
     /// Schema Canônico para Perfil dos Municípios Brasileiros (IBGE MUNIC)
     pub fn canonical_munic_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("survey_year", DataType::UInt16, false),
-            Field::new("has_municipal_health_plan", DataType::Boolean, false),
-            Field::new("has_municipal_health_fund", DataType::Boolean, false),
-            Field::new("has_health_council", DataType::Boolean, false),
-            Field::new("emergency_contingency_plan", DataType::Boolean, false),
-            Field::new("primary_care_teams_count", DataType::UInt32, false),
+            Field::new("has_municipal_health_plan", DataType::Boolean, true),
+            Field::new("has_municipal_health_fund", DataType::Boolean, true),
+            Field::new("has_health_council", DataType::Boolean, true),
+            Field::new("emergency_contingency_plan", DataType::Boolean, true),
+            Field::new("primary_care_teams_count", DataType::UInt32, true),
         ]))
     }
 
     /// Schema Canônico para Monitoramento de Cobertura Vegetal e Desmatamento (INPE PRODES)
     pub fn canonical_prodes_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("polygon_id", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("polygon_id", DataType::Utf8, true),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("biome_name", DataType::Utf8, false),
+            Field::new("biome_name", DataType::Utf8, true),
             Field::new("year", DataType::UInt16, false),
-            Field::new("deforested_area_sq_km", DataType::Float64, false),
-            Field::new("latitude", DataType::Float64, false),
-            Field::new("longitude", DataType::Float64, false),
+            Field::new("deforested_area_sq_km", DataType::Float64, true),
+            Field::new("latitude", DataType::Float64, true),
+            Field::new("longitude", DataType::Float64, true),
+            Field::new("detection_date", DataType::Date32, true),
         ]))
     }
 
@@ -425,19 +451,19 @@ impl CanonicalSchemas {
     /// Schema Canônico para Monitoramento Global da Qualidade do Ar (OpenAQ)
     pub fn canonical_openaq_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("measurement_id", DataType::Utf8, false),
-            Field::new("location_name", DataType::Utf8, false),
-            Field::new("country_iso3", DataType::Utf8, false),
+            Field::new("measurement_id", DataType::Utf8, true),
+            Field::new("location_name", DataType::Utf8, true),
+            Field::new("country_iso3", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new(
                 "timestamp_utc",
                 DataType::Timestamp(TimeUnit::Second, Some("UTC".into())),
-                false,
+                true,
             ),
             Field::new("pollutant", DataType::Utf8, false), // "pm25", "pm10", "no2", "o3", "so2", "co"
-            Field::new("value_micrograms_m3", DataType::Float32, false),
-            Field::new("latitude", DataType::Float64, false),
-            Field::new("longitude", DataType::Float64, false),
+            Field::new("value_micrograms_m3", DataType::Float32, true),
+            Field::new("latitude", DataType::Float64, true),
+            Field::new("longitude", DataType::Float64, true),
         ]))
     }
 }

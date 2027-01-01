@@ -15,7 +15,7 @@ use tokio::task::JoinSet;
 
 use brhealth_core::decoders::DbcDecompressor;
 use brhealth_core::domain::source_spi::{
-    DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
+    DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext, SourceMaturity,
 };
 use brhealth_core::infrastructure::cache::MemoryCache;
 use brhealth_core::infrastructure::state::MemorySyncState;
@@ -34,6 +34,8 @@ enum Outcome {
     /// Respondeu sem nenhuma linha.
     Empty,
     Failed(String),
+    /// Só com cadastro no órgão: não há o que verificar pela rede.
+    NeedsAccess(String),
 }
 
 impl Outcome {
@@ -43,6 +45,7 @@ impl Outcome {
             Self::Suspect(_) => "SUSPEITA",
             Self::Empty => "VAZIA",
             Self::Failed(_) => "ERRO",
+            Self::NeedsAccess(_) => "CADASTRO",
         }
     }
 
@@ -50,7 +53,7 @@ impl Outcome {
         match self {
             Self::Ok(rows) => format!("{rows} linhas"),
             Self::Empty => "respondeu sem nenhuma linha".into(),
-            Self::Suspect(msg) | Self::Failed(msg) => msg.clone(),
+            Self::Suspect(msg) | Self::Failed(msg) | Self::NeedsAccess(msg) => msg.clone(),
         }
     }
 }
@@ -80,16 +83,28 @@ fn classify(batches: &[RecordBatch]) -> Outcome {
 /// Consulta pequena e conhecida para cada fonte.
 fn sample_params(source_id: &str) -> DataQueryParams {
     let global = source_id.starts_with("global.");
-    let (jurisdiction, year) = match source_id {
-        "datasus.sipni" => ("AC", 2019),
-        "datasus.sinan" => ("BR", 2022),
-        _ if global => ("BRA", 2022),
-        _ => ("AC", 2022),
-    };
-    let extra: &[(&str, &str)] = match source_id {
-        "datasus.sinan" => &[("disease", "BOTU")],
-        "global.who_gho" => &[("indicator", "WHOSIS_000001")],
-        _ => &[],
+    // Arquivos nacionais de vários GB são lidos só até as primeiras linhas
+    let first_rows = ("row_limit", "1000");
+    let (jurisdiction, year, month, extra): (_, _, _, &[(&str, &str)]) = match source_id {
+        "datasus.sipni" => ("AC", 2019, Some(1), &[]),
+        "datasus.sinan" => ("BR", 2022, None, &[("disease", "BOTU")]),
+        "datasus.sisvan" | "datasus.siscan" | "environmental.sisagua" => {
+            ("BR", 2022, None, &[first_rows])
+        }
+        "ibge.pnad" => ("BR", 2022, Some(1), &[first_rows]),
+        // O Acre não registra compras no BPS
+        "datasus.bps" => ("AL", 2022, None, &[]),
+        "environmental.bdqueimadas" => ("AC", 2022, None, &[]),
+        "ibge.pof" => ("AC", 2018, None, &[]),
+        "ibge.pense" => ("AC", 2019, None, &[]),
+        "ibge.munic" => ("AC", 2021, None, &[]),
+        "environmental.prodes" => ("AC", 2022, None, &[first_rows]),
+        "global.copernicus_era5" => ("AC", 2022, Some(1), &[]),
+        "global.worldpop" => ("BRA", 2020, None, &[first_rows]),
+        "global.openaq" => ("SP", 2022, Some(1), &[("location_id", "5243")]),
+        "global.who_gho" => ("BRA", 2022, Some(1), &[("indicator", "WHOSIS_000001")]),
+        _ if global => ("BRA", 2022, Some(1), &[]),
+        _ => ("AC", 2022, Some(1), &[]),
     };
     DataQueryParams {
         scope: if global {
@@ -103,7 +118,7 @@ fn sample_params(source_id: &str) -> DataQueryParams {
         },
         jurisdiction_code: Some(jurisdiction.into()),
         year,
-        month: Some(1),
+        month,
         extra_filters: extra
             .iter()
             .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
@@ -159,6 +174,12 @@ pub async fn handle_status(
             let id = source.metadata().id;
             let params = sample_params(id);
             let start = Instant::now();
+            if source.maturity() == SourceMaturity::RequiresApiKey
+                && let Err(e) = source.resolve_locator(&params)
+            {
+                let outcome = Outcome::NeedsAccess(e.to_string());
+                return (position, id, outcome, start.elapsed(), String::new());
+            }
             let outcome =
                 match tokio::time::timeout(limit, source.fetch_and_decode(&params, &context)).await
                 {
@@ -179,6 +200,10 @@ pub async fn handle_status(
     let healthy = results
         .iter()
         .filter(|r| matches!(r.2, Outcome::Ok(_)))
+        .count();
+    let needs_access = results
+        .iter()
+        .filter(|r| matches!(r.2, Outcome::NeedsAccess(_)))
         .count();
 
     if json {
@@ -213,10 +238,13 @@ pub async fn handle_status(
             );
         }
         println!("\n{healthy} de {} fontes OK.", results.len());
+        if needs_access > 0 {
+            println!("{needs_access} só com cadastro no órgão, sem verificação pela rede.");
+        }
         println!("OK = baixou e decodificou a amostra. Não confere se os valores estão corretos.");
     }
 
-    Ok(healthy == results.len())
+    Ok(healthy + needs_access == results.len())
 }
 
 #[cfg(test)]

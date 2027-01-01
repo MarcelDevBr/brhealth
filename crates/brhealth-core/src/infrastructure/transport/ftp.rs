@@ -7,6 +7,7 @@
 //! Implementa reconexões automáticas com *exponential backoff*, validação de
 //! *stream hashing* SHA-256 e suporte a comandos do protocolo FTP (RFC 959).
 
+use std::io::Read;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -14,6 +15,7 @@ use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
+use super::stream::channel;
 use crate::domain::ports::outbound::{PortError, TransportPort};
 
 /// Configurações de resiliência e rede para o cliente FTP do DATASUS.
@@ -152,160 +154,209 @@ impl AsyncFtpTransport {
 }
 
 impl AsyncFtpTransport {
-    /// Recebe o arquivo. O limite de tempo vale para cada leitura, não para o arquivo inteiro:
-    /// um arquivo grande pode demorar, desde que os dados continuem chegando.
-    async fn receive(
-        &self,
+    /// Recebe o arquivo em blocos. O limite de tempo vale para cada leitura, não para o arquivo
+    /// inteiro: um arquivo grande pode demorar, desde que os dados continuem chegando.
+    ///
+    /// `sink` devolve `false` quando não quer mais dados.
+    async fn receive<F, Fut>(
+        timeout: Duration,
         mut ctrl: TcpStream,
         mut data: TcpStream,
-    ) -> Result<Vec<u8>, PortError> {
+        mut sink: F,
+    ) -> Result<(), PortError>
+    where
+        F: FnMut(Vec<u8>) -> Fut,
+        Fut: Future<Output = bool>,
+    {
         let stalled = |_| {
             PortError::TransportError(format!(
                 "Transferência FTP parada há mais de {} s",
-                self.config.timeout.as_secs()
+                timeout.as_secs()
             ))
         };
 
-        let mut output = Vec::new();
         let mut chunk = vec![0u8; 64 * 1024];
         loop {
-            let n = tokio::time::timeout(self.config.timeout, data.read(&mut chunk))
+            let n = tokio::time::timeout(timeout, data.read(&mut chunk))
                 .await
                 .map_err(stalled)??;
             if n == 0 {
                 break;
             }
-            output.extend_from_slice(&chunk[..n]);
+            if !sink(chunk[..n].to_vec()).await {
+                return Ok(());
+            }
         }
         drop(data);
 
-        let (code, resp) =
-            tokio::time::timeout(self.config.timeout, Self::read_ftp_response(&mut ctrl))
-                .await
-                .map_err(stalled)??;
+        let (code, resp) = tokio::time::timeout(timeout, Self::read_ftp_response(&mut ctrl))
+            .await
+            .map_err(stalled)??;
         if code != 226 && code != 250 {
             return Err(PortError::TransportError(format!(
                 "Transferência FTP não finalizou com sucesso (código {code}): {resp}"
             )));
         }
-        Ok(output)
+        Ok(())
     }
-}
 
-#[async_trait]
-impl TransportPort for AsyncFtpTransport {
-    async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
+    /// Conecta, autentica e pede o arquivo. Devolve os canais de controle e de dados.
+    async fn open(&self, uri: &str) -> Result<(TcpStream, TcpStream), PortError> {
         let (host, path) = self.parse_ftp_uri(uri);
         let effective_host = if host.is_empty() {
             &self.config.default_host
         } else {
             host
         };
+        let addr = format!("{effective_host}:{}", self.config.port);
 
-        let mut last_error = None;
+        let connect = tokio::time::timeout(self.config.timeout, async {
+            let mut ctrl_stream = TcpStream::connect(&addr).await.map_err(|e| {
+                PortError::TransportError(format!(
+                    "Falha ao conectar canal de controle {addr}: {e}"
+                ))
+            })?;
 
-        for attempt in 0..=self.config.max_retries {
-            if attempt > 0 {
-                let backoff = Duration::from_millis(100 * (1 << attempt));
-                tokio::time::sleep(backoff).await;
+            // 1. Banner inicial (220)
+            let (code, banner) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code != 220 {
+                return Err(PortError::TransportError(format!(
+                    "Servidor FTP rejeitou conexão com código {code}: {banner}"
+                )));
             }
 
-            let addr = format!("{effective_host}:{}", self.config.port);
-
-            let connect_fut = tokio::time::timeout(self.config.timeout, async {
-                let mut ctrl_stream = TcpStream::connect(&addr).await.map_err(|e| {
-                    PortError::TransportError(format!(
-                        "Falha ao conectar canal de controle {addr}: {e}"
-                    ))
-                })?;
-
-                // 1. Banner inicial (220)
-                let (code, banner) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code != 220 {
+            // 2. Autenticação anônima (USER anonymous)
+            ctrl_stream.write_all(b"USER anonymous\r\n").await?;
+            let (code, resp) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code == 331 {
+                ctrl_stream
+                    .write_all(b"PASS brhealth@healthanalytics.org\r\n")
+                    .await?;
+                let (code_pass, resp_pass) = Self::read_ftp_response(&mut ctrl_stream).await?;
+                if code_pass != 230 {
                     return Err(PortError::TransportError(format!(
-                        "Servidor FTP rejeitou conexão com código {code}: {banner}"
+                        "Falha na autenticação FTP (PASS) código {code_pass}: {resp_pass}"
                     )));
                 }
+            } else if code != 230 {
+                return Err(PortError::TransportError(format!(
+                    "Falha na autenticação FTP (USER) código {code}: {resp}"
+                )));
+            }
 
-                // 2. Autenticação anônima (USER anonymous)
-                ctrl_stream.write_all(b"USER anonymous\r\n").await?;
-                let (code, resp) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code == 331 {
-                    ctrl_stream
-                        .write_all(b"PASS brhealth@healthanalytics.org\r\n")
-                        .await?;
-                    let (code_pass, resp_pass) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                    if code_pass != 230 {
-                        return Err(PortError::TransportError(format!(
-                            "Falha na autenticação FTP (PASS) código {code_pass}: {resp_pass}"
-                        )));
-                    }
-                } else if code != 230 {
-                    return Err(PortError::TransportError(format!(
-                        "Falha na autenticação FTP (USER) código {code}: {resp}"
-                    )));
+            // 3. Modo binário (TYPE I)
+            ctrl_stream.write_all(b"TYPE I\r\n").await?;
+            let (code, resp) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code != 200 {
+                return Err(PortError::TransportError(format!(
+                    "Falha ao definir modo binário (TYPE I) código {code}: {resp}"
+                )));
+            }
+
+            // 4. Modo passivo (PASV)
+            ctrl_stream.write_all(b"PASV\r\n").await?;
+            let (code, resp_pasv) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code != 227 {
+                return Err(PortError::TransportError(format!(
+                    "Servidor FTP não aceitou comando PASV (código {code}): {resp_pasv}"
+                )));
+            }
+
+            let data_port = Self::parse_pasv_response(&resp_pasv)?;
+            let data_addr = format!("{effective_host}:{data_port}");
+
+            // 5. Conecta o canal de dados
+            let data_stream = TcpStream::connect(&data_addr).await.map_err(|e| {
+                PortError::TransportError(format!(
+                    "Falha ao conectar canal de dados FTP em {data_addr}: {e}"
+                ))
+            })?;
+
+            // 6. Solicita o arquivo (RETR)
+            let clean_path = path.trim_start_matches('/');
+            let retr_cmd = format!("RETR /{clean_path}\r\n");
+            ctrl_stream.write_all(retr_cmd.as_bytes()).await?;
+
+            let (code, resp_retr) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code != 150 && code != 125 {
+                return Err(PortError::TransportError(format!(
+                    "Servidor FTP rejeitou comando RETR /{clean_path} (código {code}): {resp_retr}"
+                )));
+            }
+
+            Ok((ctrl_stream, data_stream))
+        });
+
+        connect.await.unwrap_or_else(|_| {
+            Err(PortError::TransportError(format!(
+                "Tempo limite (timeout) excedido ao conectar ao servidor FTP '{addr}'. O servidor pode estar sobrecarregado ou inacessível."
+            )))
+        })
+    }
+
+    async fn wait_before(attempt: usize) {
+        if attempt > 0 {
+            tokio::time::sleep(Duration::from_millis(100 * (1 << attempt))).await;
+        }
+    }
+
+    fn exhausted(uri: &str, last_error: Option<PortError>) -> PortError {
+        last_error.unwrap_or_else(|| {
+            PortError::TransportError(format!(
+                "Falha de conexão FTP após múltiplas tentativas com '{uri}'"
+            ))
+        })
+    }
+}
+
+#[async_trait]
+impl TransportPort for AsyncFtpTransport {
+    async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
+        let mut last_error = None;
+        for attempt in 0..=self.config.max_retries {
+            Self::wait_before(attempt).await;
+            let mut output = Vec::new();
+            let result = match self.open(uri).await {
+                Ok((ctrl, data)) => {
+                    Self::receive(self.config.timeout, ctrl, data, |block| {
+                        output.extend_from_slice(&block);
+                        std::future::ready(true)
+                    })
+                    .await
                 }
-
-                // 3. Modo binário (TYPE I)
-                ctrl_stream.write_all(b"TYPE I\r\n").await?;
-                let (code, resp) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code != 200 {
-                    return Err(PortError::TransportError(format!(
-                        "Falha ao definir modo binário (TYPE I) código {code}: {resp}"
-                    )));
-                }
-
-                // 4. Modo passivo (PASV)
-                ctrl_stream.write_all(b"PASV\r\n").await?;
-                let (code, resp_pasv) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code != 227 {
-                    return Err(PortError::TransportError(format!(
-                        "Servidor FTP não aceitou comando PASV (código {code}): {resp_pasv}"
-                    )));
-                }
-
-                let data_port = Self::parse_pasv_response(&resp_pasv)?;
-                let data_addr = format!("{effective_host}:{data_port}");
-
-                // 5. Conecta o canal de dados
-                let data_stream = TcpStream::connect(&data_addr).await.map_err(|e| {
-                    PortError::TransportError(format!(
-                        "Falha ao conectar canal de dados FTP em {data_addr}: {e}"
-                    ))
-                })?;
-
-                // 6. Solicita o arquivo (RETR)
-                let clean_path = path.trim_start_matches('/');
-                let retr_cmd = format!("RETR /{clean_path}\r\n");
-                ctrl_stream.write_all(retr_cmd.as_bytes()).await?;
-
-                let (code, resp_retr) = Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code != 150 && code != 125 {
-                    return Err(PortError::TransportError(format!(
-                        "Servidor FTP rejeitou comando RETR /{clean_path} (código {code}): {resp_retr}"
-                    )));
-                }
-
-                Ok((ctrl_stream, data_stream))
-            });
-
-            let result = match connect_fut.await {
-                Ok(Ok((ctrl, data))) => self.receive(ctrl, data).await,
-                Ok(Err(e)) => Err(e),
-                Err(_) => Err(PortError::TransportError(format!(
-                    "Tempo limite (timeout) excedido ao conectar ao servidor FTP '{addr}'. O servidor pode estar sobrecarregado ou inacessível."
-                ))),
+                Err(e) => Err(e),
             };
-
             match result {
-                Ok(bytes) => return Ok(bytes),
-                Err(e) => last_error = Some(e.to_string()),
+                Ok(()) => return Ok(output),
+                Err(e) => last_error = Some(e),
             }
         }
+        Err(Self::exhausted(uri, last_error))
+    }
 
-        Err(PortError::TransportError(last_error.unwrap_or_else(|| {
-            format!("Falha de conexão FTP após múltiplas tentativas com '{uri}'")
-        })))
+    async fn fetch_stream(&self, uri: &str) -> Result<Box<dyn Read + Send>, PortError> {
+        let mut last_error = None;
+        for attempt in 0..=self.config.max_retries {
+            Self::wait_before(attempt).await;
+            match self.open(uri).await {
+                Ok((ctrl, data)) => {
+                    let (sender, reader) = channel();
+                    let timeout = self.config.timeout;
+                    tokio::spawn(async move {
+                        let sink = |block: Vec<u8>| {
+                            let sender = sender.clone();
+                            async move { sender.send(Ok(block.into())).await.is_ok() }
+                        };
+                        if let Err(e) = Self::receive(timeout, ctrl, data, sink).await {
+                            let _ = sender.send(Err(std::io::Error::other(e))).await;
+                        }
+                    });
+                    return Ok(Box::new(reader));
+                }
+                Err(e) => last_error = Some(e),
+            }
+        }
+        Err(Self::exhausted(uri, last_error))
     }
 }
 

@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Copyright (c) 2024-2027 Marcel <MarcelDevBr> and BRHealth Contributors.
 # Licensed under the GNU Affero General Public License v3 (AGPLv3)
 # or a commercial license agreement directly with the author.
 
@@ -26,6 +26,7 @@ $Sources = @(
     @{ Fn="datasus_sisvan"; Id="datasus.sisvan"; Name="Vigilância Alimentar e Nutricional (SISVAN)"; Group="datasus" },
     @{ Fn="datasus_siscan"; Id="datasus.siscan"; Name="Câncer / Mamografia / Colo (SISCAN)"; Group="datasus" },
     @{ Fn="datasus_bps"; Id="datasus.bps"; Name="Preços em Saúde e Fármacos (BPS/CMED)"; Group="datasus" },
+    @{ Fn="datasus_sisab"; Id="datasus.sisab"; Name="Atenção Básica (SISAB / e-SUS APS)"; Group="datasus" },
     # IBGE
     @{ Fn="ibge_censo"; Id="ibge.censo"; Name="Censo Demográfico"; Group="ibge" },
     @{ Fn="ibge_pnad"; Id="ibge.pnad"; Name="PNAD Contínua"; Group="ibge" },
@@ -49,7 +50,7 @@ $Sources = @(
 )
 
 if ($List) {
-    Write-Host "=== Catálogo Oficial das 26 Fontes do BRHealth (PowerShell) ===" -ForegroundColor Cyan
+    Write-Host "=== Catálogo Oficial das 27 Fontes do BRHealth (PowerShell) ===" -ForegroundColor Cyan
     $Sources | Group-Object Group | ForEach-Object {
         Write-Host "`n▶ Grupo: $($_.Name.ToUpper()) ($($_.Count) fontes)" -ForegroundColor Magenta
         $_.Group | ForEach-Object {
@@ -89,8 +90,8 @@ foreach ($Item in $ToTest) {
     Write-Host ("  {0,-28} " -f $Item.Id) -NoNewline
     $Stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     
-    cargo test -q --test test_each_source "test_source_$($Item.Fn)" -- --exact 2>&1 | Out-Null
-    $Success = ($LASTEXITCODE -eq 0)
+    $Output = cargo test -q -p brhealth-core --test test_each_source --test test_real_excerpts "test_source_$($Item.Fn)" 2>&1 | Out-String
+    $Success = ($LASTEXITCODE -eq 0) -and ($Output -match "ok\. [1-9]\d* passed")
     $Stopwatch.Stop()
     
     if ($Success) {

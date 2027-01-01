@@ -90,6 +90,10 @@ pub enum Commands {
         #[arg(short, long)]
         month: Option<u8>,
 
+        /// Filtro próprio da fonte, repetível (ex: -f disease=DENG, -f exam_type=CITO_COLO, -f row_limit=1000).
+        #[arg(short, long = "filter", value_name = "NOME=VALOR", value_parser = parse_filter)]
+        filters: Vec<(String, String)>,
+
         /// Habilita harmonização de códigos municipais do IBGE para 7 dígitos canônicos.
         #[arg(long, default_value_t = true)]
         harmonize_ibge: bool,
@@ -171,4 +175,10 @@ pub enum Commands {
         #[arg(long)]
         http: Option<String>,
     },
+}
+
+fn parse_filter(text: &str) -> Result<(String, String), String> {
+    text.split_once('=')
+        .map(|(name, value)| (name.trim().to_string(), value.trim().to_string()))
+        .ok_or_else(|| format!("use NOME=VALOR em vez de '{text}'"))
 }

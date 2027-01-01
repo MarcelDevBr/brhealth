@@ -2,7 +2,7 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Testes unitários e de integração individuais para cada uma das 27 fontes do BRHealth.
+//! Testes de integração das fontes em DBC, DBF e API. As demais estão em `test_real_excerpts.rs`.
 //!
 //! Inclui testes de fixtures reais (golden payloads) e validação *fail-closed*
 //! (rejeição explícita de payloads corrompidos/vazios sem batches vazios silenciosos).
@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use arrow::array::{
-    Array, BooleanArray, Date32Array, Float32Array, Float64Array, StringArray,
-    TimestampSecondArray, UInt16Array, UInt32Array, UInt64Array,
+    Array, BooleanArray, Date32Array, Float32Array, Float64Array, StringArray, UInt16Array,
+    UInt32Array,
 };
 use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::source_spi::{
@@ -131,7 +131,7 @@ async fn assert_fail_closed_on_corrupt_payload(
 }
 
 // ==========================================
-// 1. DATASUS (11 FONTES)
+// 1. DATASUS
 // ==========================================
 
 #[tokio::test]
@@ -364,27 +364,6 @@ async fn test_source_datasus_sisab_api_formats() {
 }
 
 #[tokio::test]
-async fn test_source_datasus_sisvan() {
-    let source = SisvanDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_datasus_siscan() {
-    let source = SiscanDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_datasus_bps() {
-    let source = BpsDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
 async fn test_source_datasus_sisab_golden_csv_and_fail_closed() {
     let source = SisabDataSource::new();
     let params = create_sample_brazil_params();
@@ -443,7 +422,7 @@ async fn test_source_datasus_sisab_golden_csv_and_fail_closed() {
 }
 
 // ==========================================
-// 2. IBGE (5 FONTES)
+// 2. IBGE
 // ==========================================
 
 /// Resposta do SIDRA no formato real: a primeira linha é o cabeçalho.
@@ -506,155 +485,8 @@ async fn test_source_ibge_censo_sidra() {
     assert_fail_closed_on_corrupt_payload(&source, &params).await;
 }
 
-#[tokio::test]
-async fn test_source_ibge_pnad() {
-    let source = IbgePnadDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_ibge_pof() {
-    let source = IbgePofDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_ibge_pense() {
-    let source = IbgePenseDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_ibge_munic() {
-    let source = IbgeMunicDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
 // ==========================================
-// 3. MDS (1 FONTE)
-// ==========================================
-
-#[tokio::test]
-async fn test_source_mds_cadunico() {
-    let source = CadUnicoDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-// ==========================================
-// 4. AMBIENTAL / CLIMA (4 FONTES)
-// ==========================================
-
-#[tokio::test]
-async fn test_source_environmental_inmet_golden_csv_null_preservation_and_fail_closed() {
-    let source = InmetDataSource::new();
-    let params = create_sample_brazil_params();
-    let locator = assert_metadata_and_locator(&source, &params, SourceMaturity::Stable);
-
-    // Linha 0: completa com data, hora e lat/lon reais (Brasília A001)
-    // Linha 1: sem data e sem lat/lon -> DEVE preservar nulls (nunca injetar SP -23.55 ou 2024-01-01)
-    let golden_csv = b"CD_ESTACAO;DT_MEDICAO;HR_MEDICAO;VL_LATITUDE;VL_LONGITUDE;TEM_MED;TEM_MAX;TEM_MIN;UMD_MED;CHUVA;RAD_GLO\nA001;2022-07-15;12:00:00;-15,7894;-47,9258;23,4;28,1;17,2;55,0;0,0;1850,5\nA701;;;;;21,0;25,0;18,0;70,0;2,4;\n";
-
-    let (ctx, transport) = create_test_context();
-    transport.register_response(&locator, golden_csv.to_vec());
-
-    let batches = source
-        .fetch_and_decode(&params, &ctx)
-        .await
-        .expect("INMET deve decodificar CSV delimitado por ponto e vírgula");
-    assert_eq!(batches.len(), 1);
-    let batch = &batches[0];
-    assert_eq!(batch.num_rows(), 2);
-
-    let station_col = batch
-        .column_by_name("station_or_grid_id")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<StringArray>()
-        .unwrap();
-    assert_eq!(station_col.value(0), "A001");
-    assert_eq!(station_col.value(1), "A701");
-
-    let ts_col = batch
-        .column_by_name("timestamp_utc")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<TimestampSecondArray>()
-        .unwrap();
-    // 2022-07-15T12:00:00Z == 1657886400
-    assert!(ts_col.is_valid(0));
-    assert_eq!(ts_col.value(0), 1_657_886_400);
-    assert!(ts_col.is_null(1), "Timestamp ausente deve permanecer nulo");
-
-    let lat_col = batch
-        .column_by_name("latitude")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<Float64Array>()
-        .unwrap();
-    assert!(lat_col.is_valid(0));
-    assert!((lat_col.value(0) - (-15.7894)).abs() < 1e-4);
-    assert!(lat_col.is_null(1), "Latitude ausente deve permanecer nula");
-
-    let lon_col = batch
-        .column_by_name("longitude")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<Float64Array>()
-        .unwrap();
-    assert!(lon_col.is_valid(0));
-    assert!((lon_col.value(0) - (-47.9258)).abs() < 1e-4);
-    assert!(lon_col.is_null(1), "Longitude ausente deve permanecer nula");
-
-    let h3_col = batch
-        .column_by_name("h3_index_res7")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<UInt64Array>()
-        .unwrap();
-    assert!(h3_col.is_valid(0));
-    assert_ne!(h3_col.value(0), 0);
-    assert!(h3_col.is_null(1), "H3 sem coordenadas deve permanecer nulo");
-
-    let tmed_col = batch
-        .column_by_name("temperature_mean_c")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<Float32Array>()
-        .unwrap();
-    assert!((tmed_col.value(0) - 23.4).abs() < 1e-2);
-
-    // Fail-closed
-    assert_fail_closed_on_corrupt_payload(&source, &params).await;
-}
-
-#[tokio::test]
-async fn test_source_environmental_bdqueimadas() {
-    let source = BdQueimadasDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_environmental_prodes() {
-    let source = ProdesDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_environmental_sisagua() {
-    let source = SisaguaDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-// ==========================================
-// 5. GLOBAL / SUPRANACIONAL (6 FONTES)
+// 3. GLOBAL / SUPRANACIONAL
 // ==========================================
 
 #[tokio::test]
@@ -726,125 +558,6 @@ async fn test_source_global_who_gho_golden_odata_and_fail_closed() {
         .downcast_ref::<Float64Array>()
         .unwrap();
     assert!((val_col.value(0) - 75.85).abs() < 1e-6);
-
-    // Fail-closed
-    assert_fail_closed_on_corrupt_payload(&source, &params).await;
-}
-
-#[tokio::test]
-async fn test_source_global_ihme_gbd() {
-    let source = IhmeGbdDataSource::new();
-    let params = create_sample_global_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_global_copernicus_era5() {
-    let source = Era5DataSource::new();
-    let params = create_sample_global_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::RequiresApiKey);
-}
-
-#[tokio::test]
-async fn test_source_global_worldpop() {
-    let source = WorldPopDataSource::new();
-    let params = create_sample_global_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_global_paho_plisa() {
-    let source = PahoPlisaDataSource::new();
-    let params = create_sample_global_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
-}
-
-#[tokio::test]
-async fn test_source_global_openaq_golden_json_and_fail_closed() {
-    let source = OpenAqDataSource::new();
-    let params = create_sample_global_params();
-    let locator = assert_metadata_and_locator(&source, &params, SourceMaturity::Stable);
-
-    let golden_openaq = r#"{
-        "meta": { "name": "openaq-api", "found": 2 },
-        "results": [
-            {
-                "locationId": 2178,
-                "location": "Parque Dom Pedro II",
-                "parameter": "pm25",
-                "value": 18.5,
-                "unit": "µg/m³",
-                "country": "BR",
-                "date": { "utc": "2022-06-10T15:00:00Z", "local": "2022-06-10T12:00:00-03:00" },
-                "coordinates": { "latitude": -23.5448, "longitude": -46.6277 }
-            },
-            {
-                "locationId": 2179,
-                "location": "Pinheiros",
-                "parameter": "no2",
-                "value": 34.2,
-                "unit": "µg/m³",
-                "country": "BRA",
-                "date": { "utc": "2022-06-10T16:00:00Z" },
-                "coordinates": { "latitude": -23.5614, "longitude": -46.7019 }
-            }
-        ]
-    }"#
-    .as_bytes();
-
-    let (ctx, transport) = create_test_context();
-    transport.register_response(&locator, golden_openaq.to_vec());
-
-    let batches = source
-        .fetch_and_decode(&params, &ctx)
-        .await
-        .expect("OpenAQ deve decodificar JSON results golden");
-    assert_eq!(batches.len(), 1);
-    let batch = &batches[0];
-    assert_eq!(batch.num_rows(), 2);
-
-    let loc_col = batch
-        .column_by_name("location_name")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<StringArray>()
-        .unwrap();
-    assert_eq!(loc_col.value(0), "Parque Dom Pedro II");
-
-    let country_col = batch
-        .column_by_name("country_iso3")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<StringArray>()
-        .unwrap();
-    assert_eq!(country_col.value(0), "BRA"); // Normalizado BR -> BRA
-    assert_eq!(country_col.value(1), "BRA");
-
-    let pol_col = batch
-        .column_by_name("pollutant")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<StringArray>()
-        .unwrap();
-    assert_eq!(pol_col.value(0), "pm25");
-    assert_eq!(pol_col.value(1), "no2");
-
-    let val_col = batch
-        .column_by_name("value_micrograms_m3")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<Float32Array>()
-        .unwrap();
-    assert!((val_col.value(0) - 18.5).abs() < 1e-4);
-
-    let h3_col = batch
-        .column_by_name("h3_index_res8")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<UInt64Array>()
-        .unwrap();
-    assert!(h3_col.is_valid(0));
-    assert_ne!(h3_col.value(0), 0);
 
     // Fail-closed
     assert_fail_closed_on_corrupt_payload(&source, &params).await;
