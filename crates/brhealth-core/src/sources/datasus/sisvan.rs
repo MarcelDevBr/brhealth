@@ -12,7 +12,7 @@ use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
 use super::helpers::{
-    build_date32_col, build_null_col, build_record_id_col, build_sex_col, build_u16_col,
+    build_date32_opt_col, build_null_col, build_record_id_col, build_sex_col, build_u16_col,
     get_float32_value, get_str_value,
 };
 use crate::decoders::dbf::DbfDecoder;
@@ -43,7 +43,7 @@ impl SisvanDataSource {
         let target_schema = CanonicalSchemas::canonical_nutritional_surveillance_schema();
 
         let id_col = build_record_id_col(raw_batch, "ID_ACOMP", PREFIX_NUTRI, num_rows);
-        let dt_col = build_date32_col(raw_batch, "DT_ACOMP", 0, num_rows);
+        let dt_col = build_date32_opt_col(raw_batch, "DT_ACOMP", num_rows);
 
         // patient_municipality (CO_MUNICIPIO_IBGE)
         let mun_col: ArrayRef = {

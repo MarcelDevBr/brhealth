@@ -15,6 +15,20 @@ use super::ports::outbound::{
     DecompressorPort, LocalCachePort, PortError, SyncStatePort, TransportPort,
 };
 
+/// Chave, nos metadados do schema Arrow, com a URI de onde o lote foi de fato baixado.
+pub const SOURCE_URI_METADATA_KEY: &str = "brhealth.source_uri";
+
+/// Anota no lote a URI usada, quando ela pode diferir da devolvida por `resolve_locator`.
+pub fn with_source_uri(batch: RecordBatch, uri: &str) -> Result<RecordBatch, PortError> {
+    let mut schema = batch.schema().as_ref().clone();
+    schema
+        .metadata
+        .insert(SOURCE_URI_METADATA_KEY.to_string(), uri.to_string());
+    batch
+        .with_schema(Arc::new(schema))
+        .map_err(|e| PortError::TransformationError(e.to_string()))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum GeographicScope {
     National { iso_3166_alpha3: String },

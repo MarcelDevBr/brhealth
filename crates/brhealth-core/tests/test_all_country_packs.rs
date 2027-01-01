@@ -17,6 +17,14 @@ use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::{create_pack_brasil, create_pack_global};
 
+/// Troca o ano pedido pelo último coberto pela fonte, quando ele passa do período dela.
+fn within_coverage(source: &dyn HealthDataSourceSPI, params: &DataQueryParams) -> DataQueryParams {
+    DataQueryParams {
+        year: params.year.min(*source.metadata().supported_years.end()),
+        ..params.clone()
+    }
+}
+
 #[test]
 fn test_country_pack_brasil_metadata_and_registry() {
     let pack = create_pack_brasil();
@@ -98,7 +106,7 @@ fn test_country_pack_brasil_locators() {
     };
 
     for source in pack {
-        let loc = source.resolve_locator(&params);
+        let loc = source.resolve_locator(&within_coverage(source.as_ref(), &params));
         assert!(
             loc.is_ok(),
             "Falha ao resolver locator para fonte '{}': {:?}",
@@ -215,6 +223,7 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
 
     // Para cada fonte, registrar uma resposta mock simulada e verificar resiliência de fetch_and_decode
     for source in &all_sources {
+        let params = within_coverage(source.as_ref(), &params);
         let loc = source.resolve_locator(&params).unwrap();
         transport.register_response(&loc, vec![0u8; 32]);
 

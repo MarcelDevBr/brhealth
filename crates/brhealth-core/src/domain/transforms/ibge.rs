@@ -31,6 +31,53 @@
 
 use super::super::ports::outbound::PortError;
 
+/// Municípios cujo dígito verificador oficial não segue a regra do módulo 10.
+///
+/// Conferido com os 5.571 municípios de
+/// <https://servicodados.ibge.gov.br/api/v1/localidades/municipios> em 2027-01-01.
+const IBGE_DV_EXCEPTIONS: [(&str, u8); 9] = [
+    ("220191", 9), // Bom Princípio do Piauí
+    ("220198", 8), // Brejo do Piauí
+    ("220225", 1), // Canavieira
+    ("261153", 3), // Quixaba
+    ("311783", 6), // Cônego Marinho
+    ("315213", 1), // Ponto Chique
+    ("430587", 1), // Coronel Barros
+    ("520393", 9), // Buriti de Goiás
+    ("520396", 2), // Buritinópolis
+];
+
+/// Siglas e códigos IBGE das 27 Unidades da Federação.
+const UF_IBGE_CODES: [(&str, &str); 27] = [
+    ("RO", "11"),
+    ("AC", "12"),
+    ("AM", "13"),
+    ("RR", "14"),
+    ("PA", "15"),
+    ("AP", "16"),
+    ("TO", "17"),
+    ("MA", "21"),
+    ("PI", "22"),
+    ("CE", "23"),
+    ("RN", "24"),
+    ("PB", "25"),
+    ("PE", "26"),
+    ("AL", "27"),
+    ("SE", "28"),
+    ("BA", "29"),
+    ("MG", "31"),
+    ("ES", "32"),
+    ("RJ", "33"),
+    ("SP", "35"),
+    ("PR", "41"),
+    ("SC", "42"),
+    ("RS", "43"),
+    ("MS", "50"),
+    ("MT", "51"),
+    ("GO", "52"),
+    ("DF", "53"),
+];
+
 /// Pesos oficiais alternados para o cálculo do Dígito Verificador do IBGE (Módulo 10)
 const IBGE_WEIGHTS: [u32; 6] = [1, 2, 1, 2, 1, 2];
 
@@ -60,6 +107,10 @@ pub fn calculate_ibge_dv(code_6_digits: &str) -> Result<u8, PortError> {
             "Código IBGE deve conter exatamente 6 dígitos para cálculo de DV, recebido: '{}'",
             code_6_digits
         )));
+    }
+
+    if let Some((_, dv)) = IBGE_DV_EXCEPTIONS.iter().find(|(c, _)| *c == trimmed) {
+        return Ok(*dv);
     }
 
     let bytes = trimmed.as_bytes();
@@ -215,6 +266,37 @@ pub fn validate_ibge_code(raw_code: &str) -> bool {
     }
 }
 
+/// Converte a sigla de uma UF (ou o próprio código de 2 dígitos) no código de UF do IBGE.
+///
+/// ```rust
+/// use brhealth_core::domain::transforms::ibge::uf_to_ibge_code;
+///
+/// assert_eq!(uf_to_ibge_code("ac").unwrap(), "12");
+/// assert_eq!(uf_to_ibge_code("35").unwrap(), "35");
+/// assert!(uf_to_ibge_code("XX").is_err());
+/// ```
+///
+/// # Erros
+///
+/// Retorna `PortError::ValidationError` se a UF não existir.
+pub fn uf_to_ibge_code(uf: &str) -> Result<&'static str, PortError> {
+    resolve_uf(uf).map(|(_, code)| code)
+}
+
+/// Sigla e código IBGE de uma UF, a partir de qualquer um dos dois.
+///
+/// # Erros
+///
+/// Retorna `PortError::ValidationError` se a UF não existir.
+pub fn resolve_uf(uf: &str) -> Result<(&'static str, &'static str), PortError> {
+    let uf = uf.trim();
+    UF_IBGE_CODES
+        .iter()
+        .find(|(sigla, code)| sigla.eq_ignore_ascii_case(uf) || *code == uf)
+        .copied()
+        .ok_or_else(|| PortError::ValidationError(format!("UF inexistente: '{uf}'")))
+}
+
 /// Registro de transição territorial histórica de municípios brasileiros (1970–2026).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HistoricalTransition {
@@ -328,6 +410,17 @@ pub fn reconcile_historical_ibge_code(
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn test_official_codes_that_break_the_check_digit_rule() {
+        for code in [
+            "2201919", "2201988", "2202251", "2611533", "3117836", "3152131", "4305871", "5203939",
+            "5203962",
+        ] {
+            assert!(validate_ibge_code(code), "{code}");
+            assert_eq!(harmonize_ibge_code(&code[..6]).unwrap(), code);
+        }
+    }
 
     #[test]
     fn test_sao_paulo_dv() {

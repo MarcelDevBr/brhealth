@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use arrow::array::{
-    Array, Float32Array, Float64Array, StringArray, TimestampSecondArray, UInt16Array, UInt32Array,
-    UInt64Array,
+    Array, BooleanArray, Date32Array, Float32Array, Float64Array, StringArray,
+    TimestampSecondArray, UInt16Array, UInt32Array, UInt64Array,
 };
 use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::source_spi::{
@@ -166,6 +166,104 @@ async fn test_source_datasus_sinan() {
     assert_fail_closed_on_corrupt_payload(&source, &params).await;
 }
 
+/// Botulismo 2022: arquivo nacional real, com 38 notificações.
+#[tokio::test]
+async fn test_source_datasus_sinan_real_file() {
+    const FILE: &[u8] = include_bytes!("fixtures/BOTUBR22.dbc");
+    const PRELIM: &str =
+        "ftp://ftp.datasus.gov.br/dissemin/publicos/SINAN/DADOS/PRELIM/BOTUBR22.dbc";
+    let source = SinanDataSource::new();
+    let mut params = create_sample_brazil_params();
+    params.extra_filters.insert("disease".into(), "botu".into());
+    params.jurisdiction_code = None;
+
+    let (ctx, transport) = create_test_context();
+    transport.register_response(&source.resolve_locator(&params).unwrap(), FILE.to_vec());
+    let all = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(all.num_rows(), 38);
+    let dates = all.column_by_name("notification_date").unwrap();
+    let dates = dates.as_any().downcast_ref::<Date32Array>().unwrap();
+    // Todas em 2022 (18993 = 2022-01-01)
+    assert!(dates.iter().all(|d| (18993..19358).contains(&d.unwrap())));
+    let ages = all.column_by_name("age_years").unwrap();
+    let ages = ages.as_any().downcast_ref::<UInt16Array>().unwrap();
+    assert!(ages.iter().flatten().all(|a| a < 120));
+
+    // A soma das UFs é o arquivo nacional
+    let mut total = 0;
+    for uf in brhealth_core::domain::transforms::validators::VALID_BRAZILIAN_UFS {
+        params.jurisdiction_code = Some(uf.into());
+        total += source.fetch_and_decode(&params, &ctx).await.unwrap()[0].num_rows();
+    }
+    assert_eq!(total, 38);
+
+    // Só em PRELIM: usa o preliminar e registra de onde veio
+    let (ctx, transport) = create_test_context();
+    transport.register_response(PRELIM, FILE.to_vec());
+    let batch = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(
+        batch.schema().metadata().get("brhealth.source_uri"),
+        Some(&PRELIM.to_string())
+    );
+}
+
+/// SIH, SIM, SINASC e SIA trazem a data como texto; o óbito do SIH vem como número.
+#[tokio::test]
+async fn test_sih_real_file_dates_and_deaths() {
+    let source = SihDataSource::new();
+    let params = create_sample_brazil_params();
+    let (ctx, transport) = create_test_context();
+    transport.register_response(
+        &source.resolve_locator(&params).unwrap(),
+        include_bytes!("fixtures/RDAC2201.dbc").to_vec(),
+    );
+    let batch = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(batch.num_rows(), 3977);
+
+    let deaths = batch.column_by_name("death_outcome").unwrap();
+    let deaths = deaths.as_any().downcast_ref::<BooleanArray>().unwrap();
+    assert_eq!(deaths.true_count(), 210);
+
+    for name in ["admission_date", "discharge_date"] {
+        let dates = batch.column_by_name(name).unwrap();
+        let dates = dates.as_any().downcast_ref::<Date32Array>().unwrap();
+        assert_eq!(dates.null_count(), 0, "{name}");
+        assert!(dates.iter().flatten().all(|d| d > 18000 && d < 19100));
+    }
+}
+
+#[tokio::test]
+async fn test_sim_real_file_dates() {
+    let source = SimDataSource::new();
+    let params = create_sample_brazil_params();
+    let (ctx, transport) = create_test_context();
+    transport.register_response(
+        &source.resolve_locator(&params).unwrap(),
+        include_bytes!("fixtures/doac2022.dbc").to_vec(),
+    );
+    let batch = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    let dates = batch.column_by_name("event_date").unwrap();
+    let dates = dates.as_any().downcast_ref::<Date32Array>().unwrap();
+    assert_eq!(dates.null_count(), 0);
+    assert!(dates.iter().all(|d| (18993..19358).contains(&d.unwrap())));
+}
+
 #[tokio::test]
 async fn test_source_datasus_siasus() {
     let source = SiasusDataSource::new();
@@ -182,11 +280,87 @@ async fn test_source_datasus_cnes() {
     assert_fail_closed_on_corrupt_payload(&source, &params).await;
 }
 
+/// Doses aplicadas no Acre em 1994: arquivo DBF real e anual.
 #[tokio::test]
 async fn test_source_datasus_sipni() {
     let source = SipniDataSource::new();
-    let params = create_sample_brazil_params();
-    assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
+    let mut params = create_sample_brazil_params();
+    assert!(source.resolve_locator(&params).is_err(), "2022 não existe");
+
+    params.year = 1994;
+    params.jurisdiction_code = Some("AC".into());
+    let locator = assert_metadata_and_locator(&source, &params, SourceMaturity::Beta);
+    assert_fail_closed_on_corrupt_payload(&source, &params).await;
+
+    let (ctx, transport) = create_test_context();
+    transport.register_response(&locator, include_bytes!("fixtures/DPNIAC94.DBF").to_vec());
+    let batch = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(batch.num_rows(), 1639);
+    let doses = batch.column_by_name("doses_applied").unwrap();
+    let doses = doses.as_any().downcast_ref::<UInt32Array>().unwrap();
+    assert_eq!(arrow::compute::sum(doses), Some(247271));
+    let period = batch.column_by_name("reference_period").unwrap();
+    let period = period.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(period.value(0), "1994");
+    let city = batch.column_by_name("vaccination_municipality").unwrap();
+    let city = city.as_any().downcast_ref::<StringArray>().unwrap();
+    assert_eq!(city.value(0), "1200054");
+}
+
+/// Trechos reais da API: o formato mudou em 2021.
+#[tokio::test]
+async fn test_source_datasus_sisab_api_formats() {
+    let source = SisabDataSource::new();
+    let mut params = create_sample_brazil_params();
+    for (year, payload, teams, population) in [
+        (
+            2020,
+            r#"[{"nuComp":"202001","sgUf":"AC","coMunicipioIbge":"120001","qtEsf":"5","qtEAbParametrizada":"0","qtPopulacao":"15,256","qtCoberturaSf":"15,256","pcCoberturaSf":"100"}]"#,
+            5,
+            15256,
+        ),
+        (
+            2024,
+            r#"[{"nuComp":"01/2024","sgUf":"AC","coMunicipioIbge":"120001","qtPopulacao":14021,"qtEsf":7,"qtEap30":1,"qtEap20":0,"qtCobertura":117.77}]"#,
+            7,
+            14021,
+        ),
+    ] {
+        params.year = year;
+        let (ctx, transport) = create_test_context();
+        transport.register_response(
+            &source.resolve_locator(&params).unwrap(),
+            payload.as_bytes().to_vec(),
+        );
+        let batch = source
+            .fetch_and_decode(&params, &ctx)
+            .await
+            .unwrap()
+            .remove(0);
+        let count = |name: &str| {
+            let col = batch.column_by_name(name).unwrap();
+            col.as_any().downcast_ref::<UInt32Array>().unwrap().value(0)
+        };
+        assert_eq!(count("esf_teams_count"), teams);
+        assert_eq!(count("reference_population"), population);
+        let period = batch.column_by_name("competence_year_month").unwrap();
+        let period = period.as_any().downcast_ref::<StringArray>().unwrap();
+        assert_eq!(period.value(0), format!("{year}01"));
+        // Cobertura da APS e da ESF são indicadores diferentes
+        let esf_is_null = batch
+            .column_by_name("esf_coverage_percent")
+            .unwrap()
+            .is_null(0);
+        let aps_is_null = batch
+            .column_by_name("aps_coverage_percent")
+            .unwrap()
+            .is_null(0);
+        assert_eq!((esf_is_null, aps_is_null), (year == 2024, year == 2020));
+    }
 }
 
 #[tokio::test]
@@ -272,53 +446,63 @@ async fn test_source_datasus_sisab_golden_csv_and_fail_closed() {
 // 2. IBGE (5 FONTES)
 // ==========================================
 
+/// Resposta do SIDRA no formato real: a primeira linha é o cabeçalho.
+fn sidra(rows: &[(&str, &str, &str)]) -> Vec<u8> {
+    let mut json = String::from(r#"[{"V":"Valor","D1C":"Município (Código)","D4C":"Sexo"}"#);
+    for (city, sex, value) in rows {
+        json.push_str(&format!(
+            r#",{{"V":"{value}","D1C":"{city}","D4C":"{sex}"}}"#
+        ));
+    }
+    json.push(']');
+    json.into_bytes()
+}
+
 #[tokio::test]
-async fn test_source_ibge_censo_golden_csv_json_and_fail_closed() {
+async fn test_source_ibge_censo_sidra() {
     let source = IbgeCensoDataSource::new();
     let params = create_sample_brazil_params();
     let locator = assert_metadata_and_locator(&source, &params, SourceMaturity::Stable);
-
-    // 1. Golden CSV
-    let golden_csv = b"CD_SETOR,CD_MUN,ANO,V0001,V0002,V0003,V0004,V0005\n355030805000001,355030,2022,1250,600,650,410,3850.50\n330455705000002,3304557,2022,980,470,510,320,3100.00\n";
+    let households = "https://apisidra.ibge.gov.br/values/t/4712/n6/in%20n3%2035/v/381/p/2022";
 
     let (ctx, transport) = create_test_context();
-    transport.register_response(&locator, golden_csv.to_vec());
+    transport.register_response(
+        &locator,
+        sidra(&[
+            ("1200013", "6794", "14021"),
+            ("1200013", "4", "7154"),
+            ("1200013", "5", "6867"),
+            // Município que não existia no ano: fica de fora
+            ("9999999", "6794", "..."),
+        ]),
+    );
+    transport.register_response(households, sidra(&[("1200013", "", "4461")]));
 
-    let batches = source
+    let batch = source
         .fetch_and_decode(&params, &ctx)
         .await
-        .expect("IBGE Censo deve decodificar CSV golden");
-    assert_eq!(batches.len(), 1);
-    let batch = &batches[0];
-    assert_eq!(batch.num_rows(), 2);
-
-    let mun_col = batch
-        .column_by_name("municipality_code")
         .unwrap()
-        .as_any()
-        .downcast_ref::<StringArray>()
-        .unwrap();
-    assert_eq!(mun_col.value(0), "3550308"); // Harmonizado 6->7 dígitos
-    assert_eq!(mun_col.value(1), "3304557");
+        .remove(0);
+    assert_eq!(batch.num_rows(), 1);
+    let value = |name: &str| {
+        batch
+            .column_by_name(name)
+            .unwrap()
+            .as_any()
+            .downcast_ref::<UInt32Array>()
+            .unwrap()
+            .value(0)
+    };
+    assert_eq!(value("total_population"), 14021);
+    assert_eq!(value("male_population"), 7154);
+    assert_eq!(value("female_population"), 6867);
+    assert_eq!(value("total_private_households"), 4461);
 
-    let pop_col = batch
-        .column_by_name("total_population")
-        .unwrap()
-        .as_any()
-        .downcast_ref::<UInt32Array>()
-        .unwrap();
-    assert_eq!(pop_col.value(0), 1250);
-
-    // 2. Golden JSON (SIDRA/Agregados)
-    let golden_json = br#"[{"CD_SETOR":"355030805000001","CD_MUN":"3550308","ANO":2022,"V0001":1250,"V0002":600,"V0003":650,"V0004":410,"V0005":3850.5}]"#;
-    transport.register_response(&locator, golden_json.to_vec());
-    let json_batches = source
-        .fetch_and_decode(&params, &ctx)
-        .await
-        .expect("IBGE Censo deve decodificar JSON golden");
-    assert_eq!(json_batches[0].num_rows(), 1);
-
-    // 3. Fail-closed
+    let no_census = DataQueryParams {
+        year: 2015,
+        ..params.clone()
+    };
+    assert!(source.resolve_locator(&no_census).is_err());
     assert_fail_closed_on_corrupt_payload(&source, &params).await;
 }
 

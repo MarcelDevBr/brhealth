@@ -208,19 +208,18 @@ impl HiveParquetStore {
 
         let builder = ParquetRecordBatchReaderBuilder::try_new(file)
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
-        let mut reader = builder
+        let schema = builder.schema().clone();
+        let reader = builder
             .build()
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
 
-        // Consumir o primeiro RecordBatch gravado
-        let batch_opt = reader
-            .next()
-            .transpose()
+        // O leitor entrega lotes de 1.024 linhas: é preciso juntar todos
+        let batches = reader
+            .collect::<Result<Vec<_>, _>>()
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
 
-        batch_opt.ok_or_else(|| {
-            PortError::TabularDecodeError("Arquivo Parquet vazio ou corrompido".into())
-        })
+        arrow::compute::concat_batches(&schema, &batches)
+            .map_err(|e| PortError::TabularDecodeError(e.to_string()))
     }
 
     /// Lê a versão mais recente dos dados para uma partição específica (`uf`, `year`, `month`, `extra_filters`)
@@ -498,6 +497,30 @@ mod tests {
             Field::new("ibge_code", DataType::UInt32, false),
         ]));
         RecordBatch::try_new(schema, vec![names, codes]).unwrap()
+    }
+
+    #[test]
+    fn test_read_returns_every_row_of_large_batches() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HiveParquetStore::new(dir.path()).unwrap();
+        let schema = arrow::datatypes::Schema::new(vec![arrow::datatypes::Field::new(
+            "n",
+            arrow::datatypes::DataType::Int64,
+            false,
+        )]);
+        let batch = RecordBatch::try_new(
+            std::sync::Arc::new(schema),
+            vec![std::sync::Arc::new(
+                arrow::array::Int64Array::from_iter_values(0..5000),
+            )],
+        )
+        .unwrap();
+        store.save_batch("datasus.sim", "AC", 2022, &batch).unwrap();
+        let read = store
+            .read_as_of("datasus.sim", "AC", 2022, Utc::now())
+            .unwrap()
+            .unwrap();
+        assert_eq!(read, batch);
     }
 
     #[test]

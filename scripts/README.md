@@ -34,6 +34,20 @@ python3 scripts/run_all_tests.py
 
 ---
 
+## Status das Fontes (rede real)
+
+Baixa e decodifica uma amostra de cada fonte e mostra `OK`, `SUSPEITA`, `VAZIA` ou `ERRO`. Sai com código 1 se alguma não estiver `OK`, o que permite agendar no CI. `OK` não garante que os valores estejam corretos.
+
+```bash
+python3 scripts/check_sources.py            # todas as fontes
+python3 scripts/check_sources.py datasus    # filtra pelo identificador
+cargo run -p brhealth-cli -- status --json  # saída para automação
+```
+
+O `test_sources.py` é diferente: usa dados simulados e não acessa a rede.
+
+---
+
 ## 2. Limpeza de Caches Analíticos
 
 Remove com segurança e de forma idempotente os caches analíticos persistentes na pasta do usuário (`~/.brhealth/cache` no Linux/macOS ou `%USERPROFILE%\.brhealth\cache` no Windows), particionamentos Hive-Parquet e eventuais artefatos temporários legados. Os caches do BRHealth são intencionalmente alocados no diretório do usuário para **garantir persistência entre reinicializações da máquina**.

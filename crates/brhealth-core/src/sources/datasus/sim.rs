@@ -40,7 +40,7 @@ impl SimDataSource {
             .with_constant_str("BRA")
             .with_harmonized_ibge("CODMUNRES")
             .with_null(DataType::UInt64)
-            .with_date32("DTOBITO", 0)
+            .with_date32_opt("DTOBITO")
             .with_str("CAUSABAS", "R99")
             .with_null(DataType::Utf8)
             .with_sim_age("IDADE")

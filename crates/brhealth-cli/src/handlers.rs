@@ -21,6 +21,7 @@ use brhealth_core::domain::transforms::ontology::MedicalOntologyHarmonizer;
 use brhealth_core::sources::{create_pack_brasil, create_pack_global};
 
 use crate::cli::Commands;
+use crate::status::handle_status;
 
 struct FetchRequest {
     source: String,
@@ -40,6 +41,15 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
     match command {
         Commands::Version => handle_version(),
         Commands::Sources => handle_sources(),
+        Commands::Status {
+            source,
+            timeout,
+            json,
+        } => {
+            if !handle_status(source, timeout, json).await? {
+                std::process::exit(1);
+            }
+        }
         Commands::Dv { code } => handle_dv(code)?,
         Commands::Csap { cid } => handle_csap(cid),
         Commands::Roi {

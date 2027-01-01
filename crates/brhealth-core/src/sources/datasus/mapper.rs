@@ -15,10 +15,10 @@ use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 
 use super::helpers::{
-    build_computed_bool_col, build_constant_str_col, build_date32_col, build_date32_opt_col,
-    build_f64_col, build_harmonized_ibge_col, build_null_col, build_race_col, build_record_id_col,
-    build_sex_col, build_sim_age_col, build_str_col, build_str_opt_col, build_u8_opt_col,
-    build_u16_col, build_u16_opt_col, build_u32_col,
+    build_computed_bool_col, build_constant_str_col, build_date32_opt_col, build_f64_col,
+    build_harmonized_ibge_col, build_null_col, build_race_col, build_record_id_col, build_sex_col,
+    build_sim_age_col, build_str_col, build_str_opt_col, build_u8_opt_col, build_u16_col,
+    build_u16_opt_col, build_u32_col,
 };
 use crate::domain::ports::outbound::PortError;
 
@@ -32,11 +32,6 @@ pub enum ColumnExtractorSpec {
     },
     /// Código de município harmonizado para 7 dígitos canônicos com DV do IBGE.
     HarmonizedIbge { source_col: &'static str },
-    /// Data em formato `Date32` com fallback padrão.
-    Date32 {
-        source_col: &'static str,
-        default_val: i32,
-    },
     /// Data em formato `Date32` opcional (nulo se ausente).
     Date32Opt { source_col: &'static str },
     /// String obrigatória com valor padrão caso nulo.
@@ -121,15 +116,6 @@ impl DatasusBatchHarmonizer {
     #[must_use]
     pub fn with_harmonized_ibge(self, source_col: &'static str) -> Self {
         self.with_column(ColumnExtractorSpec::HarmonizedIbge { source_col })
-    }
-
-    /// Adiciona extrator de `Date32` com fallback padrão.
-    #[must_use]
-    pub fn with_date32(self, source_col: &'static str, default_val: i32) -> Self {
-        self.with_column(ColumnExtractorSpec::Date32 {
-            source_col,
-            default_val,
-        })
     }
 
     /// Adiciona extrator de `Date32` opcional.
@@ -262,10 +248,6 @@ impl DatasusBatchHarmonizer {
                 ColumnExtractorSpec::HarmonizedIbge { source_col } => {
                     build_harmonized_ibge_col(raw_batch, source_col, num_rows)
                 }
-                ColumnExtractorSpec::Date32 {
-                    source_col,
-                    default_val,
-                } => build_date32_col(raw_batch, source_col, *default_val, num_rows),
                 ColumnExtractorSpec::Date32Opt { source_col } => {
                     build_date32_opt_col(raw_batch, source_col, num_rows)
                 }

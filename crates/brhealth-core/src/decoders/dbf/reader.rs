@@ -175,10 +175,61 @@ impl DbfDecoder {
     /// Retorna `PortError::TabularDecodeError` caso o cabeçalho DBF seja corrompido,
     /// os dados estejam truncados ou ocorra falha na montagem do `RecordBatch`.
     pub fn decode_to_record_batch(&self, input: &[u8]) -> Result<RecordBatch, PortError> {
-        let header = DbfHeader::parse(input)?;
+        Self::decode(input, DbfHeader::parse(input)?, None)
+    }
+
+    /// Lê só as colunas pedidas e, se houver filtro, só as linhas em que a coluna tem um dos valores dados.
+    ///
+    /// Colunas pedidas que não existem no arquivo são ignoradas, pois o layout muda entre anos.
+    ///
+    /// # Erros
+    ///
+    /// Além dos erros de [`Self::decode_to_record_batch`], retorna `PortError::TabularDecodeError`
+    /// se a coluna do filtro não existir: sem ela, o resultado traria linhas não pedidas.
+    pub fn decode_columns(
+        &self,
+        input: &[u8],
+        columns: &[&str],
+        row_filter: Option<(&str, &[&str])>,
+    ) -> Result<RecordBatch, PortError> {
+        let mut header = DbfHeader::parse(input)?;
+        let filter = match row_filter {
+            None => None,
+            Some((name, values)) => {
+                let field = header
+                    .fields
+                    .iter()
+                    .find(|f| f.name == name)
+                    .ok_or_else(|| {
+                        PortError::TabularDecodeError(format!(
+                            "Coluna de filtro '{name}' não existe no arquivo DBF"
+                        ))
+                    })?;
+                let start = 1 + field.offset;
+                Some((start..start + field.length, values))
+            }
+        };
+        header.fields.retain(|f| columns.contains(&f.name.as_str()));
+        Self::decode(input, header, filter)
+    }
+
+    fn decode(
+        input: &[u8],
+        header: DbfHeader,
+        row_filter: Option<(std::ops::Range<usize>, &[&str])>,
+    ) -> Result<RecordBatch, PortError> {
         let schema = Self::build_arrow_schema(&header);
 
-        let capacity = header.records_count;
+        // O contador do cabeçalho não é confiável: um arquivo que não é DBF pode declarar
+        // bilhões de registros. A reserva de memória se limita ao que cabe no arquivo.
+        let capacity = if row_filter.is_some() {
+            0
+        } else {
+            let available = input.len().saturating_sub(header.header_size);
+            header
+                .records_count
+                .min(available / header.record_size.max(1))
+        };
         let mut builders: Vec<ColumnBuilder> = header
             .fields
             .iter()
@@ -198,6 +249,15 @@ impl DbfDecoder {
             if record_data[0] == b'*' {
                 // Registro marcado como deletado no DBF é ignorado
                 continue;
+            }
+
+            if let Some((range, accepted)) = &row_filter {
+                let value = record_data
+                    .get(range.clone())
+                    .map_or(&[][..], <[u8]>::trim_ascii);
+                if !accepted.iter().any(|a| a.as_bytes() == value) {
+                    continue;
+                }
             }
 
             for (col_idx, field) in header.fields.iter().enumerate() {
@@ -225,6 +285,29 @@ impl DbfDecoder {
 mod tests {
     use super::*;
     use arrow::array::{Array, StringArray};
+
+    #[test]
+    fn test_absurd_record_count_does_not_exhaust_memory() {
+        let mut dbf = build_single_char_field_dbf("A", 200, &[b"x"]);
+        dbf[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+        let batch = DbfDecoder::new().decode_to_record_batch(&dbf).unwrap();
+        assert_eq!(batch.num_rows(), 1);
+    }
+
+    #[test]
+    fn test_decode_columns_projects_and_filters() {
+        let dbf = build_single_char_field_dbf("UF", 4, &[b"12", b"35", b"AC"]);
+        let decoder = DbfDecoder::new();
+        let batch = decoder
+            .decode_columns(&dbf, &["UF", "INEXISTENTE"], Some(("UF", &["12", "AC"])))
+            .unwrap();
+        assert_eq!((batch.num_rows(), batch.num_columns()), (2, 1));
+        assert!(
+            decoder
+                .decode_columns(&dbf, &["UF"], Some(("OUTRA", &["12"])))
+                .is_err()
+        );
+    }
 
     fn build_single_char_field_dbf(field_name: &str, field_len: u8, rows: &[&[u8]]) -> Vec<u8> {
         let header_size: u16 = 32 + 32 + 1; // 32B header + 1 field descriptor + 0x0D terminator

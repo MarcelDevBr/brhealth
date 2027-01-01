@@ -31,6 +31,20 @@ pub enum Commands {
     /// Lista todas as fontes de dados de saúde e determinantes sociais registradas.
     Sources,
 
+    /// Verifica o status das fontes, baixando e decodificando uma amostra real de cada uma.
+    Status {
+        /// Só as fontes cujo identificador contém este texto (ex: datasus, ibge, sinan).
+        source: Option<String>,
+
+        /// Tempo máximo por fonte, em segundos.
+        #[arg(long, default_value_t = 90)]
+        timeout: u64,
+
+        /// Saída em JSON.
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo de Luhn Módulo 10.
     Dv {
         /// Código municipal do IBGE com 6 dígitos (ex: 355030 para São Paulo).

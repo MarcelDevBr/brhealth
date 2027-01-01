@@ -5,16 +5,17 @@
 //! Funções utilitárias seguras para extração colunar dos microdados DATASUS.
 
 use arrow::array::{
-    Array, ArrayRef, Date32Array, Date32Builder, Float32Array, Float64Array, Float64Builder,
+    Array, ArrayRef, BooleanArray, Date32Array, Float32Array, Float64Array, Float64Builder,
     Int32Array, Int64Array, StringArray, StringBuilder, UInt8Array, UInt8Builder, UInt16Array,
     UInt16Builder, UInt32Array, UInt32Builder, new_null_array,
 };
 use arrow::datatypes::DataType;
 use arrow::record_batch::RecordBatch;
+use chrono::NaiveDate;
 use std::sync::Arc;
 
 use crate::domain::schema::default_values::DEFAULT_IBGE_MUNICIPALITY;
-use crate::domain::transforms::ibge::harmonize_ibge_code_to_buf;
+use crate::domain::transforms::ibge::{harmonize_ibge_code, harmonize_ibge_code_to_buf};
 
 #[inline]
 fn get_typed_col<'a, T: 'static>(batch: &'a RecordBatch, col_name: &str) -> Option<&'a T> {
@@ -29,11 +30,38 @@ pub fn get_str_value<'a>(batch: &'a RecordBatch, col_name: &str, row: usize) -> 
     col.is_valid(row).then(|| col.value(row).trim())
 }
 
-/// Extrai com segurança o valor `Date32` de uma coluna do `RecordBatch`.
-#[inline]
+/// Extrai uma data, em coluna `Date32` ou em texto (ver [`parse_datasus_date`]).
 pub fn get_date32_value(batch: &RecordBatch, col_name: &str, row: usize) -> Option<i32> {
-    let col = get_typed_col::<Date32Array>(batch, col_name)?;
-    col.is_valid(row).then(|| col.value(row))
+    match get_typed_col::<Date32Array>(batch, col_name) {
+        Some(col) => col.is_valid(row).then(|| col.value(row)),
+        None => get_str_value(batch, col_name, row).and_then(parse_datasus_date),
+    }
+}
+
+/// Converte as datas em texto do DATASUS em dias desde 1970-01-01.
+///
+/// Aceita `DDMMAAAA` (SIM, SINASC), `AAAAMMDD` (SIH) e a competência `AAAAMM` (SIA), que vira o
+/// primeiro dia do mês. Com anos de 1900 a 2099, os dois formatos de 8 dígitos nunca se
+/// confundem: lido no formato errado, o texto teria mês 19 ou 20.
+#[must_use]
+pub fn parse_datasus_date(text: &str) -> Option<i32> {
+    if !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let build = |year: &str, month: &str, day: &str| {
+        let year: i32 = year.parse().ok()?;
+        if !(1900..=2099).contains(&year) {
+            return None;
+        }
+        NaiveDate::from_ymd_opt(year, month.parse().ok()?, day.parse().ok()?)
+    };
+    let date = match text.len() {
+        8 => build(&text[4..], &text[2..4], &text[..2])
+            .or_else(|| build(&text[..4], &text[4..6], &text[6..])),
+        6 => build(&text[..4], &text[4..], "01"),
+        _ => None,
+    }?;
+    i32::try_from((date - NaiveDate::default()).num_days()).ok()
 }
 
 /// Extrai com segurança um valor numérico de ponto flutuante `f64` do `RecordBatch`.
@@ -186,6 +214,32 @@ pub fn build_harmonized_ibge_col(batch: &RecordBatch, col_name: &str, num_rows: 
     Arc::new(builder.finish())
 }
 
+/// Constrói a coluna de município com 7 dígitos; código ausente ou inválido vira nulo.
+pub fn build_ibge_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
+    Arc::new(StringArray::from_iter((0..num_rows).map(|i| {
+        get_str_value(batch, col_name, i)
+            .filter(|code| !code.trim_start_matches('0').is_empty())
+            .and_then(|code| harmonize_ibge_code(code).ok())
+    })))
+}
+
+/// Idade máxima aceita. Acima dela, o valor é erro de digitação na origem.
+const MAX_AGE_YEARS: u16 = 130;
+
+/// Idade em anos completos a partir do código do SINAN: unidade (1 = hora, 2 = dia, 3 = mês,
+/// 4 = ano) seguida de três dígitos. Ex.: `4025` = 25 anos, `3006` = 6 meses = 0 anos.
+///
+/// Arquivos antigos usam letra na unidade (`H`, `D`, `M`, `A`): `A015` = 15 anos.
+#[must_use]
+pub fn decode_sinan_age(code: &str) -> Option<u16> {
+    let value: u16 = code.get(1..).filter(|v| v.len() == 3)?.parse().ok()?;
+    match code.as_bytes()[0] {
+        b'1'..=b'3' | b'H' | b'D' | b'M' => Some(0),
+        b'4' | b'A' => (value <= MAX_AGE_YEARS).then_some(value),
+        _ => None,
+    }
+}
+
 /// Constrói a coluna canônica de sexo biológico ("M", "F", "U").
 pub fn build_sex_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
     let mut builder = StringBuilder::with_capacity(num_rows, num_rows * 2);
@@ -230,42 +284,11 @@ pub fn build_race_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> A
     Arc::new(builder.finish())
 }
 
-/// Constrói coluna `Date32` com valor padrão caso nulo.
-pub fn build_date32_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    default_val: i32,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = Date32Builder::with_capacity(num_rows);
-    let date_col = get_typed_col::<Date32Array>(batch, col_name);
-    for i in 0..num_rows {
-        let val = if let Some(col) = date_col
-            && col.is_valid(i)
-        {
-            col.value(i)
-        } else {
-            default_val
-        };
-        builder.append_value(val);
-    }
-    Arc::new(builder.finish())
-}
-
-/// Constrói coluna `Date32` opcional (nulo se ausente).
+/// Constrói coluna `Date32` (nulo se ausente ou inválida).
 pub fn build_date32_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut builder = Date32Builder::with_capacity(num_rows);
-    let date_col = get_typed_col::<Date32Array>(batch, col_name);
-    for i in 0..num_rows {
-        if let Some(col) = date_col
-            && col.is_valid(i)
-        {
-            builder.append_value(col.value(i));
-        } else {
-            builder.append_null();
-        }
-    }
-    Arc::new(builder.finish())
+    Arc::new(Date32Array::from_iter(
+        (0..num_rows).map(|i| get_date32_value(batch, col_name, i)),
+    ))
 }
 
 /// Constrói coluna `Utf8` com valor padrão caso nulo.
@@ -410,17 +433,75 @@ pub fn build_sim_age_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -
     Arc::new(age_builder.finish())
 }
 
-/// Constrói coluna booleana baseada em correspondência de string (ex: "1" = true).
+/// Constrói coluna booleana comparando o código, em texto ou número, com `true_value`.
+///
+/// Coluna ausente ou valor em branco vira nulo: não informado não é o mesmo que "não".
 pub fn build_computed_bool_col(
     batch: &RecordBatch,
     col_name: &str,
     true_value: &str,
     num_rows: usize,
 ) -> ArrayRef {
-    let mut builder = arrow::array::BooleanBuilder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        let is_true = get_str_value(batch, col_name, i) == Some(true_value);
-        builder.append_value(is_true);
+    let ints = get_typed_col::<Int64Array>(batch, col_name);
+    Arc::new(BooleanArray::from_iter((0..num_rows).map(|i| {
+        match ints {
+            Some(col) => col
+                .is_valid(i)
+                .then(|| true_value.parse() == Ok(col.value(i))),
+            None => get_str_value(batch, col_name, i).map(|s| s == true_value),
+        }
+    })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::datatypes::{Field, Schema};
+
+    fn day(y: i32, m: u32, d: u32) -> Option<i32> {
+        let date = NaiveDate::from_ymd_opt(y, m, d)?;
+        i32::try_from((date - NaiveDate::default()).num_days()).ok()
     }
-    Arc::new(builder.finish())
+
+    #[test]
+    fn test_parse_datasus_date() {
+        assert_eq!(parse_datasus_date("25122022"), day(2022, 12, 25));
+        assert_eq!(parse_datasus_date("20221225"), day(2022, 12, 25));
+        assert_eq!(parse_datasus_date("20122012"), day(2012, 12, 20));
+        assert_eq!(parse_datasus_date("20111220"), day(2011, 12, 20));
+        assert_eq!(parse_datasus_date("202201"), day(2022, 1, 1));
+        for invalid in ["", "00000000", "31022022", "2022-1-1", "99999999", "202213"] {
+            assert_eq!(parse_datasus_date(invalid), None, "{invalid}");
+        }
+    }
+
+    #[test]
+    fn test_decode_sinan_age() {
+        for (code, years) in [
+            ("4025", Some(25)),
+            ("4102", Some(102)),
+            ("3006", Some(0)),
+            ("A015", Some(15)),
+            ("M006", Some(0)),
+            ("4401", None),
+            ("0", None),
+            ("", None),
+            ("9999", None),
+        ] {
+            assert_eq!(decode_sinan_age(code), years, "{code}");
+        }
+    }
+
+    #[test]
+    fn test_computed_bool_accepts_numbers_and_keeps_missing_as_null() {
+        let batch = RecordBatch::try_new(
+            Arc::new(Schema::new(vec![Field::new("M", DataType::Int64, true)])),
+            vec![Arc::new(Int64Array::from(vec![Some(1), Some(0), None]))],
+        )
+        .unwrap();
+        let col = build_computed_bool_col(&batch, "M", "1", 3);
+        let expected = BooleanArray::from(vec![Some(true), Some(false), None]);
+        assert_eq!(col.as_ref(), &expected as &dyn Array);
+        assert_eq!(build_computed_bool_col(&batch, "X", "1", 3).null_count(), 3);
+    }
 }

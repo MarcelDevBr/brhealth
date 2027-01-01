@@ -22,7 +22,7 @@ use crate::domain::ports::inbound::{
 use crate::domain::ports::outbound::{PortError, SyncStatePort};
 use crate::domain::provenance::{FairManifest, PipelineStep, SourceProvenance, compute_sha256};
 use crate::domain::registry::SourceRegistry;
-use crate::domain::source_spi::{DataQueryParams, SourceExecutionContext};
+use crate::domain::source_spi::{DataQueryParams, SOURCE_URI_METADATA_KEY, SourceExecutionContext};
 use crate::domain::spatial::h3::append_h3_column;
 use crate::domain::transforms::ibge::harmonize_ibge_code;
 use crate::domain::transforms::ontology::MedicalOntologyHarmonizer;
@@ -86,6 +86,14 @@ pub struct BRHealthApplicationService {
     context: Arc<SourceExecutionContext>,
     sync_state: Arc<dyn SyncStatePort>,
     ontology_harmonizer: Arc<MedicalOntologyHarmonizer>,
+}
+
+/// URI de onde os dados vieram: a anotada no lote pela fonte ou, na falta dela, a padrão.
+fn effective_source_uri(batches: &[RecordBatch], default: &str) -> String {
+    batches
+        .first()
+        .and_then(|b| b.schema().metadata().get(SOURCE_URI_METADATA_KEY).cloned())
+        .unwrap_or_else(|| default.to_string())
 }
 
 impl BRHealthApplicationService {
@@ -203,17 +211,15 @@ impl BRHealthApplicationService {
                     as_of,
                 )
             {
-                (
-                    vec![cached_batch],
-                    DataFreshness::Fresh,
-                    locator.clone(),
-                    None,
-                    true,
-                )
+                let uri = effective_source_uri(std::slice::from_ref(&cached_batch), &locator);
+                (vec![cached_batch], DataFreshness::Fresh, uri, None, true)
             } else {
                 // 2. Cache miss: Ingestão remota com fallback resiliente em espelhos (mirrors)
                 match self.execute_query(source_id, params).await {
-                    Ok(batches) => (batches, DataFreshness::Fresh, locator.clone(), None, false),
+                    Ok(batches) => {
+                        let uri = effective_source_uri(&batches, &locator);
+                        (batches, DataFreshness::Fresh, uri, None, false)
+                    }
                     Err(primary_err) => {
                         let mut mirror_result: Option<(Vec<RecordBatch>, String, String)> = None;
                         for (idx, mirror_uri) in mirror_uris.iter().enumerate() {

@@ -6,6 +6,9 @@
 """
 Script multiplataforma (Linux, macOS, Windows) para teste das 26 fontes de dados do BRHealth.
 Permite testar todas as fontes, por grupo ou individualmente.
+
+Estes testes usam dados simulados e não acessam a rede. Para saber se as fontes estão no ar,
+use `brhealth status` (ou scripts/check_sources.py).
 """
 
 import argparse

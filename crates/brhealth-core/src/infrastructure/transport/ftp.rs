@@ -19,7 +19,7 @@ use crate::domain::ports::outbound::{PortError, TransportPort};
 /// Configurações de resiliência e rede para o cliente FTP do DATASUS.
 #[derive(Debug, Clone)]
 pub struct FtpClientConfig {
-    /// Tempo limite de conexão e resposta.
+    /// Tempo limite de conexão, de resposta e de espera por novos dados durante o download.
     pub timeout: Duration,
     /// Número máximo de tentativas de reconexão (*retries*).
     pub max_retries: usize,
@@ -151,6 +151,47 @@ impl AsyncFtpTransport {
     }
 }
 
+impl AsyncFtpTransport {
+    /// Recebe o arquivo. O limite de tempo vale para cada leitura, não para o arquivo inteiro:
+    /// um arquivo grande pode demorar, desde que os dados continuem chegando.
+    async fn receive(
+        &self,
+        mut ctrl: TcpStream,
+        mut data: TcpStream,
+    ) -> Result<Vec<u8>, PortError> {
+        let stalled = |_| {
+            PortError::TransportError(format!(
+                "Transferência FTP parada há mais de {} s",
+                self.config.timeout.as_secs()
+            ))
+        };
+
+        let mut output = Vec::new();
+        let mut chunk = vec![0u8; 64 * 1024];
+        loop {
+            let n = tokio::time::timeout(self.config.timeout, data.read(&mut chunk))
+                .await
+                .map_err(stalled)??;
+            if n == 0 {
+                break;
+            }
+            output.extend_from_slice(&chunk[..n]);
+        }
+        drop(data);
+
+        let (code, resp) =
+            tokio::time::timeout(self.config.timeout, Self::read_ftp_response(&mut ctrl))
+                .await
+                .map_err(stalled)??;
+        if code != 226 && code != 250 {
+            return Err(PortError::TransportError(format!(
+                "Transferência FTP não finalizou com sucesso (código {code}): {resp}"
+            )));
+        }
+        Ok(output)
+    }
+}
+
 #[async_trait]
 impl TransportPort for AsyncFtpTransport {
     async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
@@ -227,7 +268,7 @@ impl TransportPort for AsyncFtpTransport {
                 let data_addr = format!("{effective_host}:{data_port}");
 
                 // 5. Conecta o canal de dados
-                let mut data_stream = TcpStream::connect(&data_addr).await.map_err(|e| {
+                let data_stream = TcpStream::connect(&data_addr).await.map_err(|e| {
                     PortError::TransportError(format!(
                         "Falha ao conectar canal de dados FTP em {data_addr}: {e}"
                     ))
@@ -245,37 +286,20 @@ impl TransportPort for AsyncFtpTransport {
                     )));
                 }
 
-                // 7. Streaming dos bytes de dados
-                let mut output = Vec::new();
-                data_stream.read_to_end(&mut output).await.map_err(|e| {
-                    PortError::TransportError(format!("Erro durante download de dados FTP: {e}"))
-                })?;
-
-                // Fecha data_stream explicitamente
-                drop(data_stream);
-
-                // 8. Confirmação de conclusão de transferência (226)
-                let (code_complete, resp_complete) =
-                    Self::read_ftp_response(&mut ctrl_stream).await?;
-                if code_complete != 226 && code_complete != 250 {
-                    return Err(PortError::TransportError(format!(
-                        "Transferência FTP não finalizou com sucesso (código {code_complete}): {resp_complete}"
-                    )));
-                }
-
-                Ok(output)
+                Ok((ctrl_stream, data_stream))
             });
 
-            match connect_fut.await {
-                Ok(Ok(bytes)) => return Ok(bytes),
-                Ok(Err(e)) => {
-                    last_error = Some(e.to_string());
-                }
-                Err(_) => {
-                    last_error = Some(format!(
-                        "Tempo limite (timeout) excedido ao conectar ao servidor FTP '{addr}'. O servidor pode estar sobrecarregado ou inacessível."
-                    ));
-                }
+            let result = match connect_fut.await {
+                Ok(Ok((ctrl, data))) => self.receive(ctrl, data).await,
+                Ok(Err(e)) => Err(e),
+                Err(_) => Err(PortError::TransportError(format!(
+                    "Tempo limite (timeout) excedido ao conectar ao servidor FTP '{addr}'. O servidor pode estar sobrecarregado ou inacessível."
+                ))),
+            };
+
+            match result {
+                Ok(bytes) => return Ok(bytes),
+                Err(e) => last_error = Some(e.to_string()),
             }
         }
 

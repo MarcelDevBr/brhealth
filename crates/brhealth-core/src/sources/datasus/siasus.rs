@@ -11,8 +11,8 @@ use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
 use super::helpers::{
-    build_date32_col, build_f64_col, build_harmonized_ibge_col, build_record_id_col, build_str_col,
-    build_str_opt_col, build_u16_opt_col, build_u32_col,
+    build_date32_opt_col, build_f64_col, build_harmonized_ibge_col, build_record_id_col,
+    build_str_col, build_str_opt_col, build_u16_opt_col, build_u32_col,
 };
 use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
@@ -45,7 +45,7 @@ impl SiasusDataSource {
         let cnes_col = build_str_col(raw_batch, "PA_CODUNI", DEFAULT_CNES, num_rows);
         let fac_mun_col = build_harmonized_ibge_col(raw_batch, "PA_UFMUN", num_rows);
         let proc_col = build_str_col(raw_batch, "PA_PROC_ID", DEFAULT_PROCEDURE_SIGTAP, num_rows);
-        let date_col = build_date32_col(raw_batch, "PA_CMP", 0, num_rows);
+        let date_col = build_date32_opt_col(raw_batch, "PA_CMP", num_rows);
         let cid_col = build_str_opt_col(raw_batch, "PA_CIDPRI", 5, num_rows);
         let qty_col = build_u32_col(raw_batch, "PA_QTDPRO", 1, num_rows);
         let cost_col = build_f64_col(raw_batch, "PA_VALPRO", 0.0, num_rows);

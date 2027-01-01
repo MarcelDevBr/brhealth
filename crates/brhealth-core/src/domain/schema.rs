@@ -15,7 +15,7 @@ impl CanonicalSchemas {
             Field::new("country_iso3", DataType::Utf8, false),
             Field::new("jurisdiction_code", DataType::Utf8, false),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("event_date", DataType::Date32, false),
+            Field::new("event_date", DataType::Date32, true),
             Field::new("underlying_cause_icd10", DataType::Utf8, false),
             Field::new("underlying_cause_icd11", DataType::Utf8, true),
             Field::new("age_years", DataType::UInt16, true),
@@ -31,15 +31,15 @@ impl CanonicalSchemas {
             Field::new("record_id", DataType::Utf8, false),
             Field::new("municipality_residence", DataType::Utf8, false),
             Field::new("municipality_hospital", DataType::Utf8, false),
-            Field::new("admission_date", DataType::Date32, false),
-            Field::new("discharge_date", DataType::Date32, false),
+            Field::new("admission_date", DataType::Date32, true),
+            Field::new("discharge_date", DataType::Date32, true),
             Field::new("length_of_stay_days", DataType::UInt16, false),
             Field::new("main_diagnosis_icd10", DataType::Utf8, false),
             Field::new("secondary_diagnosis_icd10", DataType::Utf8, true),
             Field::new("procedure_sigtap", DataType::Utf8, false),
             Field::new("total_paid_amount", DataType::Float64, false),
             Field::new("icu_days", DataType::UInt16, false),
-            Field::new("death_outcome", DataType::Boolean, false),
+            Field::new("death_outcome", DataType::Boolean, true),
             Field::new("is_csap", DataType::Boolean, false),
         ]))
     }
@@ -51,7 +51,7 @@ impl CanonicalSchemas {
             Field::new("country_iso3", DataType::Utf8, false),
             Field::new("jurisdiction_code", DataType::Utf8, false),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("birth_date", DataType::Date32, false),
+            Field::new("birth_date", DataType::Date32, true),
             Field::new("birth_weight_grams", DataType::UInt16, true),
             Field::new("gestational_weeks", DataType::UInt8, true),
             Field::new("apgar_1min", DataType::UInt8, true),
@@ -88,12 +88,12 @@ impl CanonicalSchemas {
     /// Schema Canônico para Doenças e Agravos de Notificação (SINAN)
     pub fn canonical_notifiable_disease_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("notification_id", DataType::Utf8, false),
-            Field::new("disease_code", DataType::Utf8, false),
-            Field::new("notification_date", DataType::Date32, false),
+            Field::new("notification_id", DataType::Utf8, true),
+            Field::new("disease_code", DataType::Utf8, true),
+            Field::new("notification_date", DataType::Date32, true),
             Field::new("symptom_onset_date", DataType::Date32, true),
-            Field::new("patient_municipality", DataType::Utf8, false),
-            Field::new("notification_municipality", DataType::Utf8, false),
+            Field::new("patient_municipality", DataType::Utf8, true),
+            Field::new("notification_municipality", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new("age_years", DataType::UInt16, true),
             Field::new("sex", DataType::Utf8, true),
@@ -111,7 +111,7 @@ impl CanonicalSchemas {
             Field::new("facility_cnes", DataType::Utf8, false),
             Field::new("facility_municipality", DataType::Utf8, false),
             Field::new("procedure_sigtap", DataType::Utf8, false),
-            Field::new("service_date", DataType::Date32, false),
+            Field::new("service_date", DataType::Date32, true),
             Field::new("main_diagnosis_icd10", DataType::Utf8, true),
             Field::new("quantity_produced", DataType::UInt32, false),
             Field::new("total_paid_amount", DataType::Float64, false),
@@ -141,16 +141,21 @@ impl CanonicalSchemas {
     /// Schema Canônico para Vigilância Imunológica e Vacinas (SI-PNI / RNDS)
     pub fn canonical_immunization_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("vaccination_event_id", DataType::Utf8, false),
-            Field::new("vaccine_code", DataType::Utf8, false),
-            Field::new("vaccine_name", DataType::Utf8, false),
-            Field::new("dose_order", DataType::Utf8, false),
-            Field::new("vaccination_date", DataType::Date32, false),
-            Field::new("patient_municipality", DataType::Utf8, false),
-            Field::new("vaccination_facility_cnes", DataType::Utf8, false),
+            Field::new("vaccination_event_id", DataType::Utf8, true),
+            Field::new("vaccine_code", DataType::Utf8, true),
+            Field::new("vaccine_name", DataType::Utf8, true),
+            Field::new("dose_order", DataType::Utf8, true),
+            Field::new("vaccination_date", DataType::Date32, true),
+            Field::new("patient_municipality", DataType::Utf8, true),
+            Field::new("vaccination_facility_cnes", DataType::Utf8, true),
             Field::new("lot_number", DataType::Utf8, true),
             Field::new("patient_age_years", DataType::UInt8, true),
             Field::new("patient_sex", DataType::Utf8, true),
+            // Dados agregados do PNI (1994–2019): cada linha soma as doses de um grupo.
+            Field::new("vaccination_municipality", DataType::Utf8, true),
+            Field::new("reference_period", DataType::Utf8, false), // AAAAMM, ou AAAA até 2003
+            Field::new("age_group_code", DataType::Utf8, true),
+            Field::new("doses_applied", DataType::UInt32, true),
         ]))
     }
 
@@ -158,7 +163,7 @@ impl CanonicalSchemas {
     pub fn canonical_nutritional_surveillance_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
             Field::new("assessment_id", DataType::Utf8, false),
-            Field::new("assessment_date", DataType::Date32, false),
+            Field::new("assessment_date", DataType::Date32, true),
             Field::new("patient_municipality", DataType::Utf8, false),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new("age_months", DataType::UInt16, false),
@@ -202,14 +207,14 @@ impl CanonicalSchemas {
     /// Schema Canônico para Demografia Censitária (IBGE Censo)
     pub fn canonical_demographic_census_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("census_sector_id", DataType::Utf8, false),
+            Field::new("census_sector_id", DataType::Utf8, true),
             Field::new("municipality_code", DataType::Utf8, false),
             Field::new("census_year", DataType::UInt16, false),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new("total_population", DataType::UInt32, false),
-            Field::new("male_population", DataType::UInt32, false),
-            Field::new("female_population", DataType::UInt32, false),
-            Field::new("total_private_households", DataType::UInt32, false),
+            Field::new("male_population", DataType::UInt32, true),
+            Field::new("female_population", DataType::UInt32, true),
+            Field::new("total_private_households", DataType::UInt32, true),
             Field::new("median_household_income_brl", DataType::Float32, true),
         ]))
     }
@@ -411,6 +416,9 @@ impl CanonicalSchemas {
             Field::new("individual_consultations", DataType::UInt32, true),
             Field::new("home_visits", DataType::UInt32, true),
             Field::new("prenatal_consultations", DataType::UInt32, true),
+            Field::new("reference_population", DataType::UInt32, true),
+            // Cobertura potencial da APS (2021 em diante). Passa de 100% e não equivale à da ESF.
+            Field::new("aps_coverage_percent", DataType::Float32, true),
         ]))
     }
 

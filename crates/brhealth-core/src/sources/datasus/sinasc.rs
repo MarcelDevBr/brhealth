@@ -12,7 +12,7 @@ use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
 use super::helpers::{
-    build_constant_str_col, build_date32_col, build_harmonized_ibge_col, build_null_col,
+    build_constant_str_col, build_date32_opt_col, build_harmonized_ibge_col, build_null_col,
     build_race_col, build_record_id_col, build_sex_col, build_u8_opt_col, build_u16_opt_col,
     get_str_value,
 };
@@ -55,7 +55,7 @@ impl SinascDataSource {
         let h3_col = build_null_col(&DataType::UInt64, num_rows);
 
         // 5. birth_date (DTNASC)
-        let birth_date_col = build_date32_col(raw_batch, "DTNASC", 0, num_rows);
+        let birth_date_col = build_date32_opt_col(raw_batch, "DTNASC", num_rows);
 
         // 6. birth_weight_grams (PESO)
         let weight_col = build_u16_opt_col(raw_batch, "PESO", num_rows);
