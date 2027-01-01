@@ -7,7 +7,7 @@
 //! Implementa 5 ferramentas MCP 100% determinísticas respaldadas pelo [`brhealth_core`],
 //! com suporte trilíngue (`pt-BR`/`en`/`es`), modo didático (`concise`/`didactic`),
 //! política *Fail-Closed* (`DATA_UNAVAILABLE`), $k$-anonimato ($k \ge 5$) em modo remoto
-//! e geração automática de Recibo de Verificação 1-Clique (W3C PROV-O + SHA-256).
+//! e geração automática de recibo de cálculo com SHA-256.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use brhealth_core::SourceRegistry;
 use brhealth_core::domain::analytics::csap::{classify_cid10, compute_primary_care_roi};
 use brhealth_core::domain::analytics::guardrails::{
-    GuardrailAlert, GuardrailInput, compute_poisson_rate_ci95, evaluate_guardrails,
+    GuardrailAlert, GuardrailCode, GuardrailInput, compute_poisson_rate_ci95, evaluate_guardrails,
 };
 use brhealth_core::domain::analytics::mortality::{
     DEFAULT_CUTOFF_AGE_BR, compute_age_standardized_mortality_rate, compute_apvp, compute_apvp_rate,
@@ -369,6 +369,16 @@ fn fail_closed(locale: Locale, reason: &str, details: Value) -> ToolCallResult {
     ToolCallResult::from_json(payload, false)
 }
 
+/// Retira do alerta de amostra pequena a contagem suprimida por k-anonimato.
+fn visible_alerts(mut alerts: Vec<GuardrailAlert>, suppressed: bool) -> Vec<GuardrailAlert> {
+    for alert in &mut alerts {
+        if suppressed && alert.code == GuardrailCode::SmallSampleSize {
+            alert.metric_value = None;
+        }
+    }
+    alerts
+}
+
 fn format_guardrails(alerts: &[GuardrailAlert], locale: Locale) -> (Vec<Value>, Vec<String>) {
     let mut structured = Vec::with_capacity(alerts.len());
     let mut summary = Vec::with_capacity(alerts.len());
@@ -441,7 +451,8 @@ fn finalize_verified_response(
             "receipt_path": receipt_path,
             "sha256": sha256,
             "created_at_utc": created_at_utc,
-            "standard": "W3C PROV-O",
+            "scope": "calculation_only",
+            "inputs_verified": false,
             "source_attribution": params.source_attribution,
             "remote_mode": ctx.remote_mode
         }
@@ -924,9 +935,9 @@ fn tool_classify_csap(
     };
 
     let (h_field, h_val) = match locale {
-        Locale::PtBr => ("Campo", "Valor Verificado"),
-        Locale::En => ("Field", "Verified Value"),
-        Locale::Es => ("Campo", "Valor Verificado"),
+        Locale::PtBr => ("Campo", "Valor Calculado"),
+        Locale::En => ("Field", "Calculated Value"),
+        Locale::Es => ("Campo", "Valor Calculado"),
     };
     let md = format!(
         "| {h_field} | {h_val} |\n\
@@ -1195,7 +1206,8 @@ fn compute_apvp_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
 
     let suppressed_str = k_anonymity_label(locale);
     let premature_display = if suppressed {
@@ -1210,9 +1222,9 @@ fn compute_apvp_report(
     };
 
     let (h_metric, h_value) = match locale {
-        Locale::PtBr => ("Indicador (APVP / YLL)", "Valor Verificado"),
-        Locale::En => ("Indicator (YLL / APVP)", "Verified Value"),
-        Locale::Es => ("Indicador (AVPP / APVP)", "Valor Verificado"),
+        Locale::PtBr => ("Indicador (APVP / YLL)", "Valor Calculado"),
+        Locale::En => ("Indicator (YLL / APVP)", "Calculated Value"),
+        Locale::Es => ("Indicador (AVPP / APVP)", "Valor Calculado"),
     };
     let mut md = format!(
         "| {h_metric} | {h_value} |\n\
@@ -1220,10 +1232,15 @@ fn compute_apvp_report(
          | Jurisdiction / Year | {jurisdiction} / {} |\n\
          | Cutoff Age | {cutoff} |\n\
          | Premature Deaths | {premature_display} |\n\
-         | Total APVP (Years Lost) | {apvp_display} |\n\
-         | Mean Years Lost / Premature Death | {mean_years_lost:.2} |\n",
+         | Total APVP (Years Lost) | {apvp_display} |\n",
         year.map_or_else(|| "N/A".to_string(), |y| y.to_string())
     );
+    if !suppressed {
+        let _ = writeln!(
+            md,
+            "| Mean Years Lost / Premature Death | {mean_years_lost:.2} |"
+        );
+    }
     if let Some(rate) = apvp_rate
         && !suppressed
     {
@@ -1407,13 +1424,14 @@ fn compute_standardized_mortality_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
     let suppressed_str = k_anonymity_label(locale);
 
     let (h_metric, h_val) = match locale {
-        Locale::PtBr => ("Indicador (Padronização OMS)", "Valor Verificado"),
-        Locale::En => ("Indicator (WHO Direct Standardization)", "Verified Value"),
-        Locale::Es => ("Indicador (Estandarización OMS)", "Valor Verificado"),
+        Locale::PtBr => ("Indicador (Padronização OMS)", "Valor Calculado"),
+        Locale::En => ("Indicator (WHO Direct Standardization)", "Calculated Value"),
+        Locale::Es => ("Indicador (Estandarización OMS)", "Valor Calculado"),
     };
 
     let md = if suppressed {
@@ -1581,15 +1599,16 @@ fn compute_roi_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
 
     let (h_metric, h_val) = match locale {
-        Locale::PtBr => ("Métrica Econômica (APS / CSAP)", "Valor Verificado"),
+        Locale::PtBr => ("Métrica Econômica (APS / CSAP)", "Valor Calculado"),
         Locale::En => (
             "Health Economics Metric (Primary Care / CSAP)",
-            "Verified Value",
+            "Calculated Value",
         ),
-        Locale::Es => ("Métrica Económica (APS / CSAP)", "Valor Verificado"),
+        Locale::Es => ("Métrica Económica (APS / CSAP)", "Valor Calculado"),
     };
     let mut md = format!(
         "| {h_metric} | {h_val} |\n\

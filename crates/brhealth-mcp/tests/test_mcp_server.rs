@@ -354,6 +354,19 @@ fn test_k_anonymity_suppression_in_remote_mode() {
             .contains("< 5 (suprimido por LGPD)")
     );
 
+    // A contagem não pode aparecer em nenhuma parte da resposta, nem a média que a revela
+    let alert = remote_res["guardrails"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["code"] == "SmallSampleSize")
+        .expect("o alerta de amostra pequena continua");
+    assert!(alert["metric_value"].is_null());
+    let text = alert["plain_explanation"].as_str().unwrap();
+    assert!(text.contains("menos de 20 eventos"), "{text}");
+    let table = remote_res["verified_markdown_table"].as_str().unwrap();
+    assert!(!table.contains("Mean Years Lost"), "{table}");
+
     // Local stdio mode preserves exact counts
     let local_res = call_tool(&local_state, "compute_epidemiological_report", args);
     assert_eq!(local_res["status"], "OK");
@@ -483,7 +496,7 @@ async fn test_http_router_mcp_health_and_receipt_end_to_end() {
     assert!(html.contains("<!DOCTYPE html>"));
     assert!(html.contains(sha256));
     assert!(html.contains("155"));
-    assert!(html.contains("W3C PROV-O"));
+    assert!(html.contains("the calculation only"));
 
     // 4. Unknown receipt -> 404
     let missing_resp = client
