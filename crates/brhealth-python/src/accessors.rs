@@ -312,7 +312,7 @@ impl AmbulatoryAccessor {
     ) -> PyResult<RecordBatchWrapper> {
         let engine_borrow = self.engine.borrow(py);
         let src_id = match source.to_uppercase().as_str() {
-            "SIA" | "SIASUS" => "datasus.sia",
+            "SIA" | "SIASUS" => "datasus.siasus",
             "CNES" => "datasus.cnes",
             other => {
                 return Err(PyValueError::new_err(format!(

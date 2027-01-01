@@ -26,7 +26,7 @@ O binário `brhealth` oferece ferramentas analíticas completas acessíveis dire
 | Subcomando | Descrição |
 | :--- | :--- |
 | `brhealth version` | Exibe a versão, arquitetura e metadados de licenciamento. |
-| `brhealth sources` | Lista todas as 26 fontes oficiais registradas (Pacote Brasil e Pacote Global). |
+| `brhealth sources` | Lista todas as 27 fontes oficiais registradas (Pacote Brasil e Pacote Global). |
 | `brhealth dv <CODE>` | Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo Luhn Módulo 10. |
 | `brhealth csap <CID>` | Classifica um código CID-10 conforme os 19 grupos da Portaria MS/SAS nº 221/2008. |
 | `brhealth roi` | Calcula o Retorno sobre Investimento (ROI) em Saúde Coletiva na Atenção Primária. |
@@ -201,7 +201,7 @@ if brhealth.is_amputation_procedure("0407040011"):
 
 ### 2.3 Consultas e Extrações com o `Engine()`
 
-O motor `Engine()` centraliza o acesso às 26 fontes de dados de saúde e determinantes sociais com acessores semânticos:
+O motor `Engine()` centraliza o acesso às 27 fontes de dados de saúde e determinantes sociais com acessores semânticos:
 
 ```python
 from brhealth import Engine

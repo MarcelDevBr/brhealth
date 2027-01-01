@@ -6,7 +6,7 @@
 Exemplo de Catálogo Federado, Motor Analítico (Engine) e Governança FAIR:
 1. Verificação diagnóstica do ecossistema analítico (`check_environment()`).
 2. Inicialização do motor analítico central `brhealth.Engine()`.
-3. Inspeção e categorização do catálogo de fontes de dados de saúde (26 fontes federadas):
+3. Inspeção e categorização do catálogo de fontes de dados de saúde (27 fontes federadas):
    - DATASUS (SIM, SIH, SINASC, SINAN, SIA, CNES, SISVAN, SIPNI, SISCAN)
    - IBGE (Censo, POF, PNAD Contínua)
    - Meio Ambiente e Clima (INMET, BDQueimadas, Prodes, Siságua)

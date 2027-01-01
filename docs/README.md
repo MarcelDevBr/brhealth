@@ -116,7 +116,7 @@ or a commercial license agreement directly with the author.
     - [📊 Leitor Colunar dBase (.dbf)](USAGE_GUIDE.md#4-leitor-colunar-dbf-arrow): Ingestão direta em `RecordBatch` Apache Arrow com tratamento de encodings.
     - [🗄️ Camada de Cache Hive-Parquet](architecture/sdd_brhealth.md): Particionamento analítico com suporte a Time-Travel e snapshots.
 
-???+ note "🌐 5. Catálogo Federado de Fontes (26 Fontes)"
+???+ note "🌐 5. Catálogo Federado de Fontes (27 Fontes)"
     - Conexão nativa com bases nacionais e globais:
       - **DATASUS**: SIM, SIH, SINASC, SINAN, SIA, CNES, SIPNI, SISVAN, SISCAN, BPS.
       - **IBGE**: Censo Demográfico, PNAD Contínua, POF, PENSE, MUNIC.

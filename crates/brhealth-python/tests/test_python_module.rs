@@ -480,3 +480,22 @@ fn test_python_top_level_shortcuts_symbols_exist() {
     let _sih_fn: SihShortcutFn = brhealth::sih;
     let _sisab_fn: ShortcutFn = brhealth::sisab;
 }
+
+/// Os acessores semânticos só podem apontar para fontes que existem no registro padrão.
+#[test]
+fn test_accessor_source_ids_are_registered() {
+    let registry = brhealth_core::domain::registry::SourceRegistry::standard();
+    let mut checked = 0;
+    for literal in include_str!("../src/accessors.rs")
+        .split('"')
+        .skip(1)
+        .step_by(2)
+    {
+        let is_id = ["datasus.", "ibge."].iter().any(|p| literal.starts_with(p));
+        if is_id {
+            assert!(registry.contains(literal), "{literal}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 12);
+}

@@ -45,7 +45,7 @@
 //!
 //! ## 2. Índice Global de Moran ($I$)
 //!
-//! Para um vetor de valores $x = (x_1, \dots, x_N)$ ($N \ge 2$) com média $\bar{x}$ e matriz de
+//! Para um vetor de valores $x = (x_1, \dots, x_N)$ ($N \ge 4$) com média $\bar{x}$ e matriz de
 //! pesos espaciais binária $w_{ij} \in \{0, 1\}$ ($w_{ii} = 0$, $W = \sum_{i=1}^{N}\sum_{j=1}^{N} w_{ij} > 0$):
 //!
 //! $$I = \frac{N}{W} \cdot \frac{\sum_{i=1}^{N} \sum_{j=1}^{N} w_{ij} (x_i - \bar{x})(x_j - \bar{x})}{\sum_{i=1}^{N} (x_i - \bar{x})^2}$$
@@ -53,14 +53,56 @@
 //! Sob a hipótese nula de aleatoriedade espacial completa, o valor esperado do índice é:
 //!
 //! $$E[I] = -\frac{1}{N - 1}$$
+//!
+//! A decisão usa a variância sob **aleatorização** (Cliff & Ord, 1981). Com $z_i = x_i - \bar{x}$,
+//! $S_0 = W$, $S_1 = \tfrac{1}{2}\sum_i\sum_j (w_{ij} + w_{ji})^2$,
+//! $S_2 = \sum_i (w_{i\cdot} + w_{\cdot i})^2$ e $b_2 = N \sum_i z_i^4 / (\sum_i z_i^2)^2$:
+//!
+//! $$E[I^2] = \frac{N\left[(N^2 - 3N + 3)S_1 - N S_2 + 3S_0^2\right]
+//!   - b_2\left[(N^2 - N)S_1 - 2N S_2 + 6S_0^2\right]}{(N-1)(N-2)(N-3)S_0^2}$$
+//!
+//! $$Z = \frac{I - E[I]}{\sqrt{E[I^2] - E[I]^2}}, \qquad p = \operatorname{erfc}(|Z| / \sqrt{2})$$
+//!
+//! Só há agrupamento ou dispersão quando $p < 0{,}05$ (bilateral). A normal é uma aproximação
+//! assintótica: com poucas áreas, confirme com teste de permutação. Os valores são conferidos nos
+//! testes com a biblioteca independente `esda` (PySAL).
+//!
+//! # Referências
+//!
+//! - Marshall RJ. Mapping disease and mortality rates using empirical Bayes estimators.
+//!   *Appl Stat* 1991;40(2):283-294.
+//! - Moran PAP. Notes on continuous stochastic phenomena. *Biometrika* 1950;37(1-2):17-23.
+//! - Cliff AD, Ord JK. *Spatial Processes: Models and Applications*. London: Pion, 1981.
+
+use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
 use crate::domain::i18n::{Locale, translate};
 use crate::domain::ports::outbound::PortError;
 
-/// Tolerância simétrica em torno de $E[I]$ para classificação como padrão espacial aleatório.
-pub const MORAN_RANDOM_TOLERANCE: f64 = 0.05;
+/// Nível de significância bilateral para declarar agrupamento ou dispersão espacial.
+pub const MORAN_SIGNIFICANCE_LEVEL: f64 = 0.05;
+
+/// Função erro complementar para $x \ge 0$: série de Taylor até 2 e fração contínua acima.
+fn erfc(x: f64) -> f64 {
+    if x < 2.0 {
+        let mut term = x;
+        let mut sum = x;
+        let mut k = 0.0_f64;
+        while term.abs() > 1e-17 * sum.abs() {
+            k += 1.0;
+            term *= -x * x / k;
+            sum += term / (2.0 * k + 1.0);
+        }
+        return 1.0 - sum * std::f64::consts::FRAC_2_SQRT_PI;
+    }
+    // erfc(x) = exp(-x²)/√π · 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + ...))))
+    let tail = (1..=200)
+        .rev()
+        .fold(x, |acc, k| x + (f64::from(k) / 2.0) / acc);
+    (-x * x).exp() * std::f64::consts::FRAC_2_SQRT_PI / 2.0 / tail
+}
 
 /// Aplica a Suavização Bayesiana Empírica Global de Marshall (1991) a taxas epidemiológicas.
 ///
@@ -157,11 +199,11 @@ pub fn empirical_bayes_smooth(
 /// Classificação qualitativa do padrão de autocorrelação espacial segundo o Índice de Moran ($I$).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SpatialClustering {
-    /// Autocorrelação espacial positiva ($I > E[I] + \epsilon$): áreas vizinhas tendem a valores semelhantes (*clusters*).
+    /// Autocorrelação espacial positiva e significativa ($I > E[I]$, $p < 0{,}05$): áreas vizinhas tendem a valores semelhantes (*clusters*).
     PositiveClustering,
-    /// Distribuição espacial compatível com aleatoriedade ($|I - E[I]| \le \epsilon$).
+    /// Distribuição espacial compatível com aleatoriedade ($p \ge 0{,}05$).
     Random,
-    /// Autocorrelação espacial negativa ($I < E[I] - \epsilon$): áreas vizinhas tendem a valores opostos (dispersão/xadrez).
+    /// Autocorrelação espacial negativa e significativa ($I < E[I]$, $p < 0{,}05$): áreas vizinhas tendem a valores opostos (dispersão/xadrez).
     Dispersion,
 }
 
@@ -193,6 +235,10 @@ pub struct MoransIResult {
     pub n: usize,
     /// Soma total dos pesos espaciais ($W = \sum_i \sum_{j \neq i} w_{ij}$).
     pub total_weight: f64,
+    /// Estatística $Z$ sob aleatorização; `None` se a variância for nula (ex.: grafo completo).
+    pub z_score: Option<f64>,
+    /// Valor-p bilateral pela aproximação normal; `None` se `z_score` for `None`.
+    pub p_value: Option<f64>,
     /// Classificação qualitativa do padrão espacial.
     pub pattern: SpatialClustering,
 }
@@ -208,56 +254,61 @@ impl MoransIResult {
     ///     SpatialClustering, compute_global_morans_i,
     /// };
     ///
-    /// // 4 áreas em linha: [10, 10, 0, 0] -> agrupamento espacial positivo
-    /// let values = [10.0, 10.0, 0.0, 0.0];
-    /// let neighbors = vec![vec![1], vec![0, 2], vec![1, 3], vec![2]];
+    /// // 12 áreas em linha, metade alta e metade baixa -> agrupamento espacial positivo
+    /// let values: Vec<f64> = (0..12).map(|i| if i < 6 { 10.0 } else { 0.0 }).collect();
+    /// let neighbors: Vec<Vec<usize>> = (0..12_usize)
+    ///     .map(|i| [i.checked_sub(1), (i < 11).then_some(i + 1)].into_iter().flatten().collect())
+    ///     .collect();
     /// let res = compute_global_morans_i(&values, &neighbors).unwrap();
     /// assert_eq!(res.pattern, SpatialClustering::PositiveClustering);
     /// assert!(res.interpret(Locale::En).contains("Positive spatial clustering"));
     /// ```
     #[must_use]
     pub fn interpret(&self, locale: Locale) -> String {
+        let p = self
+            .p_value
+            .map_or_else(|| "p = n/a".to_string(), |p| format!("p = {p:.3}"));
         match self.pattern {
             SpatialClustering::PositiveClustering => match locale {
                 Locale::PtBr => format!(
-                    "Agrupamento espacial positivo detectado (I de Moran = {:.3}; E[I] = {:.3}): áreas vizinhas apresentam valores semelhantes.",
-                    self.morans_i, self.expected_i
+                    "Agrupamento espacial positivo detectado (I de Moran = {:.3}; E[I] = {:.3}; {p}): áreas vizinhas apresentam valores semelhantes.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::En => format!(
-                    "Positive spatial clustering detected (Moran's I = {:.3}; E[I] = {:.3}): neighboring areas exhibit similar values.",
-                    self.morans_i, self.expected_i
+                    "Positive spatial clustering detected (Moran's I = {:.3}; E[I] = {:.3}; {p}): neighboring areas exhibit similar values.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::Es => format!(
-                    "Agrupamiento espacial positivo detectado (I de Moran = {:.3}; E[I] = {:.3}): las áreas vecinas presentan valores similares.",
-                    self.morans_i, self.expected_i
+                    "Agrupamiento espacial positivo detectado (I de Moran = {:.3}; E[I] = {:.3}; {p}): las áreas vecinas presentan valores similares.",
+                    self.morans_i, self.expected_i,
                 ),
             },
             SpatialClustering::Random => match locale {
                 Locale::PtBr => format!(
-                    "Padrão espacial compatível com aleatoriedade (I de Moran = {:.3}; E[I] = {:.3}): sem evidência de agrupamento ou dispersão.",
-                    self.morans_i, self.expected_i
+                    "Padrão espacial compatível com aleatoriedade (I de Moran = {:.3}; E[I] = {:.3}; {p}): sem evidência de agrupamento ou dispersão.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::En => format!(
-                    "Spatial pattern consistent with randomness (Moran's I = {:.3}; E[I] = {:.3}): no clear clustering or dispersion.",
-                    self.morans_i, self.expected_i
+                    "Spatial pattern consistent with randomness (Moran's I = {:.3}; E[I] = {:.3}; {p}): no clear clustering or dispersion.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::Es => format!(
-                    "Patrón espacial compatible con aleatoriedad (I de Moran = {:.3}; E[I] = {:.3}): sin evidencia de agrupamiento o dispersión.",
-                    self.morans_i, self.expected_i
+                    "Patrón espacial compatible con aleatoriedad (I de Moran = {:.3}; E[I] = {:.3}; {p}): sin evidencia de agrupamiento o dispersión.",
+                    self.morans_i, self.expected_i,
                 ),
             },
             SpatialClustering::Dispersion => match locale {
                 Locale::PtBr => format!(
-                    "Dispersão espacial (autocorrelação negativa) detectada (I de Moran = {:.3}; E[I] = {:.3}): áreas vizinhas apresentam valores contrastantes.",
-                    self.morans_i, self.expected_i
+                    "Dispersão espacial (autocorrelação negativa) detectada (I de Moran = {:.3}; E[I] = {:.3}; {p}): áreas vizinhas apresentam valores contrastantes.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::En => format!(
-                    "Spatial dispersion (negative autocorrelation) detected (Moran's I = {:.3}; E[I] = {:.3}): neighboring areas exhibit contrasting values.",
-                    self.morans_i, self.expected_i
+                    "Spatial dispersion (negative autocorrelation) detected (Moran's I = {:.3}; E[I] = {:.3}; {p}): neighboring areas exhibit contrasting values.",
+                    self.morans_i, self.expected_i,
                 ),
                 Locale::Es => format!(
-                    "Dispersión espacial (autocorrelación negativa) detectada (I de Moran = {:.3}; E[I] = {:.3}): las áreas vecinas presentan valores contrastantes.",
-                    self.morans_i, self.expected_i
+                    "Dispersión espacial (autocorrelación negativa) detectada (I de Moran = {:.3}; E[I] = {:.3}; {p}): las áreas vecinas presentan valores contrastantes.",
+                    self.morans_i, self.expected_i,
                 ),
             },
         }
@@ -267,12 +318,12 @@ impl MoransIResult {
 /// Calcula o Índice Global de Autocorrelação Espacial de Moran ($I$).
 ///
 /// Utiliza pesos binários ($w_{ij} = 1$ para cada vizinho $j \in \text{neighbors}[i]$ com
-/// $j \neq i$, e $w_{ii} = 0$).
+/// $j \neq i$, e $w_{ii} = 0$; vizinhos repetidos contam uma vez).
 ///
 /// # Erros
 ///
 /// Retorna [`PortError::ValidationError`] se:
-/// - `values.len() < 2` ou `values.len() != neighbors.len()`;
+/// - `values.len() < 4` (a variância sob aleatorização exige $N \ge 4$) ou `values.len() != neighbors.len()`;
 /// - qualquer valor em `values` não for finito (`NaN` ou infinito);
 /// - qualquer índice de vizinho estiver fora dos limites `0..values.len()`;
 /// - não houver nenhuma aresta de vizinhança válida ($W = 0$);
@@ -285,21 +336,22 @@ impl MoransIResult {
 ///     SpatialClustering, compute_global_morans_i,
 /// };
 ///
-/// // Padrão alternado em cadeia: [10, 0, 10, 0] -> dispersão (I < 0)
+/// // Quatro áreas alternadas: I é negativo, mas a amostra é pequena demais para concluir
 /// let values = [10.0, 0.0, 10.0, 0.0];
 /// let neighbors = vec![vec![1], vec![0, 2], vec![1, 3], vec![2]];
 /// let res = compute_global_morans_i(&values, &neighbors).unwrap();
 /// assert!(res.morans_i < 0.0);
-/// assert_eq!(res.pattern, SpatialClustering::Dispersion);
+/// assert!(res.p_value.unwrap() > 0.05);
+/// assert_eq!(res.pattern, SpatialClustering::Random);
 /// ```
 pub fn compute_global_morans_i(
     values: &[f64],
     neighbors: &[Vec<usize>],
 ) -> Result<MoransIResult, PortError> {
     let n = values.len();
-    if n < 2 {
+    if n < 4 {
         return Err(PortError::ValidationError(
-            "O Índice Global de Moran exige pelo menos 2 unidades espaciais.".to_string(),
+            "O Índice Global de Moran exige pelo menos 4 unidades espaciais.".to_string(),
         ));
     }
     if neighbors.len() != n {
@@ -327,7 +379,7 @@ pub fn compute_global_morans_i(
     }
 
     let mut numerator = 0.0_f64;
-    let mut total_weight = 0.0_f64;
+    let mut edges: HashSet<(usize, usize)> = HashSet::new();
 
     for (i, nbrs) in neighbors.iter().enumerate() {
         for &j in nbrs {
@@ -336,13 +388,12 @@ pub fn compute_global_morans_i(
                     "Índice de vizinho inválido ({j}) para unidade espacial {i} (N = {n})."
                 )));
             }
-            if j == i {
-                continue;
+            if j != i && edges.insert((i, j)) {
+                numerator += deviations[i] * deviations[j];
             }
-            numerator += deviations[i] * deviations[j];
-            total_weight += 1.0;
         }
     }
+    let total_weight = edges.len() as f64;
 
     if total_weight <= 0.0 {
         return Err(PortError::ValidationError(
@@ -353,12 +404,35 @@ pub fn compute_global_morans_i(
     let morans_i = (n_f / total_weight) * (numerator / denominator);
     let expected_i = -1.0 / (n_f - 1.0);
 
-    let pattern = if morans_i > expected_i + MORAN_RANDOM_TOLERANCE {
-        SpatialClustering::PositiveClustering
-    } else if morans_i < expected_i - MORAN_RANDOM_TOLERANCE {
-        SpatialClustering::Dispersion
-    } else {
-        SpatialClustering::Random
+    // Momentos sob aleatorização (Cliff & Ord, 1981)
+    let mut degree = vec![0.0_f64; n];
+    let mut s1 = 0.0_f64;
+    for &(i, j) in &edges {
+        degree[i] += 1.0;
+        degree[j] += 1.0;
+        // (w_ij + w_ji)² / 2 somado nos dois sentidos: 2 por sentido se recíproco, 1 se não
+        s1 += if edges.contains(&(j, i)) { 2.0 } else { 1.0 };
+    }
+    let s2: f64 = degree.iter().map(|d| d * d).sum();
+    let s0_sq = total_weight * total_weight;
+    let b2 = n_f * deviations.iter().map(|d| d.powi(4)).sum::<f64>() / (denominator * denominator);
+    let second_moment = (n_f * ((n_f * n_f - 3.0 * n_f + 3.0) * s1 - n_f * s2 + 3.0 * s0_sq)
+        - b2 * ((n_f * n_f - n_f) * s1 - 2.0 * n_f * s2 + 6.0 * s0_sq))
+        / ((n_f - 1.0) * (n_f - 2.0) * (n_f - 3.0) * s0_sq);
+    let variance = second_moment - expected_i * expected_i;
+
+    let z_score = (variance > 1e-12).then(|| (morans_i - expected_i) / variance.sqrt());
+    let p_value = z_score.map(|z| erfc(z.abs() / std::f64::consts::SQRT_2));
+
+    let pattern = match (z_score, p_value) {
+        (Some(z), Some(p)) if p < MORAN_SIGNIFICANCE_LEVEL => {
+            if z > 0.0 {
+                SpatialClustering::PositiveClustering
+            } else {
+                SpatialClustering::Dispersion
+            }
+        }
+        _ => SpatialClustering::Random,
     };
 
     Ok(MoransIResult {
@@ -366,6 +440,8 @@ pub fn compute_global_morans_i(
         expected_i,
         n,
         total_weight,
+        z_score,
+        p_value,
         pattern,
     })
 }
@@ -498,6 +574,54 @@ mod tests {
         );
     }
 
+    /// Valores de referência calculados com `esda` (PySAL), grade 5x5 com vizinhança de torre.
+    #[test]
+    fn morans_i_and_marshall_match_independent_implementation() {
+        let neighbors = rook_grid_neighbors(5, 5);
+        let gradient: Vec<f64> = (0..25).map(|i| f64::from(i / 5 + i % 5)).collect();
+        let noise = [
+            16.123, 2.333, 11.254, 8.297, 8.642, 9.353, 3.94, 9.304, 7.404, 19.969, 10.677, 8.942,
+            9.156, 7.996, 6.835, 8.828, 11.446, 9.284, 12.873, 9.401, 10.073, 14.637, 11.635,
+            8.484, 9.451,
+        ];
+        let cases: [(&[f64], f64, f64, f64, SpatialClustering); 2] = [
+            (
+                &gradient,
+                0.75,
+                5.357_330_260_175_873,
+                8.446_065_193_544_8e-8,
+                SpatialClustering::PositiveClustering,
+            ),
+            (
+                &noise,
+                -0.121_417_920_542_136_49,
+                -0.573_182_083_375_722_4,
+                0.566_521_414_166_154_3,
+                SpatialClustering::Random,
+            ),
+        ];
+        for (values, i, z, p, pattern) in cases {
+            let res = compute_global_morans_i(values, &neighbors).unwrap();
+            assert!((res.morans_i - i).abs() < 1e-12);
+            assert!((res.z_score.unwrap() - z).abs() < 1e-9);
+            assert!((res.p_value.unwrap() / p - 1.0).abs() < 1e-9);
+            assert_eq!(res.pattern, pattern);
+        }
+
+        let eb = empirical_bayes_smooth(
+            &[10, 50, 60, 45],
+            &[1_000, 100_000, 100_000, 100_000],
+            100_000.0,
+        )
+        .unwrap();
+        for (got, want) in
+            eb.iter()
+                .zip([385.056_247_85, 50.088_063_49, 59.905_255_84, 45.179_467_31])
+        {
+            assert!((got - want).abs() < 1e-7);
+        }
+    }
+
     #[test]
     fn morans_i_random_pattern_when_near_expected_i() {
         // Grafo completo K_4: para qualquer vetor não-constante, I = -1/(N-1) = E[I] exatamente!
@@ -506,6 +630,7 @@ mod tests {
         let res = compute_global_morans_i(&values, &neighbors).unwrap();
         assert!((res.morans_i - res.expected_i).abs() < 1e-12);
         assert_eq!(res.pattern, SpatialClustering::Random);
+        assert!(res.p_value.is_none());
         assert_eq!(res.pattern.label(Locale::En), "Random");
         assert!(res.interpret(Locale::PtBr).contains("aleatoriedade"));
         assert!(res.interpret(Locale::En).contains("randomness"));
@@ -514,12 +639,14 @@ mod tests {
 
     #[test]
     fn morans_i_validates_inputs() {
+        let chain = vec![vec![1], vec![0, 2], vec![1, 3], vec![2]];
         assert!(compute_global_morans_i(&[1.0], &[vec![]]).is_err());
         assert!(compute_global_morans_i(&[1.0, 2.0], &[vec![1]]).is_err());
-        assert!(compute_global_morans_i(&[1.0, f64::NAN], &[vec![1], vec![0]]).is_err());
-        assert!(compute_global_morans_i(&[5.0, 5.0], &[vec![1], vec![0]]).is_err());
-        assert!(compute_global_morans_i(&[1.0, 2.0], &[vec![], vec![]]).is_err());
-        assert!(compute_global_morans_i(&[1.0, 2.0], &[vec![2], vec![0]]).is_err());
+        assert!(compute_global_morans_i(&[1.0, 2.0, 3.0], &[vec![1], vec![0], vec![0]]).is_err());
+        assert!(compute_global_morans_i(&[1.0, 2.0, f64::NAN, 3.0], &chain).is_err());
+        assert!(compute_global_morans_i(&[5.0; 4], &chain).is_err());
+        assert!(compute_global_morans_i(&[1.0, 2.0, 3.0, 4.0], &vec![vec![]; 4]).is_err());
+        assert!(compute_global_morans_i(&[1.0, 2.0, 3.0, 4.0], &vec![vec![4]; 4]).is_err());
     }
 
     proptest! {

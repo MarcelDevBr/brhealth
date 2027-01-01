@@ -45,7 +45,12 @@ pub const DEFAULT_CUTOFF_AGE_WHO: u16 = 75;
 
 /// Pesos da População Padrão Mundial da OMS (2000–2025) por grupos etários quinquenais.
 ///
-/// Total de indivíduos padrão = 100.000:
+/// Percentuais publicados (Ahmad et al., 2001, GPE Discussion Paper 31, OMS), que somam 100,035
+/// por arredondamento na fonte e por isso são divididos pela soma, para que $\sum_k w_k = 1$.
+/// A faixa 85+ reúne 85-89 (0,44), 90-94 (0,15), 95-99 (0,04) e 100+ (0,005).
+/// Tabela: <https://seer.cancer.gov/stdpopulations/world.who.html>.
+///
+/// Valores por 100.000:
 /// - 0-4 anos: 8.860
 /// - 5-9 anos: 8.690
 /// - 10-14 anos: 8.600
@@ -63,11 +68,30 @@ pub const DEFAULT_CUTOFF_AGE_WHO: u16 = 75;
 /// - 70-74 anos: 2.210
 /// - 75-79 anos: 1.520
 /// - 80-84 anos: 910
-/// - 85+ anos: 600
+/// - 85+ anos: 635
 pub const WHO_STANDARD_POPULATION_WEIGHTS: [f64; 18] = [
-    0.0886, 0.0869, 0.0860, 0.0847, 0.0822, 0.0793, 0.0761, 0.0715, 0.0659, 0.0604, 0.0537, 0.0455,
-    0.0372, 0.0296, 0.0221, 0.0152, 0.0091, 0.0060,
+    8.86 / WHO_PUBLISHED_SUM,
+    8.69 / WHO_PUBLISHED_SUM,
+    8.60 / WHO_PUBLISHED_SUM,
+    8.47 / WHO_PUBLISHED_SUM,
+    8.22 / WHO_PUBLISHED_SUM,
+    7.93 / WHO_PUBLISHED_SUM,
+    7.61 / WHO_PUBLISHED_SUM,
+    7.15 / WHO_PUBLISHED_SUM,
+    6.59 / WHO_PUBLISHED_SUM,
+    6.04 / WHO_PUBLISHED_SUM,
+    5.37 / WHO_PUBLISHED_SUM,
+    4.55 / WHO_PUBLISHED_SUM,
+    3.72 / WHO_PUBLISHED_SUM,
+    2.96 / WHO_PUBLISHED_SUM,
+    2.21 / WHO_PUBLISHED_SUM,
+    1.52 / WHO_PUBLISHED_SUM,
+    0.91 / WHO_PUBLISHED_SUM,
+    0.635 / WHO_PUBLISHED_SUM,
 ];
+
+/// Soma dos percentuais publicados pela OMS.
+const WHO_PUBLISHED_SUM: f64 = 100.035;
 
 /// Resultado da consolidação de métricas de Anos Potenciais de Vida Perdidos (APVP).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -219,6 +243,12 @@ pub fn compute_batch_apvp(
 ///
 /// Requer dois slices com exatamente 18 elementos correspondentes às 18 faixas etárias padrão:
 /// `[0-4, 5-9, ..., 80-84, 85+]`.
+///
+/// # Erros
+///
+/// Retorna [`PortError::ValidationError`] se não houver 18 faixas ou se alguma faixa tiver
+/// população zero: a taxa específica dessa faixa é indefinida, e ignorá-la reduziria a taxa
+/// padronizada sem aviso.
 pub fn compute_age_standardized_mortality_rate(
     observed_deaths_by_age: &[u64],
     local_pop_by_age: &[u64],
@@ -233,12 +263,15 @@ pub fn compute_age_standardized_mortality_rate(
 
     for i in 0..18 {
         let pop = local_pop_by_age[i];
-        if pop > 0 {
-            #[allow(clippy::cast_precision_loss)]
-            let specific_rate = (observed_deaths_by_age[i] as f64) / (pop as f64);
-            let weight = WHO_STANDARD_POPULATION_WEIGHTS[i];
-            standardized_rate_sum += weight * specific_rate;
+        if pop == 0 {
+            return Err(PortError::ValidationError(format!(
+                "Faixa etária {} de 18 tem população zero: a taxa padronizada é indefinida",
+                i + 1
+            )));
         }
+        #[allow(clippy::cast_precision_loss)]
+        let specific_rate = (observed_deaths_by_age[i] as f64) / (pop as f64);
+        standardized_rate_sum += WHO_STANDARD_POPULATION_WEIGHTS[i] * specific_rate;
     }
 
     Ok(standardized_rate_sum * 100_000.0)
@@ -296,6 +329,19 @@ mod tests {
 
         let rate = compute_age_standardized_mortality_rate(&deaths, &pop).unwrap();
         // Se a taxa em todas as faixas é 10 / 10000 = 0.001 (100 por 100k), a taxa padronizada deve ser exatamente 100 por 100k
-        assert!((rate - 100.0).abs() < 1.0);
+        assert!((rate - 100.0).abs() < 1e-9);
+
+        let sum: f64 = WHO_STANDARD_POPULATION_WEIGHTS.iter().sum();
+        assert!((sum - 1.0).abs() < 1e-12);
+
+        // Só a faixa 85+ tem óbitos: 0,635 / 100,035 * 1000 por 100 mil
+        let mut oldest = [0u64; 18];
+        oldest[17] = 100;
+        let rate = compute_age_standardized_mortality_rate(&oldest, &pop).unwrap();
+        assert!((rate - 0.635 / 100.035 * 1_000.0).abs() < 1e-9);
+
+        let mut empty_band = pop;
+        empty_band[3] = 0;
+        assert!(compute_age_standardized_mortality_rate(&deaths, &empty_band).is_err());
     }
 }

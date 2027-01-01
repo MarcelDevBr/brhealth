@@ -25,11 +25,19 @@
 //! - $t_1 = 1$: Procedimentos Gerais e Consultas;
 //! - $t_1 = 2$: Procedimentos Clínicos, Diagnósticos e Terapêuticos;
 //! - $t_1 = 3$: Procedimentos Cirúrgicos e Invasivos;
-//! - $t_1 = 4$: Exames Diagnósticos, Laboratoriais e de Imagem;
-//! - $t_1 = 5$: Materiais e OPME (Órteses, Próteses e Materiais Especiais);
-//! - $t_1 = 6$: Medicamentos, Diárias e Taxas Hospitalares;
+//! - $t_1 = 4$: Procedimentos Diagnósticos e Terapêuticos;
+//! - $t_1 = 5$: Procedimentos de Outros Profissionais de Saúde (psicologia, nutrição etc.);
+//! - $t_1 = 6$: Diárias, Taxas e Gases (tabela 18);
+//! - $t_1 = 7$: Materiais e OPME (tabela 19);
 //! - $t_1 = 8$: Procedimentos Odontológicos;
-//! - $t_1 \in \{0, 7, 9\}$: Outras Tabelas e Taxas Institucionais.
+//! - $t_1 = 9$: Medicamentos (tabela 20);
+//! - $t_1 = 0$: sem uso nas tabelas 18, 19, 20 e 22.
+//!
+//! Os prefixos 1 a 5 e 8 pertencem à tabela 22 (procedimentos e eventos). A tabela 19 também tem
+//! códigos de **9 dígitos iniciados por 1** (ex.: `102807507`), aceitos como materiais.
+//!
+//! Conferido com os dados abertos da ANS, conjunto PDA-049:
+//! <https://dadosabertos.ans.gov.br/FTP/PDA/terminologia_unificada_saude_suplementar_TUSS-049/>
 
 use std::fmt;
 use std::str::FromStr;
@@ -48,20 +56,24 @@ pub enum TussGroup {
     DiagnosticAndTherapeutic,
     /// Prefixo `3` — Procedimentos Cirúrgicos e Invasivos.
     SurgicalAndInvasive,
-    /// Prefixo `4` — Exames Diagnósticos, Laboratoriais e de Imagem.
+    /// Prefixo `4` — Procedimentos Diagnósticos e Terapêuticos.
     DiagnosticImagingAndExams,
-    /// Prefixo `5` — Materiais e OPME (Órteses, Próteses e Materiais Especiais).
+    /// Prefixo `5` — Procedimentos de Outros Profissionais de Saúde (tabela 22).
+    OtherHealthProfessionals,
+    /// Prefixo `6` — Diárias, Taxas e Gases (tabela 18).
+    DailyRatesAndFees,
+    /// Prefixo `7`, ou 9 dígitos iniciados por `1` — Materiais e OPME (tabela 19).
     MaterialsAndOpme,
-    /// Prefixo `6` — Medicamentos, Diárias e Taxas Hospitalares.
-    MedicationsAndDailyRates,
-    /// Prefixo `8` — Procedimentos Odontológicos.
+    /// Prefixo `8` — Procedimentos Odontológicos (tabela 22).
     DentalProcedures,
-    /// Prefixos `0`, `7` ou `9` — Outras Tabelas e Taxas Institucionais.
-    OtherOrInstitutional,
+    /// Prefixo `9` — Medicamentos (tabela 20).
+    Medications,
+    /// Prefixo `0` — sem uso nas tabelas 18, 19, 20 e 22 da ANS.
+    Unassigned,
 }
 
 impl TussGroup {
-    /// Mapeia o primeiro dígito (`0..=9`) de um código TUSS para o respectivo grupo terminológico.
+    /// Mapeia o primeiro dígito (`0..=9`) de um código TUSS de 8 dígitos para o respectivo grupo terminológico.
     #[must_use]
     pub const fn from_prefix_digit(digit: u8) -> Option<Self> {
         match digit {
@@ -69,10 +81,12 @@ impl TussGroup {
             2 => Some(Self::DiagnosticAndTherapeutic),
             3 => Some(Self::SurgicalAndInvasive),
             4 => Some(Self::DiagnosticImagingAndExams),
-            5 => Some(Self::MaterialsAndOpme),
-            6 => Some(Self::MedicationsAndDailyRates),
+            0 => Some(Self::Unassigned),
+            5 => Some(Self::OtherHealthProfessionals),
+            6 => Some(Self::DailyRatesAndFees),
+            7 => Some(Self::MaterialsAndOpme),
             8 => Some(Self::DentalProcedures),
-            0 | 7 | 9 => Some(Self::OtherOrInstitutional),
+            9 => Some(Self::Medications),
             _ => None,
         }
     }
@@ -95,7 +109,7 @@ impl TussGroup {
     /// );
     /// assert_eq!(
     ///     TussGroup::DiagnosticImagingAndExams.description(Locale::Es),
-    ///     "Exámenes Diagnósticos, de Laboratorio e Imagen"
+    ///     "Procedimientos Diagnósticos y Terapéuticos"
     /// );
     /// ```
     #[must_use]
@@ -120,13 +134,13 @@ impl TussGroup {
             (Self::SurgicalAndInvasive, Locale::Es) => "Procedimientos Quirúrgicos e Invasivos",
 
             (Self::DiagnosticImagingAndExams, Locale::PtBr) => {
-                "Exames Diagnósticos, Laboratoriais e de Imagem"
+                "Procedimentos Diagnósticos e Terapêuticos"
             }
             (Self::DiagnosticImagingAndExams, Locale::En) => {
-                "Diagnostic, Laboratory and Imaging Exams"
+                "Diagnostic and Therapeutic Procedures"
             }
             (Self::DiagnosticImagingAndExams, Locale::Es) => {
-                "Exámenes Diagnósticos, de Laboratorio e Imagen"
+                "Procedimientos Diagnósticos y Terapéuticos"
             }
 
             (Self::MaterialsAndOpme, Locale::PtBr) => {
@@ -139,33 +153,39 @@ impl TussGroup {
                 "Materiales y OPME (Órtesis, Prótesis y Materiales Especiales)"
             }
 
-            (Self::MedicationsAndDailyRates, Locale::PtBr) => {
-                "Medicamentos, Diárias e Taxas Hospitalares"
-            }
-            (Self::MedicationsAndDailyRates, Locale::En) => {
-                "Medications, Daily Rates and Hospital Fees"
-            }
-            (Self::MedicationsAndDailyRates, Locale::Es) => {
-                "Medicamentos, Tarifas Diarias y Tasas Hospitalarias"
-            }
+            (Self::DailyRatesAndFees, Locale::PtBr) => "Diárias, Taxas e Gases",
+            (Self::DailyRatesAndFees, Locale::En) => "Daily Rates, Fees and Medical Gases",
+            (Self::DailyRatesAndFees, Locale::Es) => "Estancias, Tasas y Gases Medicinales",
 
             (Self::DentalProcedures, Locale::PtBr) => "Procedimentos Odontológicos",
             (Self::DentalProcedures, Locale::En) => "Dental Procedures",
             (Self::DentalProcedures, Locale::Es) => "Procedimientos Odontológicos",
 
-            (Self::OtherOrInstitutional, Locale::PtBr) => {
-                "Outras Tabelas e Taxas Institucionais TUSS"
+            (Self::OtherHealthProfessionals, Locale::PtBr) => {
+                "Procedimentos de Outros Profissionais de Saúde"
             }
-            (Self::OtherOrInstitutional, Locale::En) => "Other TUSS Tables and Institutional Fees",
-            (Self::OtherOrInstitutional, Locale::Es) => "Otras Tablas y Tasas Institucionales TUSS",
+            (Self::OtherHealthProfessionals, Locale::En) => {
+                "Procedures by Other Health Professionals"
+            }
+            (Self::OtherHealthProfessionals, Locale::Es) => {
+                "Procedimientos de Otros Profesionales de la Salud"
+            }
+
+            (Self::Medications, Locale::PtBr) => "Medicamentos",
+            (Self::Medications, Locale::En) => "Medications",
+            (Self::Medications, Locale::Es) => "Medicamentos",
+
+            (Self::Unassigned, Locale::PtBr) => "Prefixo sem uso nas tabelas TUSS da ANS",
+            (Self::Unassigned, Locale::En) => "Prefix not used in the ANS TUSS tables",
+            (Self::Unassigned, Locale::Es) => "Prefijo sin uso en las tablas TUSS de la ANS",
         }
     }
 }
 
-/// Representação validada e estruturada de um código **TUSS** de 8 dígitos numéricos.
+/// Representação validada e estruturada de um código **TUSS** (8 dígitos, ou 9 na tabela 19).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TussCode {
-    /// Código canônico de 8 dígitos numéricos sem separadores (ex: `"10101012"`).
+    /// Código canônico sem separadores (ex: `"10101012"`).
     pub code: String,
     /// Dígito prefixo da tabela/grupo TUSS (`0..=9`).
     pub table_prefix: u8,
@@ -174,7 +194,7 @@ pub struct TussCode {
 }
 
 impl TussCode {
-    /// Retorna a representação canônica de 8 dígitos sem pontuação.
+    /// Retorna a representação canônica sem pontuação.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.code
@@ -193,6 +213,7 @@ impl TussCode {
     }
 
     /// Formata o código TUSS no padrão visual `X.XX.XX.XX-X` (ex: `"1.01.01.01-2"`).
+    /// Códigos de 9 dígitos são devolvidos sem pontuação.
     #[must_use]
     pub fn formatted(&self) -> String {
         let bytes = self.code.as_bytes();
@@ -219,13 +240,13 @@ impl fmt::Display for TussCode {
 /// Valida e classifica um código **TUSS** (*Terminologia Unificada da Saúde Suplementar*).
 ///
 /// Aceita 8 dígitos numéricos contínuos (ex: `"10101012"`) ou formatados com pontos e hífen
-/// (ex: `"1.01.01.01-2"`), rejeitando caracteres alfabéticos, comprimentos incorretos ou
+/// (ex: `"1.01.01.01-2"`), e os códigos de 9 dígitos iniciados por 1 da tabela 19, rejeitando caracteres alfabéticos, comprimentos incorretos ou
 /// sequências compostas exclusivamente por zeros (`"00000000"`).
 ///
 /// # Erros
 ///
 /// Retorna [`PortError::ValidationError`] se o código contiver caracteres inválidos, não possuir
-/// exatamente 8 dígitos numéricos ou for nulo (`"00000000"`).
+/// 8 dígitos numéricos (ou 9 iniciados por 1) ou for nulo (`"00000000"`).
 ///
 /// # Exemplos
 ///
@@ -247,14 +268,14 @@ impl fmt::Display for TussCode {
 /// ```
 pub fn validate_tuss_code(code: &str) -> Result<TussCode, PortError> {
     let trimmed = code.trim();
-    let mut digits = [0u8; 8];
+    let mut digits = [0u8; 9];
     let mut len = 0usize;
 
     for b in trimmed.bytes() {
         if b.is_ascii_digit() {
-            if len >= 8 {
+            if len >= 9 {
                 return Err(PortError::ValidationError(format!(
-                    "Código TUSS deve conter exatamente 8 dígitos numéricos, recebido: '{code}'"
+                    "Código TUSS deve conter 8 dígitos numéricos (ou 9 iniciados por 1), recebido: '{code}'"
                 )));
             }
             digits[len] = b;
@@ -269,12 +290,14 @@ pub fn validate_tuss_code(code: &str) -> Result<TussCode, PortError> {
         }
     }
 
-    if len != 8 {
+    let is_material_9 = len == 9 && digits[0] == b'1';
+    if len != 8 && !is_material_9 {
         return Err(PortError::ValidationError(format!(
-            "Código TUSS deve conter exatamente 8 dígitos numéricos, encontrado {len} em: '{code}'"
+            "Código TUSS deve conter 8 dígitos numéricos (ou 9 iniciados por 1), encontrado {len} em: '{code}'"
         )));
     }
 
+    let digits = &digits[..len];
     if digits.iter().all(|&b| b == b'0') {
         return Err(PortError::ValidationError(
             "Código TUSS não pode ser composto exclusivamente por zeros.".to_string(),
@@ -282,13 +305,17 @@ pub fn validate_tuss_code(code: &str) -> Result<TussCode, PortError> {
     }
 
     let table_prefix = digits[0] - b'0';
-    let group = TussGroup::from_prefix_digit(table_prefix).ok_or_else(|| {
-        PortError::ValidationError(format!(
-            "Prefixo de tabela TUSS inválido ({table_prefix}) em: '{code}'"
-        ))
-    })?;
+    let group = if is_material_9 {
+        TussGroup::MaterialsAndOpme
+    } else {
+        TussGroup::from_prefix_digit(table_prefix).ok_or_else(|| {
+            PortError::ValidationError(format!(
+                "Prefixo de tabela TUSS inválido ({table_prefix}) em: '{code}'"
+            ))
+        })?
+    };
 
-    let canonical = std::str::from_utf8(&digits)
+    let canonical = std::str::from_utf8(digits)
         .map_err(|_| PortError::ValidationError("Bytes UTF-8 inválidos no código TUSS.".into()))?
         .to_string();
 
@@ -485,10 +512,11 @@ mod tests {
             ("20104090", 2, TussGroup::DiagnosticAndTherapeutic),
             ("30715016", 3, TussGroup::SurgicalAndInvasive),
             ("40304361", 4, TussGroup::DiagnosticImagingAndExams),
-            ("50000144", 5, TussGroup::MaterialsAndOpme),
-            ("60023104", 6, TussGroup::MedicationsAndDailyRates),
+            ("50000144", 5, TussGroup::OtherHealthProfessionals),
+            ("60023104", 6, TussGroup::DailyRatesAndFees),
+            ("70965676", 7, TussGroup::MaterialsAndOpme),
             ("81000030", 8, TussGroup::DentalProcedures),
-            ("90000001", 9, TussGroup::OtherOrInstitutional),
+            ("90035593", 9, TussGroup::Medications),
         ];
 
         for (code, expected_prefix, expected_group) in cases {
@@ -506,6 +534,29 @@ mod tests {
         }
     }
 
+    /// Trecho das tabelas 18, 19, 20 e 22 publicadas pela ANS (PDA-049).
+    #[test]
+    fn test_tuss_groups_match_official_ans_tables() {
+        let csv = include_str!("../../../tests/fixtures/tuss_ans_pda049.csv");
+        let mut checked = 0;
+        for line in csv.lines().skip(1) {
+            let mut cols = line.split(',');
+            let code = cols.next().unwrap();
+            let table = cols.next().unwrap();
+            let group = validate_tuss_code(code).unwrap().group;
+            let expected = match group {
+                TussGroup::DailyRatesAndFees => "18",
+                TussGroup::MaterialsAndOpme => "19",
+                TussGroup::Medications => "20",
+                TussGroup::Unassigned => "-",
+                _ => "22",
+            };
+            assert_eq!(table, expected, "{code}");
+            checked += 1;
+        }
+        assert_eq!(checked, 30);
+    }
+
     #[test]
     fn test_validate_tuss_formatted_and_rejections() {
         let formatted = validate_tuss_code(" 1.01.01.01-2 ").unwrap();
@@ -515,7 +566,8 @@ mod tests {
 
         assert!(validate_tuss_code("00000000").is_err());
         assert!(validate_tuss_code("1010101").is_err());
-        assert!(validate_tuss_code("101010123").is_err());
+        assert!(validate_tuss_code("201010123").is_err());
+        assert!(validate_tuss_code("1010101234").is_err());
         assert!(validate_tuss_code("1010101A").is_err());
         assert!(validate_tuss_code("").is_err());
     }

@@ -53,7 +53,7 @@ fn init_pharmacy_registry() -> HashMap<&'static str, StandardDrugConcept> {
             StandardDrugConcept {
                 atc_code: "A10AC01",
                 active_ingredient: "Insulina NPH",
-                rxnorm_cui: "5856",
+                rxnorm_cui: "253181",
                 anatomical_group: "Trato Digestivo e Metabolismo",
             },
         ),
@@ -118,7 +118,7 @@ fn init_pharmacy_registry() -> HashMap<&'static str, StandardDrugConcept> {
             StandardDrugConcept {
                 atc_code: "R03BA01",
                 active_ingredient: "Dipropionato de Beclometasona",
-                rxnorm_cui: "1343",
+                rxnorm_cui: "1347",
                 anatomical_group: "Aparelho Respiratório",
             },
         ),

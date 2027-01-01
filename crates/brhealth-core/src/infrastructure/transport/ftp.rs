@@ -229,9 +229,7 @@ impl AsyncFtpTransport {
             ctrl_stream.write_all(b"USER anonymous\r\n").await?;
             let (code, resp) = Self::read_ftp_response(&mut ctrl_stream).await?;
             if code == 331 {
-                ctrl_stream
-                    .write_all(b"PASS brhealth@healthanalytics.org\r\n")
-                    .await?;
+                ctrl_stream.write_all(b"PASS anonymous@\r\n").await?;
                 let (code_pass, resp_pass) = Self::read_ftp_response(&mut ctrl_stream).await?;
                 if code_pass != 230 {
                     return Err(PortError::TransportError(format!(
