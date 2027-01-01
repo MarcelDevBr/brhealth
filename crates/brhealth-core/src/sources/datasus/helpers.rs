@@ -14,6 +14,7 @@ use arrow::record_batch::RecordBatch;
 use chrono::{Datelike, NaiveDate, TimeDelta};
 use std::sync::Arc;
 
+use crate::domain::analytics::csap::is_csap;
 use crate::domain::schema::default_values::DEFAULT_IBGE_MUNICIPALITY;
 use crate::domain::transforms::ibge::{harmonize_ibge_code, harmonize_ibge_code_to_buf};
 
@@ -479,6 +480,15 @@ pub fn build_computed_bool_col(
                 .then(|| true_value.parse() == Ok(col.value(i))),
             None => get_str_value(batch, col_name, i).map(|s| s == true_value),
         }
+    })))
+}
+
+/// Constrói a coluna que indica se o diagnóstico está na lista de CSAP.
+///
+/// Diagnóstico ausente conta como fora da lista, pois a coluna não aceita nulo.
+pub fn build_csap_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
+    Arc::new(BooleanArray::from_iter((0..num_rows).map(|i| {
+        Some(get_str_value(batch, col_name, i).is_some_and(is_csap))
     })))
 }
 

@@ -4,6 +4,16 @@ Todas as alterações notáveis no projeto **BRHealth** serão documentadas nest
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+- **Lista de CSAP igual à Portaria SAS/MS nº 221/2008.** Refaça os indicadores de CSAP, custo evitável e ROI já calculados.
+  - Entram: A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77.
+  - Saem: O15, O20.0 e O60.
+  - Mudam do grupo 19 para o 1: A51 a A53.
+- `is_csap` do SIH é sempre calculado. Antes era `false` quando a opção de CSAP não era usada.
+- O cache guarda os dados antes das transformações. O conteúdo de versões anteriores não é mais lido, e a primeira consulta baixa de novo.
+
 ## [0.1.0] - 2026-09-11
 
 ### Adicionado

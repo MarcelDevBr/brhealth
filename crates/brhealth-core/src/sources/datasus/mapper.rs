@@ -10,15 +10,15 @@
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, BooleanArray};
+use arrow::array::ArrayRef;
 use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 
 use super::helpers::{
-    build_computed_bool_col, build_constant_str_col, build_date32_opt_col, build_f64_col,
-    build_harmonized_ibge_col, build_null_col, build_race_col, build_record_id_col, build_sex_col,
-    build_sim_age_col, build_str_col, build_str_opt_col, build_u8_opt_col, build_u16_col,
-    build_u16_opt_col, build_u32_col,
+    build_computed_bool_col, build_constant_str_col, build_csap_col, build_date32_opt_col,
+    build_f64_col, build_harmonized_ibge_col, build_null_col, build_race_col, build_record_id_col,
+    build_sex_col, build_sim_age_col, build_str_col, build_str_opt_col, build_u8_opt_col,
+    build_u16_col, build_u16_opt_col, build_u32_col,
 };
 use crate::domain::ports::outbound::PortError;
 
@@ -71,8 +71,8 @@ pub enum ColumnExtractorSpec {
     },
     /// Coluna com valor constante de string para todas as linhas.
     ConstantStr { value: &'static str },
-    /// Coluna com valor booleano constante para todas as linhas.
-    ConstantBool { value: bool },
+    /// Indica se o diagnóstico está na lista de CSAP.
+    Csap { source_col: &'static str },
     /// Booleano calculado via comparação de string (ex: "1" = true).
     ComputedBool {
         source_col: &'static str,
@@ -205,10 +205,10 @@ impl DatasusBatchHarmonizer {
         self.with_column(ColumnExtractorSpec::ConstantStr { value })
     }
 
-    /// Adiciona coluna booleana constante.
+    /// Adiciona coluna que indica se o diagnóstico está na lista de CSAP.
     #[must_use]
-    pub fn with_constant_bool(self, value: bool) -> Self {
-        self.with_column(ColumnExtractorSpec::ConstantBool { value })
+    pub fn with_csap(self, source_col: &'static str) -> Self {
+        self.with_column(ColumnExtractorSpec::Csap { source_col })
     }
 
     /// Adiciona coluna booleana computada via igualdade de string.
@@ -289,8 +289,8 @@ impl DatasusBatchHarmonizer {
                 ColumnExtractorSpec::ConstantStr { value } => {
                     build_constant_str_col(value, num_rows)
                 }
-                ColumnExtractorSpec::ConstantBool { value } => {
-                    Arc::new(BooleanArray::from(vec![*value; num_rows]))
+                ColumnExtractorSpec::Csap { source_col } => {
+                    build_csap_col(raw_batch, source_col, num_rows)
                 }
                 ColumnExtractorSpec::ComputedBool {
                     source_col,
@@ -309,7 +309,7 @@ impl DatasusBatchHarmonizer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow::array::StringArray;
+    use arrow::array::{BooleanArray, StringArray};
     use arrow::datatypes::Field;
 
     #[test]
@@ -345,7 +345,7 @@ mod tests {
             .with_harmonized_ibge("MUNIC_RES")
             .with_str("DIAG_PRINC", "Z00")
             .with_computed_bool("MORTE", "1")
-            .with_constant_bool(false);
+            .with_csap("DIAG_PRINC");
 
         let harmonized = harmonizer
             .harmonize(&raw_batch)

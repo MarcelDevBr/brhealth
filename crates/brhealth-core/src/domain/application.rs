@@ -34,6 +34,11 @@ use crate::domain::transforms::pipeline::{
 use crate::infrastructure::storage::hive_parquet::HiveParquetStore;
 use crate::infrastructure::transport::resilience::DataFreshness;
 
+/// Subpasta do cache. Muda quando o conteúdo gravado por versões anteriores deixa de ser confiável.
+///
+/// Os dados sem esta subpasta têm datas, óbitos e CSAP errados e não são mais lidos.
+const CACHE_FORMAT: &str = "v2";
+
 /// Opções de configuração para o pipeline analítico de ponta a ponta.
 #[derive(Debug, Clone, Default)]
 pub struct PipelineExecutionOptions {
@@ -195,7 +200,8 @@ impl BRHealthApplicationService {
         let cache_dir = options
             .cache_base_path
             .clone()
-            .unwrap_or_else(crate::infrastructure::cache::default_cache_dir);
+            .unwrap_or_else(crate::infrastructure::cache::default_cache_dir)
+            .join(CACHE_FORMAT);
         let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
         let as_of = params.as_of_snapshot.unwrap_or_else(Utc::now);
 
@@ -397,7 +403,7 @@ impl BRHealthApplicationService {
             step_counter += 1;
         }
 
-        let processed_batches = pipeline.execute_batches(raw_batches)?;
+        let processed_batches = pipeline.execute_batches(raw_batches.clone())?;
 
         // 5. Sumário de CSAP (se aplicável)
         let csap_summary = if options.enrich_csap || source_id.contains("sih") {
@@ -412,7 +418,8 @@ impl BRHealthApplicationService {
             && options.persist_to_cache
             && let Ok(store) = HiveParquetStore::new(&cache_dir)
         {
-            for batch in &processed_batches {
+            // Sem as transformações: elas dependem das opções de cada consulta e são refeitas na leitura
+            for batch in &raw_batches {
                 if let Ok(snap_record) = store.save_batch_partitioned(
                     source_id,
                     uf,

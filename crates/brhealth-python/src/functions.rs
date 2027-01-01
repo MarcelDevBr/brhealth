@@ -257,32 +257,11 @@ pub fn is_csap(cid: &str) -> bool {
 /// Retorna o título descritivo oficial de um grupo CSAP (1 a 19) segundo a Portaria MS/SAS nº 221/2008.
 #[pyfunction]
 pub fn csap_group_name(group_id: u8) -> PyResult<String> {
-    let group = match group_id {
-        1 => CsapGroup::Imunopreveniveis,
-        2 => CsapGroup::Gastroenterites,
-        3 => CsapGroup::Anemia,
-        4 => CsapGroup::DeficienciasNutricionais,
-        5 => CsapGroup::InfeccoesOuvidoNarizGarganta,
-        6 => CsapGroup::PneumoniasBacterianas,
-        7 => CsapGroup::Asma,
-        8 => CsapGroup::DoencasPulmonares,
-        9 => CsapGroup::Hipertensao,
-        10 => CsapGroup::Angina,
-        11 => CsapGroup::InsuficienciaCardiaca,
-        12 => CsapGroup::DoencasCerebrovasculares,
-        13 => CsapGroup::DiabetesMellitus,
-        14 => CsapGroup::Epilepsias,
-        15 => CsapGroup::InfeccaoTratoUrinario,
-        16 => CsapGroup::InfeccoesPele,
-        17 => CsapGroup::DoencaInflamatoriaPelvica,
-        18 => CsapGroup::UlceraGastrointestinal,
-        19 => CsapGroup::DoencasPreNatalParto,
-        other => {
-            return Err(PyValueError::new_err(format!(
-                "Grupo CSAP inválido: {other}. Os grupos válidos são de 1 a 19."
-            )))
-        }
-    };
+    let group = CsapGroup::from_id(group_id).ok_or_else(|| {
+        PyValueError::new_err(format!(
+            "Grupo CSAP inválido: {group_id}. Os grupos válidos são de 1 a 19."
+        ))
+    })?;
     Ok(group.name().to_string())
 }
 

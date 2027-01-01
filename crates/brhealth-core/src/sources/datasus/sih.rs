@@ -48,7 +48,7 @@ impl SihDataSource {
             .with_f64("VAL_TOT", 0.0)
             .with_u16("UTI_MES_TO", 0)
             .with_computed_bool("MORTE", "1")
-            .with_constant_bool(false);
+            .with_csap("DIAG_PRINC");
 
         harmonizer.harmonize(raw_batch)
     }

@@ -402,3 +402,62 @@ async fn test_manifest_real_sha256_pipeline_steps_persist_flag_and_mirror_fallba
     // 4. persist_to_cache: false deve ser respeitado (nenhum snapshot persistido)
     assert!(result.persisted_snapshot_id.is_none());
 }
+
+/// A CSAP acompanha a consulta atual, e não as opções de quem gravou o cache.
+#[tokio::test]
+async fn test_sih_csap_is_independent_of_cached_options() {
+    use arrow::array::{AsArray, RecordBatch};
+    use brhealth_core::domain::analytics::csap::is_csap;
+    use brhealth_core::sources::SihDataSource;
+
+    let tmp = tempdir().unwrap();
+    let mut registry = SourceRegistry::new();
+    registry.register(SihDataSource::new());
+    let sync_state = Arc::new(DiskSyncState::open(tmp.path().join("state.db")).unwrap());
+    let context = Arc::new(SourceExecutionContext {
+        transport: Arc::new(FixtureTransport {
+            data: include_bytes!("fixtures/RDAC2201.dbc").to_vec(),
+        }),
+        decompressor: Arc::new(DbcDecompressor::new().unwrap()),
+        cache: Arc::new(MockCache),
+        state: sync_state.clone(),
+    });
+    let service = BRHealthApplicationService::new(Arc::new(registry), context, sync_state);
+    let params = DataQueryParams {
+        scope: GeographicScope::National {
+            iso_3166_alpha3: "BRA".into(),
+        },
+        jurisdiction_code: Some("AC".into()),
+        year: 2022,
+        month: Some(1),
+        extra_filters: Default::default(),
+        as_of_snapshot: None,
+    };
+    let fetch = async |enrich_csap: bool| -> RecordBatch {
+        let options = PipelineExecutionOptions {
+            enrich_csap,
+            persist_to_cache: true,
+            cache_base_path: Some(tmp.path().join("cache")),
+            ..Default::default()
+        };
+        let mut result = service
+            .execute_full_pipeline("datasus.sih", &params, &options)
+            .await
+            .unwrap();
+        result.batches.remove(0)
+    };
+
+    let enriched = fetch(true).await;
+    let plain = fetch(false).await;
+    assert!(enriched.column_by_name("csap_group_id").is_some());
+    assert!(plain.column_by_name("csap_group_id").is_none());
+    for batch in [&enriched, &plain] {
+        let flags = batch.column_by_name("is_csap").unwrap().as_boolean();
+        let diagnoses = batch.column_by_name("main_diagnosis_icd10").unwrap();
+        let diagnoses = diagnoses.as_string::<i32>();
+        assert_eq!(flags.len(), 3977);
+        assert!((0..flags.len()).all(|i| flags.value(i) == is_csap(diagnoses.value(i))));
+        // Conferido com o anexo da Portaria, linha a linha
+        assert_eq!(flags.true_count(), 574);
+    }
+}
