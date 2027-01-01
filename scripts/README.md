@@ -72,7 +72,21 @@ cargo run -p brhealth-cli -- clean-cache --cargo
 
 ---
 
-## 3. Testes Granulares por Fonte de Dados (27 Fontes Oficiais)
+## 3. Situação Real das Fontes
+
+Baixa e lê uma amostra de cada fonte direto da origem. Exige internet.
+
+```bash
+python3 scripts/check_sources.py           # todas as fontes
+python3 scripts/check_sources.py datasus   # só o DATASUS
+brhealth status                            # o mesmo, pela linha de comando
+```
+
+Resultados: `OK` (baixou e leu), `SUSPEITA`, `VAZIA`, `ERRO` e `CADASTRO` (a fonte exige cadastro, caso do IHME). `OK` não quer dizer que todos os valores foram conferidos: veja [Decisões Metodológicas](../docs/DECISOES_METODOLOGICAS.md).
+
+## 4. Testes por Fonte sem Internet (27 Fontes)
+
+Usa trechos gravados no repositório. Não mostra se a fonte está no ar.
 
 Permite testar de forma isolada, por grupo ou exaustiva cada uma das **27 fontes oficiais** suportadas pelo motor analítico BRHealth (DATASUS, IBGE, MDS, órgãos ambientais e fontes globais/supranacionais).
 

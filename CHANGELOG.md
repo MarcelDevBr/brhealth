@@ -6,13 +6,57 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Não lançado]
 
+O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS.md](docs/DECISOES_METODOLOGICAS.md), com a lista de resultados que precisam ser refeitos.
+
+### Mudanças incompatíveis
+- **Colunas:** o que falta na origem é nulo. Antes havia códigos fictícios (`R99`, `Z00`, `U`, `0000000`).
+- **SIA e CNES:** o mês é obrigatório.
+- **Proporções** de CSAP e de custo evitável: sempre de 0 a 1.
+- **`reconcile_historical_ibge_code`:** sem o parâmetro `reference_year`.
+- **Junção espacial:** devolve todas as correspondências, com sufixo `_right` nas colunas repetidas.
+- **S2:** os identificadores mudaram e agora são os do Google.
+- **Moran:** exige 4 áreas; `MORAN_RANDOM_TOLERANCE` deu lugar a `MORAN_SIGNIFICANCE_LEVEL`, e o resultado traz `z_score` e `p_value`.
+- **Padronização por idade:** faixa com população zero é erro.
+- **TUSS:** `TussGroup` tem novas variantes (`OtherHealthProfessionals`, `DailyRatesAndFees`, `Medications`, `Unassigned`).
+- **FHIR:** `Condition` e `Procedure` exigem o CNS do paciente para gerar o JSON; saem as constantes `RNDS_*_PROFILE`.
+- **R:** `fetch_source()` devolve um `data.frame`.
+- **Rust:** `domain::application` virou `application`; saem `ResilientTransport`, `LocalCachePort` e `MemoryCache`; `sha256_raw_payload` é opcional; Arrow 60 e PyO3 0.30.
+- **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
+
+### Adicionado
+- `brhealth status` e `scripts/check_sources.py`, que baixam e leem uma amostra real de cada fonte.
+- Leitura real de SINAN, SI-PNI, SISAB, SISCAN, SISVAN, BPS, Censo, PNAD, PeNSE, POF, MUNIC, CadÚnico, INMET, BDQueimadas, PRODES, SISAGUA, ERA5, WorldPop, PLISA e OpenAQ. O IHME lê o arquivo exportado pelo usuário.
+- Filtros na linha de comando: `brhealth fetch -f NOME=VALOR`.
+- Validade do cache (30 dias), ajustável por `max_cache_days` no Python.
+- Exportação do manifesto em PROV-O (`.jsonld`).
+- Pacote R com `fetch_source()` e `provenance()`, testado no CI.
+
 ### Corrigido
-- **Lista de CSAP igual à Portaria SAS/MS nº 221/2008.** Refaça os indicadores de CSAP, custo evitável e ROI já calculados.
-  - Entram: A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77.
-  - Saem: O15, O20.0 e O60.
-  - Mudam do grupo 19 para o 1: A51 a A53.
-- `is_csap` do SIH é sempre calculado. Antes era `false` quando a opção de CSAP não era usada.
-- O cache guarda os dados antes das transformações. O conteúdo de versões anteriores não é mais lido, e a primeira consulta baixa de novo.
+- **CSAP igual à Portaria SAS/MS 221/2008.** Entram A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77; saem O15, O20.0 e O60; A51 a A53 passam do grupo 19 para o 1. `is_csap` do SIH é sempre calculado.
+- **Datas** de SIM, SINASC, SIH e SIA, que vinham como 1970, e **óbitos** do SIH, que vinham zerados.
+- **SIM:** óbito materno pela regra da razão de mortalidade materna; idade ignorada é nula.
+- **SIH:** sem mês, lê o ano todo; antes trazia só janeiro. Acentos corretos (CP850).
+- **SIA:** valor aprovado no lugar do apresentado; lê os meses divididos em partes.
+- **CNES:** leitos de UTI somados da tabela de leitos.
+- **Arquivos `.dbc` corrompidos** são recusados pelo CRC-32.
+- **Municípios extintos:** 60 códigos de Goiás para o Tocantins e Pinto Bandeira, pela tabela oficial.
+- **População padrão da OMS:** 85+ passa de 0,60% para 0,635%, e os pesos somam 1.
+- **Moran:** só declara padrão espacial com p < 0,05.
+- **CID-11:** A90, B20, C50, E40, I50, O00 e O14, pelo mapa da OMS de 2026-01.
+- **Causas restritas por sexo:** listas completas da CID-10, Volume 2.
+- **TUSS:** significado dos prefixos 5, 6, 7 e 9; aceita materiais de 9 dígitos.
+- **RxNorm:** insulina NPH (253181) e beclometasona (1347).
+- **FHIR:** recusa datas inexistentes e não declara mais perfis da RNDS que não cumpre.
+- **Proveniência:** o manifesto cita todos os arquivos, com o hash dos bytes recebidos.
+- **Python:** `engine.ambulatory.fetch()` sempre falhava para o SIA.
+- **Cache:** a segunda leitura trazia só 1.024 linhas; `clean-cache` só apaga o que o BRHealth gravou.
+- Textos acentuados no lugar de códigos não derrubam mais o programa.
+
+### Segurança
+- Dependências atualizadas: de 23 vulnerabilidades conhecidas para nenhuma (`cargo audit`).
+- O site da documentação não carrega mais script de `polyfill.io`.
+- MCP remoto: alertas e médias não revelam contagens suprimidas.
+- O espelho de dados valida as entradas antes de usá-las no shell.
 
 ## [0.1.0] - 2026-09-11
 

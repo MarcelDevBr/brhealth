@@ -168,7 +168,7 @@ paths-ignore:
 A compilação do `cargo install cargo-audit` (que consumia ~1m30s) foi substituída pelo binário oficial pré-compilado via `taiki-e/install-action@cargo-audit`, reduzindo a execução para **9 segundos**.
 
 ### 3.4. Gestão de Exceções de Segurança (`.cargo/audit.toml`)
-Vulnerabilidades conhecidas em dependências transitivas ou pacotes em transição upstream são formalmente documentadas e controladas através de [`.cargo/audit.toml`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/.cargo/audit.toml), prevenindo falsos-positivos na esteira de CI.
+Vulnerabilidades conhecidas em dependências transitivas ou pacotes em transição upstream são formalmente documentadas e controladas através de [`.cargo/audit.toml`](https://github.com/MarcelDevBr/brhealth/blob/main/.cargo/audit.toml), prevenindo falsos-positivos na esteira de CI.
 
 ---
 

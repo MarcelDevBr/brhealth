@@ -1,5 +1,7 @@
 # BRHealth — Plano Mestre de Melhorias (5 Frentes Estratégicas)
 
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Missão:** Tornar o **BRHealth** inquestionavelmente a melhor ferramenta de dados de saúde coletiva do Brasil — deixando todos os concorrentes para trás sem perder o foco no que realmente importa: **disponibilidade dos dados, desempenho extremo, usabilidade radical para quem não sabe TI nem estatística, segurança e consistência à prova de dados inventados, inovação de ponta e utilidade prática imediata.**
 >
 > **Origem & Propósito Real (Pesquisa + Gestão + Educação + Tecnologia):** O BRHealth une quatro propósitos complementares em um único motor:
@@ -82,11 +84,11 @@ Em vez de competir apenas em um nicho, o BRHealth **abraça o melhor de cada fer
 **Meta:** *O dado certo, completo, atualizado e rápido — mesmo quando o FTP do DATASUS estiver fora do ar.*
 
 ### Correções Críticas Imediatas (P0)
-- [ ] **Transporte Multiprotocolo (`MultiProtocolTransport`):** Substituir o uso exclusivo de `AsyncFtpTransport` em [`application.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/application.rs#L107-L124) por roteamento unificado (`ftp://`, `http(s)://`, `file://`) com retentativas e backoff.
-- [ ] **Correção do Cache Local Hive-Parquet:** Incluir `month={mm}` e hash de `extra_filters` na chave de partição em [`hive_parquet.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/infrastructure/storage/hive_parquet.rs#L72-L88) (evitando colisão entre meses/agravos), respeitar `persist_to_cache` e usar `DiskSyncState` por padrão.
-- [ ] **Correção do Fallback de Mirrors:** Em [`application.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/application.rs#L268), harmonizar os bytes já baixados do mirror em vez de rechamar a URL primária que falhou.
-- [ ] **Correção de Encoding DBF:** Trocar `String::from_utf8_lossy` em [`dbf/reader.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/decoders/dbf/reader.rs#L52) por `encoding_rs` (Windows-1252 / CP850) para nunca corromper acentos do português.
-- [ ] **Eliminar Stubs Silenciosos nas 16 Fontes Não-DATASUS:** Implementar decodificadores nativos Arrow para **CSV, JSON/OData, Parquet e ZIP**; conectar APIs reais (**SIDRA/IBGE**, **WHO GHO**, **OpenAQ v3**, **OpenDataSUS CKAN**); classificar maturidade (`Stable | Beta | RequiresApiKey`) e substituir a asserção tautológica de [`test_each_source.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/tests/test_each_source.rs#L100) por testes golden reais (`num_rows() > 0`).
+- [ ] **Transporte Multiprotocolo (`MultiProtocolTransport`):** Substituir o uso exclusivo de `AsyncFtpTransport` em [`application.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/application.rs#L107-L124) por roteamento unificado (`ftp://`, `http(s)://`, `file://`) com retentativas e backoff.
+- [ ] **Correção do Cache Local Hive-Parquet:** Incluir `month={mm}` e hash de `extra_filters` na chave de partição em [`hive_parquet.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/infrastructure/storage/hive_parquet.rs#L72-L88) (evitando colisão entre meses/agravos), respeitar `persist_to_cache` e usar `DiskSyncState` por padrão.
+- [ ] **Correção do Fallback de Mirrors:** Em [`application.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/application.rs#L268), harmonizar os bytes já baixados do mirror em vez de rechamar a URL primária que falhou.
+- [ ] **Correção de Encoding DBF:** Trocar `String::from_utf8_lossy` em [`dbf/reader.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/decoders/dbf/reader.rs#L52) por `encoding_rs` (Windows-1252 / CP850) para nunca corromper acentos do português.
+- [ ] **Eliminar Stubs Silenciosos nas 16 Fontes Não-DATASUS:** Implementar decodificadores nativos Arrow para **CSV, JSON/OData, Parquet e ZIP**; conectar APIs reais (**SIDRA/IBGE**, **WHO GHO**, **OpenAQ v3**, **OpenDataSUS CKAN**); classificar maturidade (`Stable | Beta | RequiresApiKey`) e substituir a asserção tautológica de [`test_each_source.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/tests/test_each_source.rs#L100) por testes golden reais (`num_rows() > 0`).
 
 ### Expansão de Cobertura e Resiliência (P1)
 - [ ] **Espelho Parquet Automatizado (`brhealth-data`):** Pipeline mensal via GitHub Actions convertendo os `.dbc` oficiais para **Apache Parquet** em storage público (HuggingFace Datasets / Cloudflare R2 / S3) com SHA-256 — downloads em segundos e imunidade às quedas do DATASUS.
@@ -163,7 +165,7 @@ Concorrentes como `healthbR`, `microdatasus` e `Base dos Dados` brilham porque o
 **Meta:** *Criar capacidades que nenhum concorrente no Brasil possui — mudando a categoria do produto.*
 
 - [ ] **IA Determinística com Zero Alucinação (`crates/brhealth-mcp`):** Arquitetura híbrida onde o LLM traduz a intenção e explica os achados, mas **100% da busca, filtragem e matemática rodam no motor Rust/Arrow** — eliminando alucinação numérica em saúde pública.
-- [ ] **Reprodutibilidade Criptográfica Completa (FAIR + W3C PROV-O):** Corrigir [`application.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/application.rs#L313-L321) para registrar **SHA-256 real dos bytes brutos**, todas as `pipeline_steps` executadas e snapshot *Time-Travel* — permitindo auditar qualquer número gerado (seja via código ou via IA).
+- [ ] **Reprodutibilidade Criptográfica Completa (FAIR + W3C PROV-O):** Corrigir [`application.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/application.rs#L313-L321) para registrar **SHA-256 real dos bytes brutos**, todas as `pipeline_steps` executadas e snapshot *Time-Travel* — permitindo auditar qualquer número gerado (seja via código ou via IA).
 - [ ] **Epidemiologia Espacial & Climática Nativa:**
   - Suavização **Bayesiana Empírica** + **Índice de Moran (Global e LISA)** sobre municípios e hexágonos **Uber H3 / Google S2**;
   - Cruzamento nativo entre saúde (SIH/SIM/SINAN) e clima/ambiente (INMET, BDQueimadas, Copernicus ERA5, OpenAQ).

@@ -120,10 +120,6 @@ flowchart LR
 - **Descrição para o LLM:** Gera um pacote reproduzível pronto para artigo científico, TCC ou apresentação na Secretaria de Saúde (planilha `.xlsx`/`.csv`, gráfico `.svg`/`.png`, rascunho da seção de **Métodos** e manifesto **FAIR W3C PROV-O**).
 - **Entrada:** `{ "analysis_id": "...", "format": "zip", "citation_style": "vancouver" | "abnt" }`
 
-### Tool 7: `analyze_research_survey` *(Apoio a TCC / Iniciação Científica / Formulários)*
-- **Descrição para o LLM:** Analisa dados primários de questionários locais (CSV/Excel de Google Forms, REDCap, escalas Likert e **Teoria do Comportamento Planejado - TCP**) de forma 100% determinística em Rust: escolhe automaticamente estatística paramétrica vs. não-paramétrica (teste de normalidade), calcula **Alfa de Cronbach**, correlações (**Spearman/Pearson**), testes de associação (**Qui-quadrado/Fisher/Mann-Whitney/Kruskal-Wallis**) e devolve `verified_markdown_table`, `plain_explanation` (`pt`/`en`/`es`) e **Recibo de Auditoria 1-Clique**, podendo cruzar o achado com indicadores públicos do DATASUS/IBGE.
-- **Entrada:** `{ "dataset_path_or_id": "...", "analysis_type": "descriptive" | "cronbach" | "correlation" | "group_comparison", "variables": ["..."], "group_by"?: "...", "lang"?: "pt" | "en" | "es" }`
-
 ---
 
 ## 3. Como Conectar nos Principais Clientes de IA

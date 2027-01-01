@@ -1,5 +1,7 @@
 # Registro de Atividades dos Agentes Autônomos — BRHealth
 
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Propósito:** Log auditável das atividades, decisões técnicas, arquivos alterados, testes executados e eventuais desvios de cada agente independente. Serve simultaneamente ao acompanhamento de **PO/GP/Arquiteto** e como evidência empírica para pesquisas de **Engenharia de Software Multi-Agente (Mestrado/Doutorado)**.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*

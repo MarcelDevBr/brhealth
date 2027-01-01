@@ -18,34 +18,23 @@ O consumidor da API **não gerencia manualmente arquivos locais baixados (`.dbc`
 
 ### 1.1. Política de Atualização e Cache do Core
 
-Por padrão, a política do BRHealth é garantir **dados oficiais sempre atualizados**:
-- **`force_download = true` por padrão**: Toda consulta acessa a fonte oficial remota, garante que o dado mais recente seja obtido e atualiza o cache local.
-- **Cache como contingência e aceleração explícita**: Se o usuário desejar usar a cópia local já existente para máxima velocidade (offline / sem tocar na rede), ele pode configurar `use_cache = true` (ou `force_download = false`). Em caso de falha de rede ou queda do DATASUS, o core recorre automaticamente à versão salva no cache local (*stale fallback*).
-- **Limpeza do Cache**: O usuário pode solicitar explicitamente a invalidação/limpeza do cache a qualquer momento (total, por fonte ou por data/dias de antiguidade).
+- **Cache primeiro, por 30 dias**: se a cópia local tem até 30 dias, ela é usada sem acessar a rede. Passado o prazo, o dado é baixado de novo.
+- **Prazo ajustável**: no Python, `brhealth.fetch(..., max_cache_days=N)`. Com `0`, baixa sempre.
+- **Contingência**: se a fonte falhar, a cópia vencida é devolvida com aviso e com a data real do download no manifesto.
 
 ```mermaid
 flowchart TD
-    REQ["Consulta: engine.fetch(source_id, jurisdiction, year, month)"] --> CHECK_FORCE{"force_download ativo?<br/>(Padrão: TRUE)"}
-    
-    CHECK_FORCE -- Sim (Padrão) --> FETCH_REMOTE["1. Ingestão Remota Oficial (FTP / HTTP / API)"]
-    CHECK_FORCE -- Não (use_cache=True) --> CHECK_CACHE{"2. O dado existe no Cache Local Hive-Parquet?"}
-    
-    CHECK_CACHE -- Sim --> HIT["✓ Cache Hit: Leitura Colunar Zero-Copy imediata"]
-    CHECK_CACHE -- Não --> FETCH_REMOTE
-    
-    FETCH_REMOTE --> RES_PRIMARY{"Fonte primária respondeu?"}
-    RES_PRIMARY -- Sim --> STORE["Decodifica, persiste no Cache e atualiza Catálogo FAIR"]
-    RES_PRIMARY -- Falha de Rede --> MIRRORS["3. Contingência: Servidores Mirrors / Espelhos"]
-    
-    MIRRORS -- Sucesso --> STORE
-    MIRRORS -- Falha Total --> STALE_FALLBACK{"Há versão anterior gravada no Cache?"}
-    
-    STALE_FALLBACK -- Sim --> SERVE_STALE["⚠ Serve Snapshot Stale + Alerta de Degradação"]
-    STALE_FALLBACK -- Não --> ERR["Retorna Erro Tipado de Fonte Indisponível"]
-    
-    STORE --> OUT["Retorna RecordBatch Apache Arrow"]
-    HIT --> OUT
-    SERVE_STALE --> OUT
+    REQ["fetch(source_id, jurisdiction, year, month)"] --> HAS{"Há cópia local dentro do prazo?"}
+    HAS -- Sim --> HIT["Lê o cache"]
+    HAS -- Não --> REMOTE["Baixa da fonte oficial"]
+    REMOTE --> OK{"A fonte respondeu?"}
+    OK -- Sim --> STORE["Decodifica, grava no cache e registra o SHA-256"]
+    OK -- Não --> OLD{"Há cópia vencida?"}
+    OLD -- Sim --> STALE["Devolve a cópia com aviso"]
+    OLD -- Não --> ERR["Erro"]
+    HIT --> OUT["RecordBatch Apache Arrow"]
+    STORE --> OUT
+    STALE --> OUT
 ```
 
 1. **Localização Canônica de Cache**: O cache particionado não usa pastas voláteis como `/tmp`. Ele reside na pasta persistente do usuário (`$HOME/.brhealth/cache` ou variável `BRHEALTH_CACHE_DIR`), particionado por fonte, UF e ano sob o padrão **Hive-Parquet** (`{dataset}/uf={UF}/year={ANO}/snapshot={UUID}/data.parquet`).
@@ -134,8 +123,7 @@ import brhealth
 # 1. Inicializa o motor analítico
 engine = brhealth.Engine()
 
-# 2. Chamada Padrão (force_download=True por padrão):
-# O core busca na fonte oficial, atualiza o cache local Hive-Parquet e retorna
+# 2. Chamada padrão: usa o cache de até 30 dias ou baixa da fonte oficial
 batch_sp = engine.hospital_morbidity.fetch(
     jurisdiction="SP",
     year=2024,
@@ -143,13 +131,8 @@ batch_sp = engine.hospital_morbidity.fetch(
     harmonize_ibge=True  # padroniza municípios para 7 dígitos canônicos
 )
 
-# 3. Consulta offline ou acelerada por Cache (reutiliza dados salvos localmente):
-batch_sp_cached = engine.hospital_morbidity.fetch(
-    jurisdiction="SP",
-    year=2024,
-    month=1,
-    force_download=False  # Reutiliza o cache existente sem tocar na rede
-)
+# 3. Baixar de novo, ignorando o cache:
+batch_novo = brhealth.fetch("datasus.sih", jurisdiction="SP", year=2024, month=1, max_cache_days=0)
 
 # 4. Gestão e Limpeza Explícita de Cache:
 # Limpar registros do cache com mais de 60 dias:
@@ -191,7 +174,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 3. Opções de execução (persistência e atualização automática)
     let options = PipelineExecutionOptions {
-        force_download: true, // Padrão: busca na fonte oficial e atualiza cache
+        force_download: true, // Ignora o cache (o padrão é usar a cópia de até 30 dias)
         persist_to_cache: true,
         harmonize_ibge: true,
         enrich_csap: true,

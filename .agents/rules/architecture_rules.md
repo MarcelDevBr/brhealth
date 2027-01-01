@@ -13,5 +13,5 @@ Ao desenvolver novos módulos, portas, adaptadores ou fontes de dados no BRHealt
    - Fontes pertencem a Country Packs modulares (`pack_br`, `pack_global`, etc.).
 
 3. **Portas e Adaptadores**:
-   - As portas de saída (`TransportPort`, `DecompressorPort`, `TabularDecoderPort`, `LocalCachePort`, `SyncStatePort`) devem ser interfaces desacopladas.
+   - As portas de saída (`TransportPort`, `DecompressorPort`, `TabularDecoderPort`, `SyncStatePort`) devem ser interfaces desacopladas.
    - A camada `infrastructure/` implementa o I/O assíncrono com Tokio, cache Hive-Parquet e persistência SQLite.

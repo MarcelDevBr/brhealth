@@ -6,8 +6,9 @@ or a commercial license agreement directly with the author.
 
 # Catálogo Vivo das 27 Fontes de Dados Oficiais — BRHealth
 
-> **Versão do Catálogo:** 27 fontes determinísticas registradas em `SourceRegistry::standard()` (**21 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/domain/catalog.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/catalog.rs).  
-> **Padrões Garantidos:** Memória colunar Apache Arrow Zero-Copy, nulidade estrita (*zero defaults fictícios*), aliases equivalentes com ponto (`.`) ou sublinhado (`_`, ex.: `datasus.sim` $\equiv$ `datasus_sim`) e proveniência criptográfica **W3C PROV-O + SHA-256**.
+> **Versão do Catálogo:** 27 fontes determinísticas registradas em `SourceRegistry::standard()` (**21 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/domain/catalog.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/catalog.rs).  
+> **Padrões Garantidos:** Memória colunar Apache Arrow Zero-Copy, nulidade estrita (*zero defaults fictícios*), aliases equivalentes com ponto (`.`) ou sublinhado (`_`, ex.: `datasus.sim` $\equiv$ `datasus_sim`) e proveniência criptográfica **W3C PROV-O + SHA-256**.  
+> **Regras de cálculo e referências:** [Decisões Metodológicas](DECISOES_METODOLOGICAS.md). Série suportada é o intervalo que o código aceita; os anos mais recentes dependem da publicação na origem.
 
 ---
 
@@ -32,12 +33,12 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `datasus.sim` | Sistema de Informações sobre Mortalidade (SIM/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1979–2024 | Anos mais recentes podem ser preliminares; audite causas mal definidas (CID-10 `R00–R99`) e padronize por idade em comparações inter-regionais. |
-| `datasus.sinasc` | Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1994–2024 | Verifique completude de escolaridade materna, raça/cor e consultas pré-natal, especialmente antes de 2011 (revisão da DNV). |
-| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–2024 | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. |
+| `datasus.sim` | Sistema de Informações sobre Mortalidade (SIM/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–2026 | Anos mais recentes podem ser preliminares; audite causas mal definidas (CID-10 `R00–R99`) e padronize por idade em comparações inter-regionais. |
+| `datasus.sinasc` | Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–2026 | Verifique completude de escolaridade materna, raça/cor e consultas pré-natal, especialmente antes de 2011 (revisão da DNV). |
+| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–2026 | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. |
 | `datasus.sinan` | SINAN - Sistema de Informação de Agravos de Notificação | DATASUS / Ministério da Saúde | `Stable` | Diária / Semanal / Mensal | 2000–2026 | Sujeito a atraso de digitação, encerramento tardio de casos e subnotificação durante picos epidêmicos. |
-| `datasus.siasus` | SIASUS - Sistema de Informações Ambulatoriais do SUS | DATASUS / Ministério da Saúde | `Stable` | Mensal | 1994–2026 | Volume elevado de produção ambulatorial (BPA/APAC); verifique regras de competência e notas técnicas da tabela SIGTAP antes de séries longas. |
-| `datasus.cnes` | CNES - Cadastro Nacional de Estabelecimentos de Saúde | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2005–2026 | Cadastro mensal de estabelecimentos, leitos e equipes; filtre por competência (`ano/mês`) e distinga leitos SUS de não-SUS. |
+| `datasus.siasus` | SIASUS - Sistema de Informações Ambulatoriais do SUS | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2008–2026 | Exige o mês. O valor é o aprovado. Volume elevado de produção ambulatorial (BPA/APAC); verifique regras de competência e notas técnicas da tabela SIGTAP antes de séries longas. |
+| `datasus.cnes` | CNES - Cadastro Nacional de Estabelecimentos de Saúde | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2005–2026 | Exige o mês. Cadastro mensal de estabelecimentos, leitos e equipes; filtre por competência (`ano/mês`) e distinga leitos SUS de não-SUS. |
 | `datasus.sisab` | Sistema de Informação em Saúde para a Atenção Básica (SISAB / e-SUS APS) | Ministério da Saúde (SAPS / DATASUS - Brasil) | `Stable` | Mensal | 2008–2026 | Mudanças metodológicas de financiamento federal (Previne Brasil / cofinanciamento APS) afetam séries temporais de cadastro e cobertura. |
 | `datasus.sipni` | SI-PNI - Sistema de Informações do Programa Nacional de Imunizações | DATASUS / CGPNI / Ministério da Saúde | `Beta` | Mensal (anual até 2003) | 1994–2019 | Doses aplicadas por município, não registros individuais. O DATASUS não publica esta série depois de 2019. |
 | `datasus.sisvan` | SISVAN - Sistema de Vigilância Alimentar e Nutricional | Ministério da Saúde / SAPS | `Beta` | Mensal / Anual | 2008–2023 | Um arquivo nacional por ano, de até 4,6 GB, mesmo para uma só UF. Cobre usuários da APS e de programas sociais: avalie a representatividade. |
@@ -158,7 +159,6 @@ Todas as respostas via `brhealth-mcp` são **100% determinísticas em Rust**, ac
 | **Classificar CSAP & Ontologia** | *"O CID-10 `J45` é CSAP? Verifique consistência para sexo feminino, 32 anos, e mapeie para CID-11 e SNOMED-CT."* | `classify_csap(cid10="J45", sex="F", age_years=32)` |
 | **Bioestatística & Economia** | *"Calcule o APVP (corte 70 anos) e o IC 95% de Poisson para óbitos com idades [28, 41, 55, 62] em uma população de 50.000 hab. (ano 2023) em modo didático."* | `compute_epidemiological_report(indicator="apvp", ages=[28,41,55,62], population=50000, year=2023, explain_mode="didactic")` |
 | **Auditoria de Qualidade** | *"Avalie os guardrails bioestatísticos para um município com 14 óbitos em 2024 e 18% de causas mal definidas (R00–R99)."* | `check_data_quality(total_rows=14, event_count=14, year=2024, ill_defined_causes_pct=18.0)` |
-| **Análise Primária / TCC** | *"Calcule o Alfa de Cronbach para estes 3 itens da minha escala Likert de Intenção Comportamental (TCP)."* | `analyze_research_survey(analysis_type="cronbach_alpha", items=[...])` |
 
 ---
 

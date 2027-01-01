@@ -59,7 +59,7 @@ print(brhealth.check_environment())
 
 > **Você não precisa baixar arquivos `.dbc` manualmente pela internet nem gerenciar pastas locais.**  
 > O BRHealth opera sob a política **Cache-First Automatizada**:
-> 1. **Se tem cache, usa**: Se os microdados já estiverem no cache local Hive-Parquet (`~/.brhealth/cache`), carrega instantaneamente em **Zero-Copy** sem tráfego de rede.
+> 1. **Se tem cache de até 30 dias, usa** (mude com `max_cache_days`; `0` baixa de novo): Se os microdados já estiverem no cache local Hive-Parquet (`~/.brhealth/cache`), carrega instantaneamente em **Zero-Copy** sem tráfego de rede.
 > 2. **Senão, baixa da fonte**: Conecta automaticamente aos servidores oficiais do DATASUS (FTP/HTTP), baixa o microdado, executa descompressão Blast nativa em Rust, grava no cache particionado e retorna o lote Arrow.
 
 ```python
@@ -169,6 +169,8 @@ try:
 except ValueError as e:
     print("Inconsistência biológica rejeitada com sucesso!")
 ```
+
+> O erro indica um registro **a revisar**, não a excluir. Veja [Decisões Metodológicas](DECISOES_METODOLOGICAS.md#6-ontologias).
 
 ---
 

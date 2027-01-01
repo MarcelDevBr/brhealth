@@ -1,0 +1,158 @@
+<!--
+Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+Licensed under the GNU Affero General Public License v3 (AGPLv3)
+or a commercial license agreement directly with the author.
+-->
+
+# Decisões Metodológicas e Referências
+
+Este documento registra cada regra que altera um número calculado pelo BRHealth: o que o código faz, por quê, em que fonte se apoia e como foi conferida. Serve para quem usa os resultados em pesquisa ou gestão e precisa descrever o método.
+
+**Como ler a conferência:**
+
+- **Conferido**: comparado com a fonte oficial ou com um programa independente, em teste automático ou em verificação registrada aqui.
+- **Não conferido**: a regra está documentada, mas falta essa comparação. A lista completa está na [seção 9](#9-o-que-ainda-nao-foi-conferido).
+
+## 1. Princípios
+
+1. **Ausente é nulo.** Um campo vazio ou ilegível na origem vira `null`. Nenhum valor é preenchido por suposição.
+2. **Falha é erro.** Arquivo corrompido, layout desconhecido ou mês faltando no meio do ano interrompe a leitura, porque um total incompleto pareceria completo.
+3. **Tabela oficial antes de memória.** Classificações são conferidas com o texto publicado pelo órgão responsável, e um trecho dele fica nos testes (`crates/brhealth-core/tests/fixtures/`).
+
+## 2. Leitura dos arquivos
+
+| Decisão | Motivo e referência | Conferência |
+| :--- | :--- | :--- |
+| O CRC-32 gravado no `.dbc` é verificado, e arquivo divergente é recusado. CRC zerado gera aviso. | Sem isso, um arquivo com um bit trocado era aceito com conteúdo errado. | Conferido em 8 arquivos reais. |
+| A codificação do texto segue o byte de idioma do cabeçalho DBF. O SIH declara CP850. | [Tabela de páginas de código (shapelib)](https://sources.debian.org/data/main/s/shapelib/1.6.2-1/web/codepage.html) | Conferido em textos reais do SIH. |
+| Idade acima de 130 anos é tratada como ausente. | Critério de plausibilidade do BRHealth. | Não se aplica. |
+
+## 3. Sistemas do DATASUS
+
+Os dicionários de dados estão no FTP público, a partir de `ftp://ftp.datasus.gov.br/dissemin/publicos/`.
+
+### 3.1 SIM — mortalidade
+
+- **Cobertura:** a partir de 1996, quando a causa básica passou à CID-10.
+- **Dado preliminar:** usado só quando o final ainda não existe, e registrado no manifesto.
+- **Óbito materno**, para a razão de mortalidade materna. Seja $c$ a causa básica, $G$ "morte na gravidez, parto, aborto ou até 42 dias" e $T$ "morte fora desse período":
+
+$$M = \begin{cases}
+1 & c \in \text{O00–O95} \cup \text{O98–O99} \\
+\lnot T \lor G & c \in \{\text{A34}, \text{F53}, \text{M83.0}\} \\
+G & c \in \{\text{B20–B24}, \text{D39.2}, \text{E23.0}\} \\
+0 & \text{caso contrário}
+\end{cases}$$
+
+O96 (morte materna tardia) e O97 (sequela) ficam fora.
+
+Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao/notas_tecnicas/NT-8-VIG-MORT-MATERNA.pdf); [Portaria GM/MS 1.119/2008](https://www.saude.mg.gov.br/wp-content/uploads/2025/01/Portaria1119de05062008.pdf); [Protocolos de codificações especiais em mortalidade (MS)](https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/svsa/doencas-cronicas-nao-transmissiveis-dcnt/protocolos-de-codificacoes-especiais-em-mortalidade.pdf); dicionário `SIM/CID10/DOCS/Estrutura_do_SIM_2025.pdf`.
+
+### 3.2 SIH — internações
+
+- O arquivo reúne as internações **processadas** na competência, que podem ter ocorrido em meses anteriores.
+- Sem mês, são lidas as 12 competências. Meses finais ainda não publicados geram aviso; falha no meio do ano é erro.
+- **Cobertura:** a partir de 1998, quando o diagnóstico passou à CID-10.
+- Referência: dicionário `SIHSUS/200801_/Doc/IT_SIHSUS_1603.pdf`.
+- **Conferido:** Acre, 2022: 12 arquivos e 49.547 linhas. O SHA-256 de `RDAC2207.dbc`, calculado à parte, é igual ao do manifesto.
+
+### 3.3 SIA — produção ambulatorial
+
+- O valor informado é o **aprovado** (`PA_VALAPR`). O apresentado pelo prestador (`PA_VALPRO`) inclui glosas.
+- O mês é obrigatório, pelo volume. Meses divididos pelo DATASUS em partes (`a`, `b`, `c`) são reunidos.
+- **Cobertura:** a partir de 2008, com a tabela SIGTAP.
+- Referência: dicionário `SIASUS/200801_/Doc/Informe_Tecnico_SIASUS_2019_07.pdf`.
+
+### 3.4 CNES — estabelecimentos
+
+- O mês é obrigatório: somar meses contaria o mesmo leito várias vezes.
+- **Leitos de UTI:** códigos 51, 52, 61 a 63, 74 a 83, 85 e 86. Cuidados intermediários (64, 65 e 92 a 95) não são UTI.
+- Referências: `CNES/200508_/Auxiliar/TAB_CNES.zip` (tabela `Esp_leit.CNV`); [Portaria SAES/MS 237/2020](https://www.planalto.gov.br/ccivil_03/portaria/prt/portaria%20n%c2%ba%20237-20-ms-saes.htm), para os leitos de COVID-19.
+
+As demais fontes, com série e ressalvas, estão no [Catálogo das 27 Bases](CATALOGO_BASES.md).
+
+## 4. Território
+
+| Decisão | Referência | Conferência |
+| :--- | :--- | :--- |
+| Municípios são harmonizados para 7 dígitos. Nove códigos oficiais não seguem a regra do dígito verificador e são tratados à parte. | [API de localidades do IBGE](https://servicodados.ibge.gov.br/api/v1/localidades/municipios) | Conferido: 5.571 códigos ativos, iguais aos da tabela do DATASUS. |
+| Códigos extintos são convertidos: 60 municípios de Goiás para o Tocantins, Pinto Bandeira e Fernando de Noronha (`2605459`). | Base territorial do DATASUS, jun/2026 (`ftp://ftp.datasus.gov.br/territorio/tabelas/2026/06-base_territorial_jun26.zip`); arts. 13 e 15 do [ADCT](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm) | Conferido com trecho oficial no teste. |
+| Células S2 seguem a numeração do Google. | [Hierarquia de células S2](https://s2geometry.io/devguide/s2cell_hierarchy) | Conferido: 300 pontos iguais aos da biblioteca `s2sphere`. |
+| A junção espacial devolve **todas** as linhas correspondentes, como um `INNER JOIN`. | Definição da operação. | Conferido em teste. |
+
+A conversão de códigos extintos não redistribui população nem eventos entre municípios que se desmembraram. Para séries longas, use áreas mínimas comparáveis.
+
+## 5. Indicadores
+
+### 5.1 Condições Sensíveis à Atenção Primária (CSAP)
+
+- Lista da [Portaria SAS/MS 221/2008](http://bvsms.saude.gov.br/bvs/saudelegis/sas/2008/prt0221_17_04_2008.html), pelo diagnóstico principal.
+- **Conferido:** para todos os códigos de A00.0 a Z99.9, contra o anexo da Portaria.
+- As proporções vão de **0 a 1** em todas as interfaces.
+- O BRHealth não exclui partos do denominador automaticamente. Informe no método qual denominador usou.
+
+### 5.2 Padronização direta por idade
+
+$$\text{TP} = 100.000 \sum_{k=1}^{18} w_k \frac{O_k}{P_k}, \qquad w_k = \frac{s_k}{\sum_j s_j}$$
+
+$s_k$ são os percentuais da população padrão mundial da OMS. Os valores publicados somam 100,035 por arredondamento e por isso são divididos pela soma. A faixa de 85 anos ou mais reúne 85–89, 90–94, 95–99 e 100+ (0,635).
+
+- Faixa com população zero é erro, porque a taxa dela é indefinida.
+- Referências: OMS, *Age Standardization of Rates: A New WHO Standard*, GPE Discussion Paper 31; [tabela reproduzida pelo SEER/NCI](https://seer.cancer.gov/stdpopulations/world.who.html).
+- **Conferido** com essa tabela.
+
+### 5.3 Autocorrelação espacial (I de Moran)
+
+- Só há "agrupamento" ou "dispersão" quando $p < 0{,}05$ (bilateral), com variância sob aleatorização. São necessárias ao menos 4 áreas.
+- O valor-p usa a aproximação normal. Com poucas áreas, confirme com um teste de permutação.
+- Pesos binários: cada vizinho conta 1, sem padronização por linha.
+- Referências: Moran PAP. Notes on continuous stochastic phenomena. *Biometrika* 1950;37:17-23. [doi:10.2307/2332142](https://doi.org/10.2307/2332142). Cliff AD, Ord JK. *Spatial Processes: Models and Applications*. London: Pion; 1981.
+- **Conferido:** I, Z e p iguais aos da biblioteca `esda` (PySAL) em duas grades de 25 áreas.
+
+### 5.4 Taxas suavizadas (Bayes empírico global)
+
+- Referência: Marshall RJ. Mapping disease and mortality rates using empirical Bayes estimators. *Applied Statistics* 1991;40:283-294. [doi:10.2307/2347593](https://doi.org/10.2307/2347593).
+- **Conferido** com a biblioteca `esda`.
+
+### 5.5 Semana epidemiológica
+
+- Começa no domingo; a semana 1 é a que contém 4 de janeiro.
+- **Conferido** com o campo `SEM_NOT` do SINAN (Zika): todos os 56.159 registros de 2015 e os 19.742 de 2021 coincidem. Em 2020, 19.034 coincidem e 1.734 diferem, sempre com uma semana a menos no arquivo. Não identificamos a causa.
+
+## 6. Ontologias
+
+| Tema | Decisão | Referência |
+| :--- | :--- | :--- |
+| CID-10 → CID-11 | Código-tronco (antes do ponto) do mapa oficial, para 27 categorias. Serve para tabulação, não para recodificar casos. | [OMS, mapas 2026-01](https://icdcdn.who.int/static/releasefiles/2026-01/mapping.zip) |
+| Causas restritas por sexo | Listas 7.8.1 e 7.8.2. | [CID-10, Volume 2 (OMS, 2019)](https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf) |
+| TUSS | O primeiro dígito indica a tabela: 6 diárias e taxas, 7 materiais e OPME, 9 medicamentos; 1 a 5 e 8, procedimentos. A tabela 19 também tem códigos de 9 dígitos. | [ANS, dados abertos PDA-049](https://dadosabertos.ans.gov.br/FTP/PDA/terminologia_unificada_saude_suplementar_TUSS-049/) |
+| RxNorm | 12 medicamentos, pelo ingrediente. | [RxNav (NLM)](https://rxnav.nlm.nih.gov/REST/) |
+| FHIR | Recursos HL7 FHIR R4 base, **sem** declarar conformidade com a RNDS, cujos perfis exigem dados que o DATASUS não publica. | [FHIR R4](https://hl7.org/fhir/R4/), [guia da RNDS](https://rnds-fhir.saude.gov.br/), [RNDS no Simplifier](https://simplifier.net/redenacionaldedadosemsaude) |
+
+**Sexo e idade incompatíveis pedem revisão, não exclusão.** A OMS descreve as listas como códigos "limitados a, ou mais prováveis em" um sexo. O sexo registrado pode estar errado ou não refletir a anatomia da pessoa, como no caso de homens trans. Por decisão do BRHealth, ficam de fora códigos que não dependem da anatomia de quem os recebe (F84.2, L70.5, Y42.4, Y76, Z30.1, Z30.3, Z30.5, Z31.1, Z31.2, Z37, Z64.0, Z64.1 e Z91.7). As regras de idade (causa perinatal acima de 1 ano, demência abaixo de 15) também são critérios do BRHealth.
+
+## 7. Proveniência e cache
+
+- O manifesto lista cada arquivo baixado, com endereço, data e **SHA-256 dos bytes recebidos**, e pode ser exportado em [W3C PROV-O](https://www.w3.org/TR/prov-o/) (`.jsonld`).
+- O cache vale **30 dias**. No Python, `max_cache_days` muda o prazo, e `0` baixa de novo. Se a fonte falhar, a cópia vencida é devolvida com aviso e com a data real do download.
+- O DATASUS republica arquivos. Para reproduzir um resultado, guarde o manifesto e confira os hashes.
+
+## 8. Privacidade no MCP remoto
+
+- Contagens abaixo de **5** são suprimidas, e nenhum alerta ou média derivada as revela.
+- O recibo atesta **só o cálculo** (`scope: calculation_only`). Os valores de entrada vêm de quem chamou e não são conferidos.
+- A supressão reduz o risco, mas não garante anonimização. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
+
+## 9. O que ainda não foi conferido
+
+- Óbitos maternos do SIM contra os totais do TabNet.
+- Meses do SIA divididos em partes, com dados reais (só com simulação).
+- Conversão CID-9 ↔ CID-10: tabela resumida e aproximada. Não use em séries históricas.
+- Os nove códigos SNOMED CT, que dependem de edição licenciada.
+- Exportação real do IHME.
+- Totais oficiais de PNAD, CadÚnico, MUNIC, INMET, ERA5, OpenAQ e WorldPop.
+- Pacote R no macOS. No Windows, ele não é suportado.
+
+## 10. Resultados que precisam ser refeitos
+
+Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; e a classificação TUSS. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).

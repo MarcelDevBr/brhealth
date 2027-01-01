@@ -13,7 +13,7 @@ O repositório já nasce muito bem estruturado para trabalhar com agentes de IA.
 
 | Peça | Onde Fica no Projeto | Quando Carrega | Para Que Serve no BRHealth |
 | :--- | :--- | :--- | :--- |
-| **Rules** | [`AGENTS.md`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/AGENTS.md) e `.agents/rules/*.md` | Sempre (ou por decisão do modelo) | Leis invioláveis: Hexagonal DOD, zero `unwrap()`, Clippy `-D warnings`, copyright AGPLv3, rigor LaTeX. |
+| **Rules** | [`AGENTS.md`](https://github.com/MarcelDevBr/brhealth/blob/main/AGENTS.md) e `.agents/rules/*.md` | Sempre (ou por decisão do modelo) | Leis invioláveis: Hexagonal DOD, zero `unwrap()`, Clippy `-D warnings`, copyright AGPLv3, rigor LaTeX. |
 | **Skills** | `.agents/skills/<nome>/SKILL.md` | Sob demanda (*Progressive Disclosure*) | "Manuais de procedimento" que ensinam o agente a fazer tarefas específicas passo a passo sem poluir o contexto. |
 | **Agentes Independentes** | Lançados via subagentes ou `/teamwork` | Paralelo em background | "Desenvolvedores especialistas" que trabalham em paralelo (em branches isoladas) em frentes diferentes enquanto você acompanha. |
 | **MCP Servers** | `mcp_config.json` (e o futuro `crates/brhealth-mcp`) | Quando o agente chama ferramentas externas | Dão "mãos e olhos" ao agente (GitHub, bancos de dados, e o próprio motor BRHealth acessível no ChatGPT/Gemini!). |

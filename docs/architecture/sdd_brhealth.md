@@ -129,7 +129,7 @@ flowchart TD
         transportContract["TransportPort"]
         decompressContract["DecompressorPort"]
         decoderContract["TabularDecoderPort"]
-        cacheContract["LocalCachePort"]
+        cacheContract["Cache Hive-Parquet (camada application)"]
     end
 
     subgraph DrivenAdapters["Driven Adapters (Infraestrutura)"]

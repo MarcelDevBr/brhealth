@@ -335,6 +335,8 @@ except ValueError as e:
     print(f"Inconsistência de idade detectada: {e}")
 ```
 
+> O erro indica um registro **a revisar**, não a excluir. Veja [Decisões Metodológicas](DECISOES_METODOLOGICAS.md#6-ontologias).
+
 ### 7.3 Farmacologia (ATC / RxNorm) e Procedimentos SUS (SIGTAP)
 
 ```python

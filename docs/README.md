@@ -103,6 +103,7 @@ or a commercial license agreement directly with the author.
     - [📂 Scripts de Exemplo na pasta examples/](https://github.com/MarcelDevBr/brhealth/tree/main/examples): Códigos executáveis prontos para uso (Python e Rust).
 
 ???+ note "🏥 2. Bioestatística, Epidemiologia e Economia da Saúde"
+    - [📐 Decisões Metodológicas e Referências](DECISOES_METODOLOGICAS.md): Regras de cálculo, fontes oficiais, conferências feitas e o que ainda falta conferir.
     - [📑 Manual Geral de Utilização e Métricas Científicas](USAGE_GUIDE.md): Formulações em LaTeX da Portaria MS/SAS nº 221/2008, ROI em saúde coletiva, APVP e padronização direta da OMS.
     - [💰 Estudo Analítico de Custos Hospitalares de CSAP](architecture/exemplo_analise_custos_csap.md): Aplicação empírica em microdados reais da Morbidade Hospitalar do SUS (SIH/AIH).
     - [🧬 Ontologias Médicas e Terminologias Clínicas](PYTHON_GUIDE.md#7-ontologias-médicas-farmácia-e-validação-biológica): Mapeamentos CID-9 $\to$ CID-10 $\to$ CID-11 $\to$ SNOMED-CT, SIGTAP e farmacologia ATC/RxNorm.
