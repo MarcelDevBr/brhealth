@@ -6,6 +6,8 @@ or a commercial license agreement directly with the author.
 
 # Relatório Formal de Auditoria Científica e de Engenharia de Software (QA Audit Report) — BRHealth
 
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Escopo:** Auditoria estática formal dos **6 crates do workspace Rust** (`brhealth-core`, `brhealth-ffi`, `brhealth-python`, `brhealth-jni`, `brhealth-cli`, `brhealth-mcp`) no snapshot do commit `a6df7b7` (`2026-12-13`, Sprint 5 pré-v1.0).  
 > **Evidência Empírica para Publicação:** Trilha **T1** (*Software Paper* — JOSS / SoftwareX / CSP / RESS) e Trilha **T4** (*Agentic Software Engineering* — SBES / EMSE / ICSE).  
 > **Metodologia:** Inspeção determinística automatizada via análise sintática de arquivos-fonte (`crates/*/src/**/*.rs` e `crates/*/tests/**/*.rs`), separando estritamente código de produção de blocos `#[cfg(test)]` e comentários de documentação. Nenhum número foi estimado ou extrapolado.
@@ -67,7 +69,7 @@ Foi executada varredura exaustiva nos **30 arquivos `.rs`** sob `crates/brhealth
 ### 3.2 Detalhamento do Achado Arquitetural (`QA-HEX-001`)
 
 - **Severidade:** Baixa (`LOW`) — não afeta módulos analíticos, matemáticos, espaciais, semânticos ou de transformação, que permanecem **100% livres de I/O**.
-- **Localização:** [`crates/brhealth-core/src/domain/registry.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/registry.rs#L77-L128)
+- **Localização:** [`crates/brhealth-core/src/domain/registry.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/registry.rs#L77-L128)
   - Linha 82 (`register_declarative_yaml_file`): `std::fs::read_to_string(path)`
   - Linha 102 (`load_declarative_sources_from_dir`): `std::fs::read_dir(path)`
 - **Causa Raiz:** Métodos de conveniência para leitura de arquivos YAML declarativos de fontes diretamente no `SourceRegistry`.
@@ -103,21 +105,21 @@ Auditoria módulo a módulo dos **15 arquivos de implementação** (excluindo `m
 
 | Camada | Módulo | LaTeX na Docstring | Blocos `$$` Display | `proptest!` | Doc-Tests (`/// ``` `) | Testes Unitários (`#[test]`) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `analytics/` | [`csap.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/analytics/csap.rs) | ✅ Sim | 3 | ✅ Sim (1) | ✅ Sim | 7 |
-| `analytics/` | [`guardrails.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/analytics/guardrails.rs) | ✅ Sim | 5 | ✅ Sim (1) | ✅ Sim | 6 |
-| `analytics/` | [`mortality.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/analytics/mortality.rs) | ✅ Sim | 3 | ❌ Não | ✅ Sim | 4 |
-| `analytics/` | [`survey.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/analytics/survey.rs) | ✅ Sim | 4 | ✅ Sim (1) | ✅ Sim | 6 |
-| `spatial/` | [`h3.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/spatial/h3.rs) | ✅ Sim *(inline)* | 0 | ❌ Não | ✅ Sim | 4 |
-| `spatial/` | [`join.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/spatial/join.rs) | ➖ N/A *(join Arrow)* | 0 | ❌ Não | ❌ Não | 1 |
-| `spatial/` | [`s2.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/spatial/s2.rs) | ✅ Sim | 3 | ❌ Não | ❌ Não | 3 |
-| `transforms/` | [`fhir.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/fhir.rs) | ➖ N/A *(mapeamento FHIR)* | 0 | ❌ Não | ✅ Sim | 6 |
-| `transforms/` | [`ibge.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/ibge.rs) | ✅ Sim | 11 | ✅ Sim (1) | ✅ Sim | 14 |
-| `transforms/` | [`ontology.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/ontology.rs) | ✅ Sim | 1 | ❌ Não | ❌ Não | 6 |
-| `transforms/` | [`pharmacy.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/pharmacy.rs) | ➖ N/A *(dicionário ATC)* | 0 | ❌ Não | ❌ Não | 2 |
-| `transforms/` | [`pipeline.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/pipeline.rs) | ➖ N/A *(orquestração)* | 0 | ❌ Não | ❌ Não | 2 |
-| `transforms/` | [`sigtap.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/sigtap.rs) | ✅ Sim | 1 | ❌ Não | ❌ Não | 3 |
-| `transforms/` | [`supplementary.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/supplementary.rs) | ✅ Sim | 1 | ✅ Sim (1) | ✅ Sim | 8 |
-| `transforms/` | [`validators.rs`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/crates/brhealth-core/src/domain/transforms/validators.rs) | ✅ Sim | 2 | ✅ Sim (1) | ✅ Sim | 7 |
+| `analytics/` | [`csap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/csap.rs) | ✅ Sim | 3 | ✅ Sim (1) | ✅ Sim | 7 |
+| `analytics/` | [`guardrails.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/guardrails.rs) | ✅ Sim | 5 | ✅ Sim (1) | ✅ Sim | 6 |
+| `analytics/` | [`mortality.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/mortality.rs) | ✅ Sim | 3 | ❌ Não | ✅ Sim | 4 |
+| `analytics/` | [`survey.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/survey.rs) | ✅ Sim | 4 | ✅ Sim (1) | ✅ Sim | 6 |
+| `spatial/` | [`h3.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/h3.rs) | ✅ Sim *(inline)* | 0 | ❌ Não | ✅ Sim | 4 |
+| `spatial/` | [`join.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/join.rs) | ➖ N/A *(join Arrow)* | 0 | ❌ Não | ❌ Não | 1 |
+| `spatial/` | [`s2.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/s2.rs) | ✅ Sim | 3 | ❌ Não | ❌ Não | 3 |
+| `transforms/` | [`fhir.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/fhir.rs) | ➖ N/A *(mapeamento FHIR)* | 0 | ❌ Não | ✅ Sim | 6 |
+| `transforms/` | [`ibge.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/ibge.rs) | ✅ Sim | 11 | ✅ Sim (1) | ✅ Sim | 14 |
+| `transforms/` | [`ontology.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/ontology.rs) | ✅ Sim | 1 | ❌ Não | ❌ Não | 6 |
+| `transforms/` | [`pharmacy.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/pharmacy.rs) | ➖ N/A *(dicionário ATC)* | 0 | ❌ Não | ❌ Não | 2 |
+| `transforms/` | [`pipeline.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/pipeline.rs) | ➖ N/A *(orquestração)* | 0 | ❌ Não | ❌ Não | 2 |
+| `transforms/` | [`sigtap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/sigtap.rs) | ✅ Sim | 1 | ❌ Não | ❌ Não | 3 |
+| `transforms/` | [`supplementary.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/supplementary.rs) | ✅ Sim | 1 | ✅ Sim (1) | ✅ Sim | 8 |
+| `transforms/` | [`validators.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/validators.rs) | ✅ Sim | 2 | ✅ Sim (1) | ✅ Sim | 7 |
 | **Subtotal (15 módulos)** | — | **11 / 15 (73,3%)** | **34 blocos** | **6 / 15 (40,0%)** | **9 / 15 (60,0%)** | **79** |
 
 ### 5.2 Inventário Completo das 8 Suítes `proptest!` em `brhealth-core`

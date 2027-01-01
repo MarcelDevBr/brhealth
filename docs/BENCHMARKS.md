@@ -73,14 +73,11 @@ Fixture real: `doac2022.dbc` (SIM/DATASUS Acre 2022 — **4.159 registros × 86+
 | `byar_poisson_ci95_10k_strata` | `[69.85 µs, 70.15 µs, 70.44 µs]` | **142.56 Melem/s** | 10.000 cálculos de taxa epidemiológica + IC 95% Poisson/Byar |
 | `classify_cid10_batch` (8 CIDs canônicos) | `[324.74 ns, 325.79 ns, 327.06 ns]` | — | ~40.72 ns/CID-10 |
 
-### 3.4 Psicometria de Pesquisas Primárias (TCC / TCP — $N = 100, k = 15$), Espacial H3 & HL7 FHIR R4 / RNDS
+### 3.4 Espacial H3 e HL7 FHIR R4
 
 | Benchmark | Tempo IC 95% `[low, est, high]` | Escopo |
 |---|---|---|
-| `cronbach_alpha_n100_k15` | `[2.275 µs, 2.284 µs, 2.297 µs]` | Alfa de Cronbach ($\alpha$) em matriz Likert $100 \times 15$ |
-| `spearman_rho_n100_tied_likert` | `[1.858 µs, 1.868 µs, 1.878 µs]` | Correlação de Spearman ($\rho$) com *midranks* exatos para empates ($N = 100$) |
-| `cronbach_and_spearman_tcp_pipeline` | `[4.156 µs, 4.170 µs, 4.182 µs]` | Pipeline completo de confiabilidade + associação TCP ($N = 100, k = 15$) |
-| `patient_and_condition_validate_serialize` | `[3.035 µs, 3.045 µs, 3.057 µs]` | Validação CNS/IBGE/CID-10/CSAP + serialização JSON HL7 FHIR R4 / RNDS (`BRIndividuo-1.0` + `BRDiagnosticoAvaliado`) |
+| `patient_and_condition_validate_serialize` | `[3.035 µs, 3.045 µs, 3.057 µs]` | Validação CNS/IBGE/CID-10/CSAP + serialização JSON HL7 FHIR R4 |
 | `coord_to_h3_res8` | `[251.33 ns, 251.87 ns, 252.41 ns]` | Indexação espacial hexagonal Uber H3 resolução 8 |
 
 ---

@@ -12,10 +12,16 @@ use brhealth_core::domain::registry::SourceRegistry;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::{create_pack_brasil, create_pack_global};
+
+/// Troca o ano pedido pelo último coberto pela fonte, quando ele passa do período dela.
+fn within_coverage(source: &dyn HealthDataSourceSPI, params: &DataQueryParams) -> DataQueryParams {
+    DataQueryParams {
+        year: params.year.min(*source.metadata().supported_years.end()),
+        ..params.clone()
+    }
+}
 
 #[test]
 fn test_country_pack_brasil_metadata_and_registry() {
@@ -98,7 +104,7 @@ fn test_country_pack_brasil_locators() {
     };
 
     for source in pack {
-        let loc = source.resolve_locator(&params);
+        let loc = source.resolve_locator(&within_coverage(source.as_ref(), &params));
         assert!(
             loc.is_ok(),
             "Falha ao resolver locator para fonte '{}': {:?}",
@@ -156,17 +162,18 @@ fn test_country_pack_global_locators() {
         },
         jurisdiction_code: Some("BRA".into()),
         year: 2023,
-        month: None,
+        month: Some(1),
         extra_filters: {
             let mut m = HashMap::new();
             m.insert("indicator".into(), "WHOSIS_000001".into());
+            m.insert("local_file".into(), "gbd.csv".into());
             m
         },
         as_of_snapshot: None,
     };
 
     for source in pack {
-        let loc = source.resolve_locator(&params);
+        let loc = source.resolve_locator(&within_coverage(source.as_ref(), &params));
         assert!(
             loc.is_ok(),
             "Falha ao resolver locator para fonte global '{}': {:?}",
@@ -174,7 +181,11 @@ fn test_country_pack_global_locators() {
             loc.err()
         );
         let uri = loc.unwrap();
-        assert!(uri.starts_with("https://"), "URI global deve ser HTTPS");
+        // O GBD só existe como arquivo exportado pelo próprio usuário
+        assert!(
+            uri.starts_with("https://") || source.metadata().requires_authentication,
+            "URI global deve ser HTTPS"
+        );
     }
 }
 
@@ -192,14 +203,10 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
 
     let transport = Arc::new(MockTransport::new());
     let decompressor = Arc::new(DbcDecompressor::new().unwrap());
-    let cache = Arc::new(MemoryCache::new());
-    let state = Arc::new(MemorySyncState::new());
 
     let context = SourceExecutionContext {
         transport: transport.clone(),
         decompressor: decompressor.clone(),
-        cache: cache.clone(),
-        state: state.clone(),
     };
 
     let params = DataQueryParams {
@@ -209,25 +216,34 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
         jurisdiction_code: Some("AC".into()),
         year: 2022,
         month: Some(1),
-        extra_filters: HashMap::new(),
+        extra_filters: HashMap::from([
+            ("local_file".into(), "gbd.csv".into()),
+            ("location_id".into(), "5220".into()),
+        ]),
         as_of_snapshot: None,
     };
 
-    // Para cada fonte, registrar uma resposta mock simulada e verificar resiliência de fetch_and_decode
+    // Arquivo inválido tem de virar erro, nunca tabela vazia
     for source in &all_sources {
+        let mut params = within_coverage(source.as_ref(), &params);
+        if source.metadata().id == "global.worldpop" {
+            params.jurisdiction_code = Some("BRA".into());
+        }
         let loc = source.resolve_locator(&params).unwrap();
         transport.register_response(&loc, vec![0u8; 32]);
 
-        // Executar fetch_and_decode assíncrono garantindo que propaga erro sem panic em payload simulado curto
         let res = source.fetch_and_decode(&params, &context).await;
-        // Espera-se Ok ou Err dependendo se a fonte aceita fallback vazio ou exige decodificação estrita
-        assert!(res.is_ok() || res.is_err());
+        assert!(
+            res.is_err(),
+            "'{}' aceitou um arquivo inválido",
+            source.metadata().id
+        );
     }
 }
 
 #[test]
 fn test_source_registry_standard_traits_and_application_service_factory() {
-    use brhealth_core::domain::application::BRHealthApplicationService;
+    use brhealth_core::application::BRHealthApplicationService;
 
     // 1. Construtor standard()
     let registry = SourceRegistry::standard();

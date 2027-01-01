@@ -11,8 +11,8 @@ fn test_python_module_metadata() {
 
 #[test]
 fn test_python_engine_initialization_and_methods() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         let engine = brhealth::Engine::new().unwrap();
         assert_eq!(engine.source_count(), 27);
         let sources = engine.list_sources();
@@ -34,8 +34,8 @@ fn test_python_engine_initialization_and_methods() {
 
 #[test]
 fn test_python_csap_and_roi_functions() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         let group = brhealth::classify_cid10("J450");
         assert_eq!(group, Some(7));
 
@@ -58,8 +58,8 @@ fn test_python_csap_and_roi_functions() {
 
 #[test]
 fn test_python_extended_features() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         // APVP
         let apvp = brhealth::compute_apvp(vec![30, 45, 15], Some(70));
         assert_eq!(apvp, 120);
@@ -91,39 +91,39 @@ fn test_python_extended_features() {
 
 #[test]
 fn test_python_ibge_validation() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         // Validação de São Paulo/SP (3550308) - inteiro e string
-        let sp_int = py.eval_bound("3550308", None, None).unwrap();
-        let sp_str = py.eval_bound("'3550308'", None, None).unwrap();
+        let sp_int = py.eval(c"3550308", None, None).unwrap();
+        let sp_str = py.eval(c"'3550308'", None, None).unwrap();
         assert!(brhealth::validate_ibge_code(&sp_int));
         assert!(brhealth::validate_ibge_code(&sp_str));
 
         // Validação do Rio de Janeiro/RJ (3304557) - inteiro e string
-        let rj_int = py.eval_bound("3304557", None, None).unwrap();
-        let rj_str = py.eval_bound("'3304557'", None, None).unwrap();
+        let rj_int = py.eval(c"3304557", None, None).unwrap();
+        let rj_str = py.eval(c"'3304557'", None, None).unwrap();
         assert!(brhealth::validate_ibge_code(&rj_int));
         assert!(brhealth::validate_ibge_code(&rj_str));
 
         // Código com DV inválido
-        let invalid_dv = py.eval_bound("3550309", None, None).unwrap();
+        let invalid_dv = py.eval(c"3550309", None, None).unwrap();
         assert!(!brhealth::validate_ibge_code(&invalid_dv));
 
         // Código malformado
-        let invalid_str = py.eval_bound("'35503A8'", None, None).unwrap();
+        let invalid_str = py.eval(c"'35503A8'", None, None).unwrap();
         assert!(!brhealth::validate_ibge_code(&invalid_str));
 
         // Cálculo de DV e harmonização aceitando int e str
-        let sp_6_int = py.eval_bound("355030", None, None).unwrap();
-        let sp_6_str = py.eval_bound("'355030'", None, None).unwrap();
+        let sp_6_int = py.eval(c"355030", None, None).unwrap();
+        let sp_6_str = py.eval(c"'355030'", None, None).unwrap();
         assert_eq!(brhealth::calculate_ibge_dv(&sp_6_int).unwrap(), 8);
         assert_eq!(brhealth::calculate_ibge_dv(&sp_6_str).unwrap(), 8);
         assert_eq!(brhealth::harmonize_ibge_code(&sp_6_int).unwrap(), "3550308");
         assert_eq!(brhealth::harmonize_ibge_code(&sp_6_str).unwrap(), "3550308");
 
         // Reconciliação de municípios históricos (Fernando de Noronha e Tocantins)
-        let fn_code = py.eval_bound("'200001'", None, None).unwrap();
-        let reconciled_fn = brhealth::reconcile_historical_ibge_code(&fn_code, Some(1980)).unwrap();
+        let fn_code = py.eval(c"'200001'", None, None).unwrap();
+        let reconciled_fn = brhealth::reconcile_historical_ibge_code(&fn_code).unwrap();
         assert_eq!(reconciled_fn, "2605459");
 
         // Via Engine
@@ -136,8 +136,8 @@ fn test_python_ibge_validation() {
 
 #[test]
 fn test_python_h3_and_spatial_features() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         let lat = -23.550520;
         let lng = -46.633308;
         let h3_idx = brhealth::latlng_to_h3(lat, lng, 7).unwrap();
@@ -157,8 +157,8 @@ fn test_python_h3_and_spatial_features() {
 
 #[test]
 fn test_python_ontology_and_mortality() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         // Validação Biológica top-level
         assert!(brhealth::validate_biological_consistency("O00", "F", 28).unwrap());
         assert!(brhealth::validate_biological_consistency("O00", "M", 28).is_err());
@@ -180,8 +180,8 @@ fn test_python_ontology_and_mortality() {
 
 #[test]
 fn test_python_record_batch_wrapper_utilities() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         let schema = Arc::new(Schema::new(vec![
             Field::new("id", DataType::Int32, false),
             Field::new("age", DataType::Int32, false),
@@ -227,8 +227,8 @@ fn test_python_record_batch_wrapper_utilities() {
 
 #[test]
 fn test_python_engine_new_accessors_and_top_level_fetch() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         let engine_obj = Py::new(py, brhealth::Engine::new().unwrap()).unwrap();
 
         // Testar instâncias dos novos accessors via getattr do Python
@@ -248,6 +248,7 @@ fn test_python_engine_new_accessors_and_top_level_fetch() {
             None,
             false,
             None,
+            None,
         );
         assert!(res_err.is_err());
     });
@@ -255,8 +256,8 @@ fn test_python_engine_new_accessors_and_top_level_fetch() {
 
 #[test]
 fn test_python_engine_cache_first_policy() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         let engine = brhealth::Engine::new().unwrap();
         // Acesso via Engine canônico
         let sources = engine.list_sources();
@@ -266,8 +267,8 @@ fn test_python_engine_cache_first_policy() {
 
 #[test]
 fn test_python_check_environment() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         let env_dict = brhealth::check_environment(py).unwrap();
         assert!(env_dict.contains("pyarrow").unwrap());
         assert!(env_dict.contains("polars").unwrap());
@@ -278,8 +279,8 @@ fn test_python_check_environment() {
 
 #[test]
 fn test_python_source_alias_resolution() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|_py| {
+    Python::initialize();
+    Python::attach(|_py| {
         let engine = brhealth::Engine::new().unwrap();
         // A fonte com ponto deve existir na lista
         assert!(engine.list_sources().contains(&"datasus.sih".to_string()));
@@ -288,8 +289,8 @@ fn test_python_source_alias_resolution() {
 
 #[test]
 fn test_python_cache_manager() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         let engine_obj = Py::new(py, brhealth::Engine::new().unwrap()).unwrap();
         let cache_obj = engine_obj.getattr(py, "cache").unwrap();
 
@@ -323,8 +324,8 @@ fn test_python_cache_manager() {
 
 #[test]
 fn test_python_catalog_introspection_and_decode_label() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         // info() em PT, EN e ES
         let info_pt = brhealth::info(py, "datasus.sim", "pt").unwrap();
         let id: String = info_pt.get_item("id").unwrap().unwrap().extract().unwrap();
@@ -390,8 +391,8 @@ fn test_python_catalog_introspection_and_decode_label() {
 
 #[test]
 fn test_python_record_batch_missing_values_and_quality_report() {
-    pyo3::prepare_freethreaded_python();
-    Python::with_gil(|py| {
+    Python::initialize();
+    Python::attach(|py| {
         let schema = Arc::new(Schema::new(vec![
             Field::new("id", DataType::Int32, false),
             Field::new("race", DataType::Int32, true),
@@ -478,4 +479,23 @@ fn test_python_top_level_shortcuts_symbols_exist() {
     let _sim_fn: ShortcutFn = brhealth::sim;
     let _sih_fn: SihShortcutFn = brhealth::sih;
     let _sisab_fn: ShortcutFn = brhealth::sisab;
+}
+
+/// Os acessores semânticos só podem apontar para fontes que existem no registro padrão.
+#[test]
+fn test_accessor_source_ids_are_registered() {
+    let registry = brhealth_core::domain::registry::SourceRegistry::standard();
+    let mut checked = 0;
+    for literal in include_str!("../src/accessors.rs")
+        .split('"')
+        .skip(1)
+        .step_by(2)
+    {
+        let is_id = ["datasus.", "ibge."].iter().any(|p| literal.starts_with(p));
+        if is_id {
+            assert!(registry.contains(literal), "{literal}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 12);
 }

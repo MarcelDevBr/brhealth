@@ -123,7 +123,7 @@ impl Icd10Chapter {
             b'Q' => Some(Self::CongenitalMalformations),
             b'R' => Some(Self::SymptomsAndAbnormalFindings),
             b'S' | b'T' => Some(Self::InjuryPoisoningExternalCauses),
-            b'V' | b'W' | b'X' | b'Y' => Some(Self::ExternalCausesMorbidityMortality),
+            b'V'..=b'Y' => Some(Self::ExternalCausesMorbidityMortality),
             b'Z' => Some(Self::HealthStatusFactors),
             b'U' => Some(Self::SpecialPurposes),
             _ => None,
@@ -227,11 +227,7 @@ impl<'a> Icd10Code<'a> {
     #[inline]
     pub fn category(&self) -> &'a str {
         let trimmed = self.raw.trim();
-        if trimmed.len() >= 3 {
-            &trimmed[0..3]
-        } else {
-            trimmed
-        }
+        trimmed.get(..3).unwrap_or(trimmed)
     }
 
     /// Classifica o código segundo os grupos CSAP (Condições Sensíveis à Atenção Primária).
@@ -240,7 +236,13 @@ impl<'a> Icd10Code<'a> {
         classify_cid10(self.raw)
     }
 
-    /// Valida a consistência fisiológica/biológica deste código contra sexo e idade.
+    /// Sinaliza combinações improváveis de código, sexo registrado e idade.
+    ///
+    /// O erro indica um registro **a revisar**, não um registro a descartar: o sexo anotado pode
+    /// estar errado ou não refletir a anatomia da pessoa (ex.: homens trans), e a CID-10 admite
+    /// causas perinatais (P00-P96) em óbitos tardios. As regras de idade (perinatal acima de 1
+    /// ano, demência abaixo de 15) são critérios de plausibilidade do BRHealth, não da OMS.
+    /// As de sexo vêm de [`icd10_restricted_sex`].
     pub fn validate_biological_consistency(
         &self,
         sex: BiologicalSex,
@@ -248,30 +250,18 @@ impl<'a> Icd10Code<'a> {
     ) -> Result<(), PortError> {
         let cat = self.category();
 
-        // 1. Causas estritamente femininas (Capítulo XV ou Neoplasias/Doenças ginecológicas)
-        if (self.chapter == Icd10Chapter::PregnancyChildbirthPuerperium
-            || matches!(
-                cat,
-                "C51" | "C52" | "C53" | "C54" | "C55" | "C56" | "C57" | "C58" | "N70" | "N71"
-            ))
-            && sex == BiologicalSex::Male
-        {
-            return Err(PortError::ValidationError(format!(
-                "Inconsistência biológica: CID '{}' atribuído a indivíduo do sexo masculino",
-                self.raw
-            )));
-        }
-
-        // 2. Causas estritamente masculinas
-        if matches!(
-            cat,
-            "C60" | "C61" | "C62" | "C63" | "N40" | "N41" | "N42" | "N43" | "N44" | "N45"
-        ) && sex == BiologicalSex::Female
-        {
-            return Err(PortError::ValidationError(format!(
-                "Inconsistência biológica: CID '{}' atribuído a indivíduo do sexo feminino",
-                self.raw
-            )));
+        if let Some(expected) = icd10_restricted_sex(self.raw) {
+            let conflict = match (expected, sex) {
+                (BiologicalSex::Female, BiologicalSex::Male) => Some("masculino"),
+                (BiologicalSex::Male, BiologicalSex::Female) => Some("feminino"),
+                _ => None,
+            };
+            if let Some(recorded) = conflict {
+                return Err(PortError::ValidationError(format!(
+                    "Inconsistência biológica: CID '{}' atribuído a indivíduo do sexo {recorded}",
+                    self.raw
+                )));
+            }
         }
 
         // 3. Causas perinatais em indivíduos > 1 ano
@@ -291,6 +281,72 @@ impl<'a> Icd10Code<'a> {
         }
 
         Ok(())
+    }
+}
+
+/// Categorias da CID-10 que só ocorrem em um sexo, em todas as subcategorias.
+const FEMALE_CATEGORIES: &[&str] = &[
+    "A34", "C51", "C52", "C53", "C54", "C55", "C56", "C57", "C58", "D25", "D26", "D27", "D28",
+    "D39", "E28", "N70", "N71", "N72", "N73", "N74", "N75", "N76", "N77", "N80", "N81", "N82",
+    "N83", "N84", "N85", "N86", "N87", "N88", "N89", "N90", "N91", "N92", "N93", "N94", "N95",
+    "N96", "N97", "N98", "Q50", "Q51", "Q52", "Q97", "R87", "Z32", "Z33", "Z34", "Z35", "Z36",
+    "Z39",
+];
+const MALE_CATEGORIES: &[&str] = &[
+    "C60", "C61", "C62", "C63", "D29", "D40", "E29", "N40", "N41", "N42", "N43", "N44", "N45",
+    "N46", "N47", "N48", "N49", "N50", "N51", "Q53", "Q54", "Q55", "Q98", "R86",
+];
+/// Subcategorias restritas dentro de categorias que ocorrem nos dois sexos.
+const FEMALE_SUBCATEGORIES: &[&str] = &[
+    "B373", "C796", "D060", "D061", "D067", "D069", "D070", "D071", "D072", "D073", "E894", "F525",
+    "F530", "F531", "F538", "F539", "I863", "L292", "M800", "M801", "M810", "M811", "M830", "N992",
+    "N993", "P546", "Q960", "Q961", "Q962", "Q964", "Q968", "Q969", "S314", "S374", "S375", "S376",
+    "T192", "T193", "T833", "Z014", "Z124", "Z875", "Z975",
+];
+const MALE_SUBCATEGORIES: &[&str] = &[
+    "B260", "D074", "D075", "D076", "D176", "E895", "F524", "I861", "L291", "P835", "S312", "S313",
+    "Z125",
+];
+
+/// Devolve o sexo ao qual a CID-10 restringe o código, ou `None` se ele vale para os dois.
+///
+/// Segue as listas 7.8.1 (feminino) e 7.8.2 (masculino) da CID-10, Volume 2, edição de 2019:
+/// <https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf>.
+///
+/// A OMS descreve as listas como códigos "limitados a, **ou mais prováveis em**" um sexo. Por
+/// isso ficam de fora os que não dependem da anatomia de quem recebe o código: F84.2, L70.5,
+/// Y42.4, Y76, Z30.1, Z30.3, Z30.5, Z31.1, Z31.2, Z37, Z64.0, Z64.1 e Z91.7. Todo o capítulo XV
+/// (O00-O99) é feminino.
+///
+/// # Exemplos
+///
+/// ```
+/// use brhealth_core::domain::transforms::ontology::{BiologicalSex, icd10_restricted_sex};
+///
+/// assert_eq!(icd10_restricted_sex("N80.1"), Some(BiologicalSex::Female));
+/// assert_eq!(icd10_restricted_sex("N48"), Some(BiologicalSex::Male));
+/// assert_eq!(icd10_restricted_sex("C50.9"), None); // câncer de mama ocorre nos dois sexos
+/// ```
+#[must_use]
+pub fn icd10_restricted_sex(code: &str) -> Option<BiologicalSex> {
+    let cleaned: String = code
+        .trim()
+        .chars()
+        .filter(|c| *c != '.')
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    let category = cleaned.get(..3)?;
+    let subcategory = cleaned.get(..4).unwrap_or_default();
+
+    if category.starts_with('O')
+        || FEMALE_CATEGORIES.contains(&category)
+        || FEMALE_SUBCATEGORIES.contains(&subcategory)
+    {
+        Some(BiologicalSex::Female)
+    } else if MALE_CATEGORIES.contains(&category) || MALE_SUBCATEGORIES.contains(&subcategory) {
+        Some(BiologicalSex::Male)
+    } else {
+        None
     }
 }
 
@@ -354,13 +410,13 @@ impl MedicalOntologyHarmonizer {
                 ("I11", "BA01"),
                 ("I20", "BA40"),
                 ("I21", "BA41"),
-                ("I50", "BD10"),
+                ("I50", "BD1Z"),
                 ("I64", "8B20"),
                 // Doenças Metabólicas e Endócrinas
                 ("E10", "5A10"),
                 ("E11", "5A11"),
                 ("E14", "5A14"),
-                ("E40", "5B50"),
+                ("E40", "5B52"),
                 ("E66", "5B81"),
                 // Doenças Respiratórias
                 ("J18", "CA40"),
@@ -369,19 +425,19 @@ impl MedicalOntologyHarmonizer {
                 // Doenças Infecciosas
                 ("A09", "1A40"),
                 ("A15", "1B10"),
-                ("A90", "1D20"),
-                ("B20", "1C60"),
+                ("A90", "1D2Z"),
+                ("B20", "1C62"),
                 // Neoplasias
                 ("C34", "2C25"),
-                ("C50", "2C60"),
+                ("C50", "2C6Z"),
                 ("C53", "2C77"),
                 ("C61", "2C82"),
                 // Causas Perinatais
                 ("P07", "KA21"),
                 ("P22", "KB23"),
                 // Causas Maternas
-                ("O00", "JA00"),
-                ("O14", "JA21"),
+                ("O00", "JA01"),
+                ("O14", "JA24"),
                 ("O72", "JA43"),
             ])
         })
@@ -489,62 +545,57 @@ impl MedicalOntologyHarmonizer {
         })
     }
 
-    /// Mapeia um código da CID-10 para a CID-11.
+    /// Mapeia uma categoria da CID-10 para o código-tronco da CID-11.
+    ///
+    /// Devolve a parte antes do ponto do mapa oficial da OMS (versão 2026-01, arquivo
+    /// `10To11MapToOneCategory`): <https://icdcdn.who.int/static/releasefiles/2026-01/mapping.zip>.
+    /// Cobre só as categorias listadas aqui; as demais devolvem `None`. O mapa vale para
+    /// tabulação estatística e não substitui a recodificação do caso.
     ///
     /// Aceita códigos com ou sem ponto (ex.: `"I10"`, `"I10.0"`).
     #[must_use]
     pub fn map_icd10_to_icd11(&self, icd10: &str) -> Option<String> {
         let cleaned = icd10.trim().to_uppercase();
-        let prefix = if cleaned.len() >= 3 {
-            &cleaned[0..3]
-        } else {
-            &cleaned
-        };
+        let prefix = cleaned.get(..3).unwrap_or(&cleaned);
 
         Self::get_icd11_map().get(prefix).map(|&v| v.to_string())
     }
 
     /// Mapeia um código da CID-10 para o identificador de conceito SNOMED-CT (SCTID).
+    ///
+    /// Os nove códigos não foram conferidos com uma edição licenciada do SNOMED-CT.
     #[must_use]
     pub fn map_icd10_to_snomed(&self, icd10: &str) -> Option<String> {
         let cleaned = icd10.trim().to_uppercase();
-        let prefix = if cleaned.len() >= 3 {
-            &cleaned[0..3]
-        } else {
-            &cleaned
-        };
+        let prefix = cleaned.get(..3).unwrap_or(&cleaned);
 
         Self::get_snomed_map().get(prefix).map(|&v| v.to_string())
     }
 
-    /// Mapeia um código histórico da CID-9 para a CID-10 correspondente.
+    /// Mapeia um código histórico da CID-9 para uma categoria **aproximada** da CID-10.
+    ///
+    /// Tabela resumida do BRHealth, sem conferência com uma conversão oficial. Várias relações não
+    /// são de um para um (ex.: 571 inclui K70, K73, K74 e K76; E810-E819 se espalham por V01-V89),
+    /// então não a use para séries históricas sem uma tabela de conversão validada.
     ///
     /// Aceita códigos numéricos puros ou com prefixo 'E' (Causas Externas).
     #[must_use]
     pub fn map_icd9_to_icd10(&self, icd9: &str) -> Option<String> {
         let cleaned = icd9.trim().to_uppercase();
-        let prefix = if cleaned.starts_with('E') && cleaned.len() >= 4 {
-            &cleaned[0..4]
-        } else if cleaned.len() >= 3 {
-            &cleaned[0..3]
-        } else {
-            &cleaned
-        };
+        let width = if cleaned.starts_with('E') { 4 } else { 3 };
+        let prefix = cleaned.get(..width).unwrap_or(&cleaned);
 
         Self::get_icd9_to_icd10_map()
             .get(prefix)
             .map(|&v| v.to_string())
     }
 
-    /// Mapeia um código da CID-10 para a representação histórica equivalente na CID-9.
+    /// Mapeia um código da CID-10 para a categoria **aproximada** da CID-9 (mesmas ressalvas de
+    /// [`Self::map_icd9_to_icd10`]).
     #[must_use]
     pub fn map_icd10_to_icd9(&self, icd10: &str) -> Option<String> {
         let cleaned = icd10.trim().to_uppercase();
-        let prefix = if cleaned.len() >= 3 {
-            &cleaned[0..3]
-        } else {
-            &cleaned
-        };
+        let prefix = cleaned.get(..3).unwrap_or(&cleaned);
 
         Self::get_icd10_to_icd9_map()
             .get(prefix)
@@ -590,6 +641,77 @@ mod tests {
             Some("CA23".to_string())
         );
         assert_eq!(harmonizer.map_icd10_to_icd11("XYZ99"), None);
+    }
+
+    /// Mapa 10To11MapToOneCategory da OMS, versão 2026-01, sem a parte após o ponto.
+    #[test]
+    fn test_icd11_map_matches_who_2026_01() {
+        let csv = include_str!("../../../tests/fixtures/cid10_cid11_oms_2026_01.csv");
+        let official: HashMap<&str, &str> = csv
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_once(','))
+            .collect();
+        let ours = MedicalOntologyHarmonizer::get_icd11_map();
+        assert_eq!(official.len() + 1, ours.len());
+        // A CID-10 de 2019 trocou A90/A91 por A97, que a OMS leva a 1D2Z
+        assert_eq!(ours.get("A90"), Some(&"1D2Z"));
+        for (icd10, icd11) in ours.iter().filter(|(code, _)| **code != "A90") {
+            assert_eq!(official.get(icd10), Some(icd11), "{icd10}");
+        }
+    }
+
+    /// Listas 7.8.1 e 7.8.2 da CID-10, Volume 2 (OMS, 2019).
+    #[test]
+    fn test_sex_restriction_matches_who_annex() {
+        const NOT_ANATOMICAL: &[&str] = &[
+            "F84.2", "L70.5", "Y42.4", "Z30.1", "Z30.3", "Z30.5", "Z31.1", "Z31.2", "Z64.0",
+            "Z64.1", "Z91.7",
+        ];
+        let csv = include_str!("../../../tests/fixtures/cid10_sexo_oms_2019.csv");
+        let annex: HashMap<&str, &str> = csv
+            .lines()
+            .skip(1)
+            .filter_map(|line| line.split_once(','))
+            .collect();
+        assert!(annex.len() > 800);
+        for (code, sex) in &annex {
+            let excluded =
+                NOT_ANATOMICAL.contains(code) || code.starts_with("Y76") || code.starts_with("Z37");
+            let expected = match (excluded, *sex) {
+                (true, _) => None,
+                (false, "F") => Some(BiologicalSex::Female),
+                (false, _) => Some(BiologicalSex::Male),
+            };
+            assert_eq!(icd10_restricted_sex(code), expected, "{code}");
+        }
+
+        // Nada é restringido fora das categorias do anexo
+        let categories: std::collections::HashSet<&str> =
+            annex.keys().filter_map(|code| code.get(..3)).collect();
+        for letter in 'A'..='Z' {
+            for number in 0..100 {
+                let category = format!("{letter}{number:02}");
+                if letter != 'O' && !categories.contains(category.as_str()) {
+                    for digit in 0..10 {
+                        assert_eq!(icd10_restricted_sex(&format!("{category}{digit}")), None);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_accented_text_does_not_panic() {
+        let harmonizer = MedicalOntologyHarmonizer::new();
+        for raw in ["Iç0", "éé", "Eéé1", "çãõ"] {
+            assert_eq!(harmonizer.map_icd10_to_icd11(raw), None);
+            assert_eq!(harmonizer.map_icd10_to_snomed(raw), None);
+            assert_eq!(harmonizer.map_icd9_to_icd10(raw), None);
+            assert_eq!(harmonizer.map_icd10_to_icd9(raw), None);
+            assert_eq!(icd10_restricted_sex(raw), None);
+            let _ = harmonizer.validate_biological_consistency(raw, BiologicalSex::Male, 30);
+        }
     }
 
     #[test]

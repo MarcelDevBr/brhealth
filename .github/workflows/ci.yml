@@ -6,7 +6,6 @@ on:
     tags: [ "v*" ]
     paths-ignore:
       - "docs/**"
-      - "examples/**"
       - "*.md"
       - "*.ipynb"
       - ".gitignore"
@@ -16,7 +15,6 @@ on:
     branches: [ "main" ]
     paths-ignore:
       - "docs/**"
-      - "examples/**"
       - "*.md"
       - "*.ipynb"
       - ".gitignore"
@@ -101,12 +99,35 @@ jobs:
       - name: Verify Exported Symbols & Python API Sanity
         run: |
           python -c "import brhealth; print('Versao:', brhealth.__version__)"
-          python -c "import brhealth; assert hasattr(brhealth, 'read_dbc'), 'read_dbc ausente no modulo Python'"
-          python -c "import brhealth; assert hasattr(brhealth, 'read_dbf'), 'read_dbf ausente no modulo Python'"
-          python -c "import brhealth; assert hasattr(brhealth, 'decompress_dbc'), 'decompress_dbc ausente no modulo Python'"
+          python -c "import brhealth; missing = [n for n in ('fetch', 'sim', 'sih', 'sisab', 'info', 'variables', 'dictionary', 'classify_cid10', 'harmonize_ibge_code') if not hasattr(brhealth, n)]; assert not missing, missing"
           python -c "import brhealth; assert hasattr(brhealth, 'check_environment'), 'check_environment ausente no modulo Python'"
           python -c "import brhealth; assert hasattr(brhealth, 'BRHealthError'), 'BRHealthError ausente no modulo Python'"
           python -c "import brhealth; e = brhealth.Engine(); cm = e.cache; assert cm is not None; assert hasattr(brhealth, 'CacheManager'); print('Engine e CacheManager OK')"
+
+  r-package:
+    name: R Package Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install R Dependencies
+        run: Rscript -e 'install.packages(c("jsonlite", "nanoarrow", "testthat"))'
+
+      - name: Install Package
+        run: R CMD INSTALL crates/brhealth-r
+
+      - name: Run Offline Tests
+        working-directory: crates/brhealth-r/tests
+        run: Rscript testthat.R
 
   security-audit:
     name: Supply Chain Security Audit

@@ -2,27 +2,37 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Global Burden of Disease (IHME / University of Washington).
+//! Adaptador SPI do Global Burden of Disease (GBD - IHME).
+//!
+//! O IHME só permite baixar os dados com cadastro, pelo site. Este adaptador lê o arquivo exportado.
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, Float64Builder, StringBuilder, UInt8Builder, UInt16Builder};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMaturity, SourceMetadata,
 };
-use crate::sources::datasus::helpers::{
-    get_float64_value, get_str_value, get_u8_value, get_u16_value,
+use std::io::{Cursor, Read};
+
+use crate::sources::tabular::{
+    BatchWriter, Cell, CsvTable, TextEncoding, ZipEntry, read_remote, row_limit,
 };
 
-/// Adaptador SPI para métricas de carga global de doenças (GBD / IHME).
+const LOCAL_FILE_FILTER: &str = "local_file";
+
+type Content = Box<dyn Read + Send>;
+
+/// Adaptador SPI para os resultados do GBD exportados da ferramenta do IHME.
+///
+/// Baixe o CSV ou ZIP em <https://vizhub.healthdata.org/gbd-results/> (exige cadastro gratuito) e
+/// informe o caminho no filtro `local_file`. Cada linha do arquivo vira uma linha, com o valor em
+/// `metric_value` (métrica "Number") ou em `metric_rate_per_100k` (métrica "Rate").
 #[derive(Debug, Default, Clone)]
 pub struct IhmeGbdDataSource;
 
@@ -33,130 +43,16 @@ impl IhmeGbdDataSource {
         Self
     }
 
-    /// Harmoniza o lote de dados de carga global para o schema canônico do GBD.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_global_burden_schema();
-
-        // 1. measure_name (measure_name / MEASURE)
-        let mut measure_builder = StringBuilder::with_capacity(num_rows, num_rows * 8);
-        for i in 0..num_rows {
-            let m = get_str_value(raw_batch, "measure_name", i)
-                .or_else(|| get_str_value(raw_batch, "MEASURE", i))
-                .unwrap_or("DALYs");
-            measure_builder.append_value(m);
+    /// Abre o CSV, esteja ele dentro de um ZIP ou não.
+    fn open(mut reader: Content) -> Result<Content, PortError> {
+        let mut start = [0u8; 2];
+        reader.read_exact(&mut start)?;
+        let whole = Cursor::new(start).chain(reader);
+        if &start == b"PK" {
+            Ok(Box::new(ZipEntry::open(whole)?))
+        } else {
+            Ok(Box::new(whole))
         }
-        let measure_col: ArrayRef = Arc::new(measure_builder.finish());
-
-        // 2. cause_code (cause_id / CAUSE_CODE)
-        let mut cause_code_builder = StringBuilder::with_capacity(num_rows, num_rows * 6);
-        for i in 0..num_rows {
-            let c = get_str_value(raw_batch, "cause_id", i)
-                .or_else(|| get_str_value(raw_batch, "CAUSE_CODE", i))
-                .unwrap_or("B.1");
-            cause_code_builder.append_value(c);
-        }
-        let cause_code_col: ArrayRef = Arc::new(cause_code_builder.finish());
-
-        // 3. cause_name (cause_name / CAUSE)
-        let mut cause_name_builder = StringBuilder::with_capacity(num_rows, num_rows * 20);
-        for i in 0..num_rows {
-            let n = get_str_value(raw_batch, "cause_name", i)
-                .or_else(|| get_str_value(raw_batch, "CAUSE", i))
-                .unwrap_or("Cardiovascular diseases");
-            cause_name_builder.append_value(n);
-        }
-        let cause_name_col: ArrayRef = Arc::new(cause_name_builder.finish());
-
-        // 4. country_iso3 (location_id / COUNTRY)
-        let mut country_builder = StringBuilder::with_capacity(num_rows, num_rows * 3);
-        for i in 0..num_rows {
-            let c = get_str_value(raw_batch, "location_id", i)
-                .or_else(|| get_str_value(raw_batch, "COUNTRY", i))
-                .unwrap_or("BRA");
-            country_builder.append_value(c);
-        }
-        let country_col: ArrayRef = Arc::new(country_builder.finish());
-
-        // 5. subnational_code (subnational_id / STATE)
-        let mut sub_builder = StringBuilder::with_capacity(num_rows, num_rows * 6);
-        for i in 0..num_rows {
-            if let Some(s) = get_str_value(raw_batch, "subnational_id", i)
-                .or_else(|| get_str_value(raw_batch, "STATE", i))
-            {
-                sub_builder.append_value(s);
-            } else {
-                sub_builder.append_null();
-            }
-        }
-        let sub_col: ArrayRef = Arc::new(sub_builder.finish());
-
-        // 6. year (year / ANO)
-        let mut yr_builder = UInt16Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let yr = get_u16_value(raw_batch, "year", i)
-                .or_else(|| get_u16_value(raw_batch, "ANO", i))
-                .unwrap_or(2021);
-            yr_builder.append_value(yr);
-        }
-        let yr_col: ArrayRef = Arc::new(yr_builder.finish());
-
-        // 7. age_group_id (age_id / AGE_GROUP)
-        let mut age_builder = UInt8Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let a = get_u8_value(raw_batch, "age_id", i)
-                .or_else(|| get_u8_value(raw_batch, "AGE_GROUP", i))
-                .unwrap_or(22); // Ex: All ages
-            age_builder.append_value(a);
-        }
-        let age_col: ArrayRef = Arc::new(age_builder.finish());
-
-        // 8. sex (sex_id / SEXO)
-        let mut sex_builder = StringBuilder::with_capacity(num_rows, num_rows);
-        for i in 0..num_rows {
-            let s = get_str_value(raw_batch, "sex_id", i)
-                .or_else(|| get_str_value(raw_batch, "SEXO", i))
-                .unwrap_or("Both");
-            sex_builder.append_value(s);
-        }
-        let sex_col: ArrayRef = Arc::new(sex_builder.finish());
-
-        // 9. metric_value (val / VALOR)
-        let mut val_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let val = get_float64_value(raw_batch, "val", i)
-                .or_else(|| get_float64_value(raw_batch, "VALOR", i))
-                .unwrap_or(0.0);
-            val_builder.append_value(val);
-        }
-        let val_col: ArrayRef = Arc::new(val_builder.finish());
-
-        // 10. metric_rate_per_100k (rate / TAXA)
-        let mut rate_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let rate = get_float64_value(raw_batch, "rate", i)
-                .or_else(|| get_float64_value(raw_batch, "TAXA", i))
-                .unwrap_or(0.0);
-            rate_builder.append_value(rate);
-        }
-        let rate_col: ArrayRef = Arc::new(rate_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                measure_col,
-                cause_code_col,
-                cause_name_col,
-                country_col,
-                sub_col,
-                yr_col,
-                age_col,
-                sex_col,
-                val_col,
-                rate_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
 
@@ -174,8 +70,12 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
             temporal_resolution: "Anual",
             spatial_resolution: "País / Estado Subnacional",
             supported_years: 1990..=2026,
-            requires_authentication: false,
+            requires_authentication: true,
         }
+    }
+
+    fn maturity(&self) -> SourceMaturity {
+        SourceMaturity::RequiresApiKey
     }
 
     fn target_schema(&self) -> Arc<Schema> {
@@ -183,12 +83,15 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let year = params.year;
-        let country = params.jurisdiction_code.as_deref().unwrap_or("BRA");
-
-        Ok(format!(
-            "https://ghdx.healthdata.org/record/ihme-data/gbd-{year}-{country}.parquet"
-        ))
+        params
+            .extra_filters
+            .get(LOCAL_FILE_FILTER)
+            .cloned()
+            .ok_or_else(|| {
+                PortError::ValidationError(format!(
+                    "O IHME exige cadastro para baixar o GBD. Exporte o CSV em https://vizhub.healthdata.org/gbd-results/ e informe o caminho no filtro '{LOCAL_FILE_FILTER}'"
+                ))
+            })
     }
 
     async fn fetch_and_decode(
@@ -196,21 +99,64 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let path = self.resolve_locator(params)?;
+        let limit = row_limit(params)?;
+        let schema = self.target_schema();
+        let wanted = params.year;
+        let batch = read_remote(context.transport.as_ref(), &path, move |reader| {
+            let mut table = CsvTable::new(Self::open(reader)?, b',', TextEncoding::Utf8)?;
+            // A exportação usa "measure" ou, quando inclui os códigos, "measure_name"
+            let named = |name: &str| {
+                table
+                    .column(&format!("{name}_NAME"))
+                    .or_else(|_| table.column(name))
+            };
+            let measure = named("MEASURE")?;
+            let location = named("LOCATION")?;
+            let sex = named("SEX")?;
+            let age = named("AGE")?;
+            let cause = named("CAUSE")?;
+            let metric = named("METRIC")?;
+            let year = table.column("YEAR")?;
+            let value = table.column("VAL")?;
+            let cause_id = table.find_column(|name| name == "CAUSE_ID");
+            let age_id = table.find_column(|name| name == "AGE_ID");
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
-        };
-
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
-
-        Ok(vec![harmonized])
+            let mut writer = BatchWriter::new(schema)?;
+            while writer.rows() < limit && table.advance()? {
+                if table.number(year) != Some(f64::from(wanted)) {
+                    continue;
+                }
+                let amount = table.number(value);
+                let (number, rate) = match table.text(metric).as_deref() {
+                    Some("Number") => (amount, None),
+                    Some("Rate") => (None, amount),
+                    // Percentual não tem coluna no esquema
+                    _ => continue,
+                };
+                writer.push([
+                    table.text(measure).into(),
+                    cause_id.and_then(|column| table.text(column)).into(),
+                    table.text(cause).into(),
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Number(f64::from(wanted)),
+                    age_id.and_then(|column| table.number(column)).into(),
+                    table.text(sex).into(),
+                    number.into(),
+                    rate.into(),
+                    table.text(location).into(),
+                    table.text(age).into(),
+                ])?;
+            }
+            if writer.rows() == 0 {
+                return Err(PortError::ResourceNotFound(format!(
+                    "O arquivo do GBD não tem valores de {wanted}"
+                )));
+            }
+            writer.finish()
+        })
+        .await?;
+        Ok(vec![batch])
     }
 }

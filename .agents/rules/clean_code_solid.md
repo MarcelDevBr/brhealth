@@ -19,7 +19,7 @@ O código-fonte do BRHealth deve atingir o mais alto padrão de legibilidade, co
 
 4. **I - Interface Segregation Principle (ISP)**:
    - Nenhuma interface ou trait deve forçar um componente a depender de métodos que ele não utiliza.
-   - Portas outbound são atômicas: `TransportPort`, `DecompressorPort`, `LocalCachePort`, `SyncStatePort`.
+   - Portas outbound são atômicas: `TransportPort`, `DecompressorPort`, `SyncStatePort`.
 
 5. **D - Dependency Inversion Principle (DIP)**:
    - O núcleo do domínio depende exclusivamente de abstrações (traits). Os detalhes de infraestrutura (Tokio HTTP, clientes FTP, cache SQLite) dependem das abstrações de domínio e são injetados em runtime via `Arc<dyn Port>`.

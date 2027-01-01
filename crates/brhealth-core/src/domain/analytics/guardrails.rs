@@ -210,19 +210,28 @@ impl GuardrailAlert {
     pub fn plain_explanation(&self, locale: Locale) -> String {
         match self.code {
             GuardrailCode::SmallSampleSize => {
-                let n = self.metric_value.unwrap_or(0.0);
+                // Sem contagem quando ela foi suprimida por privacidade
+                let few = |only: &str, fewer_than: &str| {
+                    self.metric_value.map_or_else(
+                        || format!("{fewer_than} {SMALL_SAMPLE_THRESHOLD}"),
+                        |n| format!("{only} {n:.0}"),
+                    )
+                };
                 match locale {
                     Locale::PtBr => format!(
-                        "Foram observados apenas {n:.0} eventos (abaixo do limiar recomendado de {SMALL_SAMPLE_THRESHOLD}). \
-                         Taxas baseadas em poucos casos oscilam fortemente por puro acaso e possuem intervalos de confiança muito amplos."
+                        "Foram observados {} eventos (abaixo do limiar recomendado de {SMALL_SAMPLE_THRESHOLD}). \
+                         Taxas baseadas em poucos casos oscilam fortemente por puro acaso e possuem intervalos de confiança muito amplos.",
+few("apenas", "menos de")
                     ),
                     Locale::En => format!(
-                        "Only {n:.0} events were observed (below the recommended threshold of {SMALL_SAMPLE_THRESHOLD}). \
-                         Rates based on few events fluctuate sharply by chance alone and carry very wide confidence intervals."
+                        "{} events were observed (below the recommended threshold of {SMALL_SAMPLE_THRESHOLD}). \
+                         Rates based on few events fluctuate sharply by chance alone and carry very wide confidence intervals.",
+few("Only", "Fewer than")
                     ),
                     Locale::Es => format!(
-                        "Se observaron solo {n:.0} eventos (por debajo del umbral recomendado de {SMALL_SAMPLE_THRESHOLD}). \
-                         Las tasas basadas en pocos casos fluctúan fuertemente por azar y presentan intervalos de confianza muy amplios."
+                        "Se observaron {} eventos (por debajo del umbral recomendado de {SMALL_SAMPLE_THRESHOLD}). \
+                         Las tasas basadas en pocos casos fluctúan fuertemente por azar y presentan intervalos de confianza muy amplios.",
+few("solo", "menos de")
                     ),
                 }
             }

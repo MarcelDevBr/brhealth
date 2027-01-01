@@ -111,14 +111,9 @@ pub fn validate_ibge_code(code: &Bound<'_, PyAny>) -> bool {
 ///
 /// Aceita string ou inteiro (ex: `"200001"`, `"520210"`, `200001`).
 #[pyfunction]
-#[pyo3(signature = (raw_code, reference_year=None))]
-pub fn reconcile_historical_ibge_code(
-    raw_code: &Bound<'_, PyAny>,
-    reference_year: Option<u16>,
-) -> PyResult<String> {
+pub fn reconcile_historical_ibge_code(raw_code: &Bound<'_, PyAny>) -> PyResult<String> {
     let s = extract_ibge_string(raw_code)?;
-    core_reconcile_historical_ibge_code(&s, reference_year)
-        .map_err(|e| PyValueError::new_err(e.to_string()))
+    core_reconcile_historical_ibge_code(&s).map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
 // ---------------------------------------------------------------------------
@@ -210,10 +205,10 @@ pub fn compute_batch_apvp<'py>(
     let cutoff = cutoff_age.unwrap_or(70);
 
     let metrics = py
-        .allow_threads(move || core_compute_batch_apvp(&batch, &col, cutoff, reference_population))
+        .detach(move || core_compute_batch_apvp(&batch, &col, cutoff, reference_population))
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("total_apvp", metrics.total_apvp)?;
     dict.set_item("premature_deaths", metrics.premature_deaths)?;
     dict.set_item(
@@ -257,32 +252,11 @@ pub fn is_csap(cid: &str) -> bool {
 /// Retorna o título descritivo oficial de um grupo CSAP (1 a 19) segundo a Portaria MS/SAS nº 221/2008.
 #[pyfunction]
 pub fn csap_group_name(group_id: u8) -> PyResult<String> {
-    let group = match group_id {
-        1 => CsapGroup::Imunopreveniveis,
-        2 => CsapGroup::Gastroenterites,
-        3 => CsapGroup::Anemia,
-        4 => CsapGroup::DeficienciasNutricionais,
-        5 => CsapGroup::InfeccoesOuvidoNarizGarganta,
-        6 => CsapGroup::PneumoniasBacterianas,
-        7 => CsapGroup::Asma,
-        8 => CsapGroup::DoencasPulmonares,
-        9 => CsapGroup::Hipertensao,
-        10 => CsapGroup::Angina,
-        11 => CsapGroup::InsuficienciaCardiaca,
-        12 => CsapGroup::DoencasCerebrovasculares,
-        13 => CsapGroup::DiabetesMellitus,
-        14 => CsapGroup::Epilepsias,
-        15 => CsapGroup::InfeccaoTratoUrinario,
-        16 => CsapGroup::InfeccoesPele,
-        17 => CsapGroup::DoencaInflamatoriaPelvica,
-        18 => CsapGroup::UlceraGastrointestinal,
-        19 => CsapGroup::DoencasPreNatalParto,
-        other => {
-            return Err(PyValueError::new_err(format!(
-                "Grupo CSAP inválido: {other}. Os grupos válidos são de 1 a 19."
-            )))
-        }
-    };
+    let group = CsapGroup::from_id(group_id).ok_or_else(|| {
+        PyValueError::new_err(format!(
+            "Grupo CSAP inválido: {group_id}. Os grupos válidos são de 1 a 19."
+        ))
+    })?;
     Ok(group.name().to_string())
 }
 
@@ -295,7 +269,7 @@ pub fn icd10_chapter<'py>(py: Python<'py>, code: &str) -> PyResult<Bound<'py, Py
         ))
     })?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("number", chapter as u8)?;
     dict.set_item("roman", chapter.roman_numeral())?;
     dict.set_item("title_pt", chapter.title_pt())?;
@@ -410,7 +384,7 @@ pub fn info<'py>(py: Python<'py>, source_id: &str, lang: &str) -> PyResult<Bound
     let catalog =
         core_source_info(source_id).map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let dict = PyDict::new_bound(py);
+    let dict = PyDict::new(py);
     dict.set_item("id", &catalog.id)?;
     dict.set_item("display_name", &catalog.display_name)?;
     dict.set_item("agency", &catalog.agency)?;
@@ -440,9 +414,9 @@ pub fn variables<'py>(
     let vars = core_source_variables(source_id)
         .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let list = PyList::empty_bound(py);
+    let list = PyList::empty(py);
     for var in &vars {
-        let d = PyDict::new_bound(py);
+        let d = PyDict::new(py);
         d.set_item("name", &var.name)?;
         d.set_item("canonical_name", &var.canonical_name)?;
         d.set_item("arrow_type", &var.arrow_type)?;
@@ -466,9 +440,9 @@ pub fn dictionary<'py>(
     let entries = core_source_dictionary(source_id, column)
         .map_err(|e| SourceNotFoundError::new_err(e.to_string()))?;
 
-    let list = PyList::empty_bound(py);
+    let list = PyList::empty(py);
     for entry in &entries {
-        let d = PyDict::new_bound(py);
+        let d = PyDict::new(py);
         d.set_item("code", &entry.code)?;
         d.set_item("label", entry.label(locale))?;
         d.set_item("label_pt", &entry.label_pt)?;

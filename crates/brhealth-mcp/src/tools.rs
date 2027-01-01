@@ -7,7 +7,7 @@
 //! Implementa 5 ferramentas MCP 100% determinísticas respaldadas pelo [`brhealth_core`],
 //! com suporte trilíngue (`pt-BR`/`en`/`es`), modo didático (`concise`/`didactic`),
 //! política *Fail-Closed* (`DATA_UNAVAILABLE`), $k$-anonimato ($k \ge 5$) em modo remoto
-//! e geração automática de Recibo de Verificação 1-Clique (W3C PROV-O + SHA-256).
+//! e geração automática de recibo de cálculo com SHA-256.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use brhealth_core::SourceRegistry;
 use brhealth_core::domain::analytics::csap::{classify_cid10, compute_primary_care_roi};
 use brhealth_core::domain::analytics::guardrails::{
-    GuardrailAlert, GuardrailInput, compute_poisson_rate_ci95, evaluate_guardrails,
+    GuardrailAlert, GuardrailCode, GuardrailInput, compute_poisson_rate_ci95, evaluate_guardrails,
 };
 use brhealth_core::domain::analytics::mortality::{
     DEFAULT_CUTOFF_AGE_BR, compute_age_standardized_mortality_rate, compute_apvp, compute_apvp_rate,
@@ -118,19 +118,13 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "resolve_municipality".to_string(),
-            description: "Validates and harmonizes Brazilian IBGE municipality codes (6 or 7 digits via Luhn Modulo 10 + 1970-2026 historical territorial reconciliation) and optionally validates Brazilian health identifiers (CNS, CNES, CBO, CRM, COREN).".to_string(),
+            description: "Validates and harmonizes Brazilian IBGE municipality codes (6 or 7 digits via Luhn Modulo 10 + reconciliation of extinct codes, such as the 60 municipalities moved from Goiás to Tocantins in 1988) and optionally validates Brazilian health identifiers (CNS, CNES, CBO, CRM, COREN).".to_string(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "ibge_code": {
                         "type": "string",
                         "description": "IBGE municipality code with 6 or 7 digits (e.g., '355030' or '3550308')."
-                    },
-                    "reference_year": {
-                        "type": "integer",
-                        "minimum": 1970,
-                        "maximum": 2026,
-                        "description": "Optional reference year for historical territorial reconciliation (e.g., 1985 for Tocantins/Goiás)."
                     },
                     "cns": { "type": "string", "description": "Optional 15-digit CNS (Cartão Nacional de Saúde) to validate." },
                     "cnes": { "type": "string", "description": "Optional 7-digit CNES establishment code to validate." },
@@ -375,6 +369,16 @@ fn fail_closed(locale: Locale, reason: &str, details: Value) -> ToolCallResult {
     ToolCallResult::from_json(payload, false)
 }
 
+/// Retira do alerta de amostra pequena a contagem suprimida por k-anonimato.
+fn visible_alerts(mut alerts: Vec<GuardrailAlert>, suppressed: bool) -> Vec<GuardrailAlert> {
+    for alert in &mut alerts {
+        if suppressed && alert.code == GuardrailCode::SmallSampleSize {
+            alert.metric_value = None;
+        }
+    }
+    alerts
+}
+
 fn format_guardrails(alerts: &[GuardrailAlert], locale: Locale) -> (Vec<Value>, Vec<String>) {
     let mut structured = Vec::with_capacity(alerts.len());
     let mut summary = Vec::with_capacity(alerts.len());
@@ -447,7 +451,8 @@ fn finalize_verified_response(
             "receipt_path": receipt_path,
             "sha256": sha256,
             "created_at_utc": created_at_utc,
-            "standard": "W3C PROV-O",
+            "scope": "calculation_only",
+            "inputs_verified": false,
             "source_attribution": params.source_attribution,
             "remote_mode": ctx.remote_mode
         }
@@ -595,27 +600,11 @@ fn tool_resolve_municipality(
     ctx: &ToolExecutionContext,
 ) -> ToolCallResult {
     let ibge_code = args.get("ibge_code").and_then(Value::as_str);
-    let reference_year = args
-        .get("reference_year")
-        .and_then(Value::as_u64)
-        .and_then(|y| u16::try_from(y).ok());
     let cns = args.get("cns").and_then(Value::as_str);
     let cnes = args.get("cnes").and_then(Value::as_str);
     let cbo = args.get("cbo").and_then(Value::as_str);
     let crm = args.get("crm").and_then(Value::as_str);
     let coren = args.get("coren").and_then(Value::as_str);
-
-    if let Some(year) = reference_year
-        && year > MAX_SUPPORTED_YEAR
-    {
-        return fail_closed(
-            locale,
-            &format!(
-                "Reference year {year} exceeds maximum supported year ({MAX_SUPPORTED_YEAR})."
-            ),
-            json!({ "reference_year": year, "max_supported_year": MAX_SUPPORTED_YEAR }),
-        );
-    }
 
     if ibge_code.is_none()
         && cns.is_none()
@@ -636,7 +625,7 @@ fn tool_resolve_municipality(
     let mut health_ids = serde_json::Map::new();
 
     if let Some(raw_ibge) = ibge_code {
-        let reconciled = reconcile_historical_ibge_code(raw_ibge, reference_year);
+        let reconciled = reconcile_historical_ibge_code(raw_ibge);
         let harmonized = harmonize_ibge_code(raw_ibge);
         match (harmonized, reconciled) {
             (Ok(canon_7), Ok(reconciled_7)) => {
@@ -649,8 +638,7 @@ fn tool_resolve_municipality(
                     "harmonized_7_digits": canon_7,
                     "reconciled_7_digits": reconciled_7,
                     "check_digit_luhn_mod10": dv,
-                    "historical_transition_applied": historical_changed,
-                    "reference_year": reference_year
+                    "historical_transition_applied": historical_changed
                 });
                 rows.push(("IBGE".to_string(), reconciled_7, "VALID".to_string()));
             }
@@ -661,8 +649,7 @@ fn tool_resolve_municipality(
                     "valid": true,
                     "harmonized_7_digits": reconciled_7,
                     "reconciled_7_digits": reconciled_7,
-                    "historical_transition_applied": true,
-                    "reference_year": reference_year
+                    "historical_transition_applied": true
                 });
                 rows.push((
                     "IBGE (Historical)".to_string(),
@@ -683,8 +670,7 @@ fn tool_resolve_municipality(
                     "valid": true,
                     "harmonized_7_digits": canon_7,
                     "reconciled_7_digits": canon_7,
-                    "historical_transition_applied": false,
-                    "reference_year": reference_year
+                    "historical_transition_applied": false
                 });
                 rows.push(("IBGE".to_string(), canon_7, "VALID".to_string()));
             }
@@ -949,9 +935,9 @@ fn tool_classify_csap(
     };
 
     let (h_field, h_val) = match locale {
-        Locale::PtBr => ("Campo", "Valor Verificado"),
-        Locale::En => ("Field", "Verified Value"),
-        Locale::Es => ("Campo", "Valor Verificado"),
+        Locale::PtBr => ("Campo", "Valor Calculado"),
+        Locale::En => ("Field", "Calculated Value"),
+        Locale::Es => ("Campo", "Valor Calculado"),
     };
     let md = format!(
         "| {h_field} | {h_val} |\n\
@@ -1220,7 +1206,8 @@ fn compute_apvp_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
 
     let suppressed_str = k_anonymity_label(locale);
     let premature_display = if suppressed {
@@ -1235,9 +1222,9 @@ fn compute_apvp_report(
     };
 
     let (h_metric, h_value) = match locale {
-        Locale::PtBr => ("Indicador (APVP / YLL)", "Valor Verificado"),
-        Locale::En => ("Indicator (YLL / APVP)", "Verified Value"),
-        Locale::Es => ("Indicador (AVPP / APVP)", "Valor Verificado"),
+        Locale::PtBr => ("Indicador (APVP / YLL)", "Valor Calculado"),
+        Locale::En => ("Indicator (YLL / APVP)", "Calculated Value"),
+        Locale::Es => ("Indicador (AVPP / APVP)", "Valor Calculado"),
     };
     let mut md = format!(
         "| {h_metric} | {h_value} |\n\
@@ -1245,10 +1232,15 @@ fn compute_apvp_report(
          | Jurisdiction / Year | {jurisdiction} / {} |\n\
          | Cutoff Age | {cutoff} |\n\
          | Premature Deaths | {premature_display} |\n\
-         | Total APVP (Years Lost) | {apvp_display} |\n\
-         | Mean Years Lost / Premature Death | {mean_years_lost:.2} |\n",
+         | Total APVP (Years Lost) | {apvp_display} |\n",
         year.map_or_else(|| "N/A".to_string(), |y| y.to_string())
     );
+    if !suppressed {
+        let _ = writeln!(
+            md,
+            "| Mean Years Lost / Premature Death | {mean_years_lost:.2} |"
+        );
+    }
     if let Some(rate) = apvp_rate
         && !suppressed
     {
@@ -1432,13 +1424,14 @@ fn compute_standardized_mortality_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
     let suppressed_str = k_anonymity_label(locale);
 
     let (h_metric, h_val) = match locale {
-        Locale::PtBr => ("Indicador (Padronização OMS)", "Valor Verificado"),
-        Locale::En => ("Indicator (WHO Direct Standardization)", "Verified Value"),
-        Locale::Es => ("Indicador (Estandarización OMS)", "Valor Verificado"),
+        Locale::PtBr => ("Indicador (Padronização OMS)", "Valor Calculado"),
+        Locale::En => ("Indicator (WHO Direct Standardization)", "Calculated Value"),
+        Locale::Es => ("Indicador (Estandarización OMS)", "Valor Calculado"),
     };
 
     let md = if suppressed {
@@ -1606,15 +1599,16 @@ fn compute_roi_report(
         is_preliminary_year,
         include_observational_disclaimer: true,
     });
-    let (guardrails_json, guardrails_summary) = format_guardrails(&report.warnings, locale);
+    let (guardrails_json, guardrails_summary) =
+        format_guardrails(&visible_alerts(report.warnings, suppressed), locale);
 
     let (h_metric, h_val) = match locale {
-        Locale::PtBr => ("Métrica Econômica (APS / CSAP)", "Valor Verificado"),
+        Locale::PtBr => ("Métrica Econômica (APS / CSAP)", "Valor Calculado"),
         Locale::En => (
             "Health Economics Metric (Primary Care / CSAP)",
-            "Verified Value",
+            "Calculated Value",
         ),
-        Locale::Es => ("Métrica Económica (APS / CSAP)", "Valor Verificado"),
+        Locale::Es => ("Métrica Económica (APS / CSAP)", "Valor Calculado"),
     };
     let mut md = format!(
         "| {h_metric} | {h_val} |\n\

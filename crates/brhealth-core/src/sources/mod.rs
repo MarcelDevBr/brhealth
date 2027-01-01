@@ -9,6 +9,7 @@ pub mod environmental;
 pub mod global;
 pub mod ibge;
 pub mod mds;
+pub mod tabular;
 
 use std::sync::Arc;
 
@@ -29,6 +30,7 @@ pub use ibge::{
 };
 pub use mds::CadUnicoDataSource;
 
+use crate::domain::registry::SourceRegistry;
 use crate::domain::source_spi::HealthDataSourceSPI;
 
 /// Constrói e retorna o conjunto completo de fontes nacionais do **Country Pack Brasil** (`pack_br`).
@@ -74,4 +76,33 @@ pub fn create_pack_global() -> Vec<Arc<dyn HealthDataSourceSPI>> {
         Arc::new(PahoPlisaDataSource::new()),
         Arc::new(OpenAqDataSource::new()),
     ]
+}
+
+impl SourceRegistry {
+    /// Registro com todas as fontes do BRHealth (Brasil e Global).
+    #[must_use]
+    pub fn standard() -> Self {
+        let mut registry = Self::default();
+        registry.extend(create_pack_brasil());
+        registry.extend(create_pack_global());
+        registry
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_fuzzy_matching_suggestion_on_not_found() {
+        let reg = SourceRegistry::standard();
+
+        let err = match reg.get("datasus.sih_inexistente") {
+            Err(e) => e,
+            Ok(_) => panic!("Deveria retornar erro para fonte inexistente"),
+        };
+        let msg = err.to_string();
+        assert!(msg.contains("datasus.sih"));
+        assert!(msg.contains("Fontes disponíveis"));
+    }
 }

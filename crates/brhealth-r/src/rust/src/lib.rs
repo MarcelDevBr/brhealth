@@ -7,13 +7,15 @@
 
 use std::collections::HashMap;
 
+use arrow_extendr::IntoArrowRobj;
+use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
-use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::catalog::{
     source_dictionary as core_source_dictionary, source_info as core_source_info,
     source_variables as core_source_variables,
 };
 use brhealth_core::domain::i18n::Locale;
+use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::transforms::ibge::validate_ibge_code as core_validate_ibge;
 use brhealth_core::domain::transforms::validators::validate_cns as core_validate_cns;
@@ -53,19 +55,9 @@ struct LocalizedDictionaryEntry<'a> {
     label_es: &'a str,
 }
 
-#[derive(Serialize)]
-struct FetchSummary {
-    source_id: String,
-    year: u16,
-    num_batches: usize,
-    total_rows: usize,
-    columns: Vec<String>,
-    fair_manifest_json: String,
-}
-
 /// Retorna metadados auto-documentados de uma fonte em JSON localizado.
 #[extendr]
-fn source_info_json(source_id: &str, lang: &str) -> Result<String> {
+fn source_info_json(source_id: &str, lang: &str) -> extendr_api::Result<String> {
     let locale = Locale::from_code(lang);
     let info = core_source_info(source_id).map_err(|e| Error::Other(e.to_string()))?;
     let payload = LocalizedSourceInfo {
@@ -86,7 +78,7 @@ fn source_info_json(source_id: &str, lang: &str) -> Result<String> {
 
 /// Retorna o schema de variáveis canônicas de uma fonte em JSON localizado.
 #[extendr]
-fn source_variables_json(source_id: &str, lang: &str) -> Result<String> {
+fn source_variables_json(source_id: &str, lang: &str) -> extendr_api::Result<String> {
     let locale = Locale::from_code(lang);
     let vars = core_source_variables(source_id).map_err(|e| Error::Other(e.to_string()))?;
     let payload: Vec<LocalizedVariable<'_>> = vars
@@ -104,7 +96,11 @@ fn source_variables_json(source_id: &str, lang: &str) -> Result<String> {
 
 /// Retorna o dicionário controlado oficial de uma variável em JSON localizado.
 #[extendr]
-fn source_dictionary_json(source_id: &str, column: &str, lang: &str) -> Result<String> {
+fn source_dictionary_json(
+    source_id: &str,
+    column: &str,
+    lang: &str,
+) -> extendr_api::Result<String> {
     let locale = Locale::from_code(lang);
     let entries =
         core_source_dictionary(source_id, column).map_err(|e| Error::Other(e.to_string()))?;
@@ -121,16 +117,22 @@ fn source_dictionary_json(source_id: &str, column: &str, lang: &str) -> Result<S
     serde_json::to_string(&payload).map_err(|e| Error::Other(e.to_string()))
 }
 
-/// Executa o pipeline completo para uma fonte registrada e retorna resumo estruturado + manifesto FAIR.
+/// Executa o pipeline de uma fonte e retorna `list(data, manifest, stale)`.
+///
+/// `data` é um array do nanoarrow, sem cópia dos dados. `stale` é o aviso de dado desatualizado,
+/// ou texto vazio.
 #[extendr]
-fn fetch_source_json(
+#[allow(clippy::too_many_arguments)]
+fn fetch_source(
     source_id: &str,
     uf: &str,
     year: i32,
     month: i32,
     harmonize_ibge: bool,
     enrich_csap: bool,
-) -> Result<String> {
+    filter_names: Vec<String>,
+    filter_values: Vec<String>,
+) -> extendr_api::Result<List> {
     let year_u16 = u16::try_from(year)
         .map_err(|_| Error::Other(format!("Ano inválido para consulta: {year}")))?;
     let month_opt = if month > 0 {
@@ -159,7 +161,10 @@ fn fetch_source_json(
         jurisdiction_code: jurisdiction,
         year: year_u16,
         month: month_opt,
-        extra_filters: HashMap::new(),
+        extra_filters: filter_names
+            .into_iter()
+            .zip(filter_values)
+            .collect::<HashMap<_, _>>(),
         as_of_snapshot: None,
     };
     let options = PipelineExecutionOptions {
@@ -169,40 +174,36 @@ fn fetch_source_json(
         enrich_csap,
         reference_population: None,
         persist_to_cache: false,
+        max_cache_days: None,
         cache_base_path: None,
         custom_steps: Vec::new(),
     };
 
     let result = rt
-        .block_on(async { app.execute_full_pipeline(source_id, &params, &options).await })
+        .block_on(async {
+            app.execute_full_pipeline(source_id, &params, &options)
+                .await
+        })
         .map_err(|e| Error::Other(e.to_string()))?;
 
-    let total_rows: usize = result.batches.iter().map(|b| b.num_rows()).sum();
-    let columns: Vec<String> = result
+    let batch = result
         .batches
-        .first()
-        .map(|b| {
-            b.schema()
-                .fields()
-                .iter()
-                .map(|f| f.name().clone())
-                .collect()
-        })
-        .unwrap_or_default();
-    let fair_manifest_json = result
+        .into_iter()
+        .next()
+        .ok_or_else(|| Error::Other(format!("'{source_id}' não devolveu dados")))?;
+    let stale = match &result.data_freshness {
+        DataFreshness::Fresh => String::new(),
+        stale @ DataFreshness::Stale { .. } => stale.to_string(),
+    };
+    let manifest = result
         .manifest
         .to_json()
         .map_err(|e| Error::Other(e.to_string()))?;
-
-    let summary = FetchSummary {
-        source_id: source_id.to_string(),
-        year: year_u16,
-        num_batches: result.batches.len(),
-        total_rows,
-        columns,
-        fair_manifest_json,
-    };
-    serde_json::to_string(&summary).map_err(|e| Error::Other(e.to_string()))
+    Ok(list!(
+        data = batch.into_arrow_robj()?,
+        manifest = manifest,
+        stale = stale
+    ))
 }
 
 /// Verifica se um código CID-10 pertence à Lista Brasileira de CSAP (Portaria MS/SAS 221/2008).
@@ -228,7 +229,7 @@ extendr_module! {
     fn source_info_json;
     fn source_variables_json;
     fn source_dictionary_json;
-    fn fetch_source_json;
+    fn fetch_source;
     fn is_csap_r;
     fn validate_ibge_r;
     fn validate_cns_r;

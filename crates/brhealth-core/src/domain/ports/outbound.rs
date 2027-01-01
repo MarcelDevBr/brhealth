@@ -2,6 +2,8 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
+use std::io::{Cursor, Read};
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -44,12 +46,14 @@ pub trait DecompressorPort: Send + Sync {
 #[async_trait::async_trait]
 pub trait TransportPort: Send + Sync {
     async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError>;
-}
 
-pub trait LocalCachePort: Send + Sync {
-    fn exists(&self, key: &str) -> bool;
-    fn read(&self, key: &str) -> Result<Vec<u8>, PortError>;
-    fn write(&self, key: &str, data: &[u8]) -> Result<(), PortError>;
+    /// Abre o recurso para leitura sequencial, sem carregá-lo inteiro na memória.
+    ///
+    /// O leitor é bloqueante: use-o fora do executor assíncrono. Uma queda no meio do download
+    /// aparece como erro de leitura, nunca como fim de arquivo.
+    async fn fetch_stream(&self, uri: &str) -> Result<Box<dyn Read + Send>, PortError> {
+        Ok(Box::new(Cursor::new(self.fetch_bytes(uri).await?)))
+    }
 }
 
 pub trait SyncStatePort: Send + Sync {

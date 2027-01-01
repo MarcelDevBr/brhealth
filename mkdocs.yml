@@ -67,8 +67,11 @@ markdown_extensions:
       permalink: true
 
 extra_javascript:
-  - https://polyfill.io/v3/polyfill.min.js?features=es6
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+# Planos internos de trabalho não vão para o site público
+exclude_docs: |
+  superpowers/
 
 validation:
   omitted_files: ignore
@@ -87,6 +90,7 @@ nav:
       - 📘 Guia Definitivo: PYTHON_GUIDE.md
       - 📋 API para Pesquisadores: BRHealth_API_Python_Ciencia_de_Dados.md
   - 🏥 Bioestatística & Economia:
+      - 📐 Decisões Metodológicas e Referências: DECISOES_METODOLOGICAS.md
       - Custos Hospitalares de CSAP: architecture/exemplo_analise_custos_csap.md
   - 📐 Arquitetura & Engenharia:
       - Software Design Document (SDD): architecture/sdd_brhealth.md

@@ -2,20 +2,25 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! # Interoperabilidade HL7 FHIR R4 e Perfis Oficiais da RNDS (Brasil)
+//! # Interoperabilidade HL7 FHIR R4 com terminologias brasileiras
 //!
-//! Implementa estruturas tipadas em Rust puro (zero I/O, zero `tokio`) que validam identificadores
-//! nacionais de saúde e serializam recursos canônicos **HL7 FHIR R4 JSON** em conformidade com os
-//! perfis oficiais da **Rede Nacional de Dados em Saúde (RNDS / DATASUS)**:
+//! Estruturas em Rust puro (zero I/O) que validam identificadores nacionais e serializam recursos
+//! **HL7 FHIR R4** (<https://hl7.org/fhir/R4/>) com os sistemas de códigos publicados pela
+//! **Rede Nacional de Dados em Saúde (RNDS)**:
 //!
-//! - [`FhirPatient`] (`BRIndividuo-1.0`): valida **CNS** (Módulo 11) e código municipal **IBGE**
-//!   harmonizado para 7 dígitos (Luhn Módulo 10);
-//! - [`FhirCondition`] (`BRDiagnosticoAvaliado`): valida **CID-10** no sistema oficial `BRCID10`
-//!   e anexa automaticamente a extensão de classificação **CSAP** (Portaria MS/SAS nº 221/2008);
-//! - [`FhirEncounter`] (`BRAtendimentoAssistencial`): modela internações SIH/AIH validando
-//!   **CNES** (7 dígitos), município **IBGE** (7 dígitos) e intervalo de datas ISO-8601;
-//! - [`FhirProcedure`] (`BRProcedimentoRealizado`): valida procedimentos **SIGTAP** (`BRTabelaSUS`)
-//!   ou **TUSS** (`BRTerminologiaTUSS`).
+//! - [`FhirPatient`]: valida **CNS** (Módulo 11) e município **IBGE**;
+//! - [`FhirCondition`]: valida **CID-10** e anexa a classificação **CSAP** (Portaria SAS/MS 221/2008);
+//! - [`FhirEncounter`]: internações SIH/AIH, com **CNES**, município e datas;
+//! - [`FhirProcedure`]: procedimentos **SIGTAP** ou **TUSS**.
+//!
+//! # Não são recursos conformes aos perfis da RNDS
+//!
+//! Os perfis da RNDS exigem dados que as bases do DATASUS não trazem (o `BRIndividuo-1.0`, por
+//! exemplo, exige país de nascimento, e seu endereço exige logradouro e CEP). Por isso os recursos
+//! **não declaram `meta.profile`** e não servem para envio à RNDS sem complementação.
+//!
+//! Fontes: guia da RNDS (<https://rnds-fhir.saude.gov.br/>) e projeto oficial no Simplifier
+//! (<https://simplifier.net/redenacionaldedadosemsaude>).
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -28,30 +33,14 @@ use crate::domain::transforms::sigtap::parse_sigtap_code;
 use crate::domain::transforms::supplementary::validate_tuss_code;
 use crate::domain::transforms::validators::{CnsType, validate_cnes, validate_cns};
 
-/// Perfil oficial RNDS para o recurso FHIR R4 `Patient` (`BRIndividuo`).
-pub const RNDS_PATIENT_PROFILE: &str =
-    "https://rnds-fhir.saude.gov.br/StructureDefinition/BRIndividuo-1.0";
-
-/// Perfil oficial RNDS para o recurso FHIR R4 `Condition` (`BRDiagnosticoAvaliado`).
-pub const RNDS_CONDITION_PROFILE: &str =
-    "https://rnds-fhir.saude.gov.br/StructureDefinition/BRDiagnosticoAvaliado";
-
-/// Perfil oficial RNDS para o recurso FHIR R4 `Encounter` (`BRAtendimentoAssistencial`).
-pub const RNDS_ENCOUNTER_PROFILE: &str =
-    "https://rnds-fhir.saude.gov.br/StructureDefinition/BRAtendimentoAssistencial";
-
-/// Perfil oficial RNDS para o recurso FHIR R4 `Procedure` (`BRProcedimentoRealizado`).
-pub const RNDS_PROCEDURE_PROFILE: &str =
-    "https://rnds-fhir.saude.gov.br/StructureDefinition/BRProcedimentoRealizado";
-
 /// NamingSystem oficial RNDS para o Cartão Nacional de Saúde (CNS).
 pub const RNDS_CNS_SYSTEM: &str = "https://rnds-fhir.saude.gov.br/NamingSystem/cns";
 
 /// NamingSystem oficial RNDS para o Cadastro Nacional de Estabelecimentos de Saúde (CNES).
 pub const RNDS_CNES_SYSTEM: &str = "https://rnds-fhir.saude.gov.br/NamingSystem/cnes";
 
-/// NamingSystem para número de Autorização de Internação Hospitalar (AIH / SIH-SUS).
-pub const RNDS_AIH_SYSTEM: &str = "https://rnds-fhir.saude.gov.br/NamingSystem/aih";
+/// Identificador do número da AIH. É do BRHealth: a RNDS não publica um `NamingSystem` para ele.
+pub const BRHEALTH_AIH_SYSTEM: &str = "https://brhealth.org/fhir/NamingSystem/aih";
 
 /// CodeSystem oficial RNDS para Divisão Geográfica do Brasil (municípios IBGE).
 pub const RNDS_IBGE_SYSTEM: &str =
@@ -63,43 +52,51 @@ pub const RNDS_CID10_SYSTEM: &str = "http://www.saude.gov.br/fhir/r4/CodeSystem/
 /// CodeSystem oficial RNDS para a Tabela de Procedimentos do SUS (SIGTAP).
 pub const RNDS_SIGTAP_SYSTEM: &str = "http://www.saude.gov.br/fhir/r4/CodeSystem/BRTabelaSUS";
 
-/// CodeSystem oficial RNDS para a Terminologia Unificada da Saúde Suplementar (TUSS).
-pub const RNDS_TUSS_SYSTEM: &str = "http://www.saude.gov.br/fhir/r4/CodeSystem/BRTerminologiaTUSS";
+/// CodeSystem oficial RNDS para CBHPM/TUSS.
+pub const RNDS_TUSS_SYSTEM: &str = "http://www.saude.gov.br/fhir/r4/CodeSystem/BRCBHPMTUSS";
+
+/// Extensão oficial RNDS para município (`CodeableConcept` em [`RNDS_IBGE_SYSTEM`]).
+pub const RNDS_MUNICIPALITY_EXTENSION_URL: &str =
+    "https://rnds-fhir.saude.gov.br/StructureDefinition/BRMunicipio-1.0";
 
 /// URL de extensão analítica BRHealth para sinalização CSAP (Portaria MS/SAS nº 221/2008).
 pub const BRHEALTH_CSAP_EXTENSION_URL: &str =
     "https://brhealth.org/fhir/StructureDefinition/br-csap-classification";
 
-/// Valida formato básico de data ISO-8601 (`YYYY-MM-DD`).
+/// Valida uma data ISO-8601 (`YYYY-MM-DD`) que exista no calendário.
 fn validate_iso_date(date: &str, field_name: &str) -> Result<String, PortError> {
     let trimmed = date.trim();
-    let bytes = trimmed.as_bytes();
-    if bytes.len() != 10
-        || bytes[4] != b'-'
-        || bytes[7] != b'-'
-        || !bytes[0..4].iter().all(u8::is_ascii_digit)
-        || !bytes[5..7].iter().all(u8::is_ascii_digit)
-        || !bytes[8..10].iter().all(u8::is_ascii_digit)
-    {
+    let shape_ok = trimmed.len() == 10
+        && trimmed.bytes().enumerate().all(|(i, b)| match i {
+            4 | 7 => b == b'-',
+            _ => b.is_ascii_digit(),
+        });
+    if !shape_ok || chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d").is_err() {
         return Err(PortError::ValidationError(format!(
-            "Campo de data FHIR '{field_name}' deve seguir o formato ISO-8601 YYYY-MM-DD, recebido: '{date}'"
+            "Campo de data FHIR '{field_name}' deve ser uma data existente no formato YYYY-MM-DD, recebido: '{date}'"
         )));
     }
-
-    let month: u8 = trimmed[5..7]
-        .parse()
-        .map_err(|_| PortError::ValidationError(format!("Mês inválido em '{date}'")))?;
-    let day: u8 = trimmed[8..10]
-        .parse()
-        .map_err(|_| PortError::ValidationError(format!("Dia inválido em '{date}'")))?;
-
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return Err(PortError::ValidationError(format!(
-            "Data calendárica inválida em '{field_name}': '{date}'"
-        )));
-    }
-
     Ok(trimmed.to_string())
+}
+
+/// Extensão de município: a RNDS codifica com os 6 primeiros dígitos do IBGE, sem o verificador.
+fn municipality_extension(ibge_7: &str) -> Value {
+    json!({
+        "url": RNDS_MUNICIPALITY_EXTENSION_URL,
+        "valueCodeableConcept": {
+            "coding": [{
+                "system": RNDS_IBGE_SYSTEM,
+                "code": ibge_7.get(..6).unwrap_or(ibge_7)
+            }]
+        }
+    })
+}
+
+/// Erro para recursos cujo `subject` é obrigatório no FHIR R4 (cardinalidade 1..1).
+fn missing_subject(resource: &str) -> PortError {
+    PortError::ValidationError(format!(
+        "FHIR R4 exige 'subject' em {resource}: informe o CNS do paciente para gerar o JSON"
+    ))
 }
 
 /// Constrói objeto FHIR `Reference` por identificador lógico do CNS.
@@ -113,7 +110,7 @@ fn cns_subject_reference(cns: &str) -> Value {
     })
 }
 
-/// Recurso HL7 FHIR R4 `Patient` conforme perfil brasileiro **RNDS (`BRIndividuo-1.0`)**.
+/// Recurso HL7 FHIR R4 `Patient`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FhirPatient {
     /// Cartão Nacional de Saúde (15 dígitos validados via Módulo 11).
@@ -129,7 +126,7 @@ pub struct FhirPatient {
 }
 
 impl FhirPatient {
-    /// Cria e valida um recurso [`FhirPatient`] conforme regras RNDS (CNS + IBGE).
+    /// Cria e valida um recurso [`FhirPatient`] (CNS + IBGE).
     ///
     /// # Erros
     ///
@@ -149,7 +146,7 @@ impl FhirPatient {
     /// ).unwrap();
     /// assert_eq!(patient.ibge_municipality, "3550308");
     /// let json = patient.to_fhir_json().unwrap();
-    /// assert!(json.contains("BRIndividuo-1.0"));
+    /// assert!(json.contains("BRDivisaoGeograficaBrasil"));
     /// ```
     pub fn new(
         cns: &str,
@@ -187,13 +184,10 @@ impl FhirPatient {
         })
     }
 
-    /// Serializa o paciente para JSON canônico **HL7 FHIR R4 / RNDS**.
+    /// Serializa o paciente para JSON **HL7 FHIR R4**.
     pub fn to_fhir_json(&self) -> Result<String, PortError> {
         let mut resource = json!({
             "resourceType": "Patient",
-            "meta": {
-                "profile": [RNDS_PATIENT_PROFILE]
-            },
             "identifier": [
                 {
                     "system": RNDS_CNS_SYSTEM,
@@ -202,12 +196,7 @@ impl FhirPatient {
             ],
             "address": [
                 {
-                    "extension": [
-                        {
-                            "url": RNDS_IBGE_SYSTEM,
-                            "valueCode": self.ibge_municipality
-                        }
-                    ]
+                    "extension": [municipality_extension(&self.ibge_municipality)]
                 }
             ]
         });
@@ -227,7 +216,7 @@ impl FhirPatient {
     }
 }
 
-/// Recurso HL7 FHIR R4 `Condition` conforme perfil **RNDS (`BRDiagnosticoAvaliado`)**,
+/// Recurso HL7 FHIR R4 `Condition`,
 /// com validação CID-10 (`BRCID10`) e extensão automática de classificação **CSAP**.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FhirCondition {
@@ -314,8 +303,11 @@ impl FhirCondition {
         })
     }
 
-    /// Serializa a condição clínica para JSON canônico **HL7 FHIR R4 / RNDS** com extensão CSAP.
+    /// Serializa a condição clínica para JSON **HL7 FHIR R4** com extensão CSAP.
     pub fn to_fhir_json(&self) -> Result<String, PortError> {
+        let Some(ref cns) = self.subject_cns else {
+            return Err(missing_subject("Condition"));
+        };
         let mut csap_sub_extensions = vec![json!({
             "url": "isCsap",
             "valueBoolean": self.is_csap
@@ -336,9 +328,6 @@ impl FhirCondition {
 
         let mut resource = json!({
             "resourceType": "Condition",
-            "meta": {
-                "profile": [RNDS_CONDITION_PROFILE]
-            },
             "extension": [
                 {
                     "url": BRHEALTH_CSAP_EXTENSION_URL,
@@ -364,9 +353,7 @@ impl FhirCondition {
         });
 
         if let Some(obj) = resource.as_object_mut() {
-            if let Some(ref cns) = self.subject_cns {
-                obj.insert("subject".to_string(), cns_subject_reference(cns));
-            }
+            obj.insert("subject".to_string(), cns_subject_reference(cns));
             if let Some(ref recorded) = self.recorded_date {
                 obj.insert("recordedDate".to_string(), json!(recorded));
             }
@@ -378,7 +365,7 @@ impl FhirCondition {
     }
 }
 
-/// Recurso HL7 FHIR R4 `Encounter` conforme perfil **RNDS (`BRAtendimentoAssistencial`)**
+/// Recurso HL7 FHIR R4 `Encounter`
 /// para internações hospitalares SIH/AIH.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FhirEncounter {
@@ -420,7 +407,7 @@ impl FhirEncounter {
     /// ).unwrap();
     /// assert_eq!(enc.ibge_municipality, "3550308");
     /// let json = enc.to_fhir_json().unwrap();
-    /// assert!(json.contains("BRAtendimentoAssistencial"));
+    /// assert!(json.contains("NamingSystem/cnes"));
     /// ```
     pub fn new(
         cnes: &str,
@@ -470,7 +457,7 @@ impl FhirEncounter {
         })
     }
 
-    /// Serializa o encontro assistencial para JSON canônico **HL7 FHIR R4 / RNDS**.
+    /// Serializa o encontro assistencial para JSON **HL7 FHIR R4**.
     pub fn to_fhir_json(&self) -> Result<String, PortError> {
         let status = if self.period_end.is_some() {
             "finished"
@@ -487,9 +474,6 @@ impl FhirEncounter {
 
         let mut resource = json!({
             "resourceType": "Encounter",
-            "meta": {
-                "profile": [RNDS_ENCOUNTER_PROFILE]
-            },
             "status": status,
             "class": {
                 "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -504,12 +488,7 @@ impl FhirEncounter {
                     "value": self.cnes
                 }
             },
-            "extension": [
-                {
-                    "url": RNDS_IBGE_SYSTEM,
-                    "valueCode": self.ibge_municipality
-                }
-            ]
+            "extension": [municipality_extension(&self.ibge_municipality)]
         });
 
         if let Some(obj) = resource.as_object_mut() {
@@ -518,7 +497,7 @@ impl FhirEncounter {
                     "identifier".to_string(),
                     json!([
                         {
-                            "system": RNDS_AIH_SYSTEM,
+                            "system": BRHEALTH_AIH_SYSTEM,
                             "value": aih
                         }
                     ]),
@@ -540,7 +519,7 @@ impl FhirEncounter {
 pub enum ProcedureCodingSystem {
     /// Tabela Unificada de Procedimentos do SUS (`SIGTAP` / `BRTabelaSUS`).
     Sigtap,
-    /// Terminologia Unificada da Saúde Suplementar (`TUSS` / `BRTerminologiaTUSS`).
+    /// Terminologia Unificada da Saúde Suplementar (`TUSS` / `BRCBHPMTUSS`).
     Tuss,
 }
 
@@ -555,7 +534,7 @@ impl ProcedureCodingSystem {
     }
 }
 
-/// Recurso HL7 FHIR R4 `Procedure` conforme perfil **RNDS (`BRProcedimentoRealizado`)**
+/// Recurso HL7 FHIR R4 `Procedure`
 /// para procedimentos codificados em **SIGTAP** (SUS) ou **TUSS** (Saúde Suplementar).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FhirProcedure {
@@ -617,7 +596,7 @@ impl FhirProcedure {
         })
     }
 
-    /// Cria e valida um [`FhirProcedure`] utilizando código **TUSS** (`BRTerminologiaTUSS`).
+    /// Cria e valida um [`FhirProcedure`] utilizando código **TUSS** (`BRCBHPMTUSS`).
     ///
     /// # Erros
     ///
@@ -629,10 +608,14 @@ impl FhirProcedure {
     /// ```
     /// use brhealth_core::domain::transforms::fhir::FhirProcedure;
     ///
-    /// let proc_tuss = FhirProcedure::from_tuss("10101012", None, Some("2025-02-20")).unwrap();
+    /// let proc_tuss = FhirProcedure::from_tuss(
+    ///     "10101012",
+    ///     Some("100000000000007"),
+    ///     Some("2025-02-20"),
+    /// ).unwrap();
     /// assert_eq!(proc_tuss.code, "10101012");
     /// let json = proc_tuss.to_fhir_json().unwrap();
-    /// assert!(json.contains("BRTerminologiaTUSS"));
+    /// assert!(json.contains("BRCBHPMTUSS"));
     /// ```
     pub fn from_tuss(
         tuss_code: &str,
@@ -660,13 +643,13 @@ impl FhirProcedure {
         })
     }
 
-    /// Serializa o procedimento clínico para JSON canônico **HL7 FHIR R4 / RNDS**.
+    /// Serializa o procedimento clínico para JSON **HL7 FHIR R4**.
     pub fn to_fhir_json(&self) -> Result<String, PortError> {
+        let Some(ref cns) = self.subject_cns else {
+            return Err(missing_subject("Procedure"));
+        };
         let mut resource = json!({
             "resourceType": "Procedure",
-            "meta": {
-                "profile": [RNDS_PROCEDURE_PROFILE]
-            },
             "status": "completed",
             "code": {
                 "coding": [
@@ -679,9 +662,7 @@ impl FhirProcedure {
         });
 
         if let Some(obj) = resource.as_object_mut() {
-            if let Some(ref cns) = self.subject_cns {
-                obj.insert("subject".to_string(), cns_subject_reference(cns));
-            }
+            obj.insert("subject".to_string(), cns_subject_reference(cns));
             if let Some(ref performed) = self.performed_date {
                 obj.insert("performedDateTime".to_string(), json!(performed));
             }
@@ -714,13 +695,18 @@ mod tests {
         let val: Value = serde_json::from_str(&json_str).unwrap();
 
         assert_eq!(val["resourceType"], "Patient");
-        assert_eq!(val["meta"]["profile"][0], RNDS_PATIENT_PROFILE);
+        assert!(val.get("meta").is_none());
         assert_eq!(val["identifier"][0]["system"], RNDS_CNS_SYSTEM);
         assert_eq!(val["identifier"][0]["value"], VALID_CNS_DEF);
         assert_eq!(val["gender"], "female");
         assert_eq!(val["birthDate"], "1988-11-23");
-        assert_eq!(val["address"][0]["extension"][0]["url"], RNDS_IBGE_SYSTEM);
-        assert_eq!(val["address"][0]["extension"][0]["valueCode"], "3550308");
+        assert_eq!(
+            val["address"][0]["extension"][0]["url"],
+            RNDS_MUNICIPALITY_EXTENSION_URL
+        );
+        let coding = &val["address"][0]["extension"][0]["valueCodeableConcept"]["coding"][0];
+        assert_eq!(coding["system"], RNDS_IBGE_SYSTEM);
+        assert_eq!(coding["code"], "355030");
     }
 
     #[test]
@@ -730,6 +716,9 @@ mod tests {
         assert!(FhirPatient::new(VALID_CNS_DEF, "355030", Some("invalid"), None).is_err());
         assert!(FhirPatient::new(VALID_CNS_DEF, "355030", None, Some("1990/01/01")).is_err());
         assert!(FhirPatient::new(VALID_CNS_DEF, "355030", None, Some("1990-13-01")).is_err());
+        assert!(FhirPatient::new(VALID_CNS_DEF, "355030", None, Some("2025-02-31")).is_err());
+        assert!(FhirPatient::new(VALID_CNS_DEF, "355030", None, Some("2024-02-29")).is_ok());
+        assert!(FhirPatient::new(VALID_CNS_DEF, "355030", None, Some("199é-01-01")).is_err());
     }
 
     #[test]
@@ -745,7 +734,7 @@ mod tests {
         let val: Value = serde_json::from_str(&json_str).unwrap();
 
         assert_eq!(val["resourceType"], "Condition");
-        assert_eq!(val["meta"]["profile"][0], RNDS_CONDITION_PROFILE);
+        assert!(val.get("meta").is_none());
         assert_eq!(val["code"]["coding"][0]["system"], RNDS_CID10_SYSTEM);
         assert_eq!(val["code"]["coding"][0]["code"], "J45");
         assert_eq!(val["extension"][0]["url"], BRHEALTH_CSAP_EXTENSION_URL);
@@ -756,7 +745,7 @@ mod tests {
         assert_eq!(val["subject"]["identifier"]["value"], VALID_CNS_PROV);
 
         // C50 (Neoplasia de mama) = Não-CSAP
-        let non_csap = FhirCondition::new("C50.9", None, None).unwrap();
+        let non_csap = FhirCondition::new("C50.9", Some(VALID_CNS_DEF), None).unwrap();
         assert!(!non_csap.is_csap);
         assert_eq!(non_csap.csap_group_id, None);
         let non_csap_val: Value = serde_json::from_str(&non_csap.to_fhir_json().unwrap()).unwrap();
@@ -790,7 +779,7 @@ mod tests {
         let val: Value = serde_json::from_str(&enc.to_fhir_json().unwrap()).unwrap();
 
         assert_eq!(val["resourceType"], "Encounter");
-        assert_eq!(val["meta"]["profile"][0], RNDS_ENCOUNTER_PROFILE);
+        assert!(val.get("meta").is_none());
         assert_eq!(val["status"], "finished");
         assert_eq!(val["period"]["start"], "2025-05-01");
         assert_eq!(val["period"]["end"], "2025-05-06");
@@ -799,9 +788,12 @@ mod tests {
             RNDS_CNES_SYSTEM
         );
         assert_eq!(val["serviceProvider"]["identifier"]["value"], "2077485");
-        assert_eq!(val["identifier"][0]["system"], RNDS_AIH_SYSTEM);
-        assert_eq!(val["extension"][0]["url"], RNDS_IBGE_SYSTEM);
-        assert_eq!(val["extension"][0]["valueCode"], "3106200");
+        assert_eq!(val["identifier"][0]["system"], BRHEALTH_AIH_SYSTEM);
+        assert_eq!(val["extension"][0]["url"], RNDS_MUNICIPALITY_EXTENSION_URL);
+        assert_eq!(
+            val["extension"][0]["valueCodeableConcept"]["coding"][0]["code"],
+            "310620"
+        );
 
         // In-progress when period_end is None
         let open_enc =
@@ -844,7 +836,7 @@ mod tests {
                 .unwrap();
         let sigtap_val: Value = serde_json::from_str(&sigtap_proc.to_fhir_json().unwrap()).unwrap();
         assert_eq!(sigtap_val["resourceType"], "Procedure");
-        assert_eq!(sigtap_val["meta"]["profile"][0], RNDS_PROCEDURE_PROFILE);
+        assert!(sigtap_val.get("meta").is_none());
         assert_eq!(
             sigtap_val["code"]["coding"][0]["system"],
             RNDS_SIGTAP_SYSTEM
@@ -852,10 +844,17 @@ mod tests {
         assert_eq!(sigtap_val["code"]["coding"][0]["code"], "0407040101");
         assert_eq!(sigtap_val["performedDateTime"], "2025-06-12");
 
-        let tuss_proc = FhirProcedure::from_tuss("4.03.04.36-1", None, None).unwrap();
+        let tuss_proc =
+            FhirProcedure::from_tuss("4.03.04.36-1", Some(VALID_CNS_DEF), None).unwrap();
         let tuss_val: Value = serde_json::from_str(&tuss_proc.to_fhir_json().unwrap()).unwrap();
         assert_eq!(tuss_val["code"]["coding"][0]["system"], RNDS_TUSS_SYSTEM);
         assert_eq!(tuss_val["code"]["coding"][0]["code"], "40304361");
+
+        // Sem paciente o recurso não é FHIR R4 válido
+        let no_subject = FhirProcedure::from_tuss("10101012", None, None).unwrap();
+        assert!(no_subject.to_fhir_json().is_err());
+        let no_subject = FhirCondition::new("J45", None, None).unwrap();
+        assert!(no_subject.is_csap && no_subject.to_fhir_json().is_err());
 
         // Rejections
         assert!(FhirProcedure::from_sigtap("12345", None, None).is_err());

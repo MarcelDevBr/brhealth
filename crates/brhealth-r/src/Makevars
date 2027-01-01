@@ -1,0 +1,17 @@
+# Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+# Licensed under the GNU Affero General Public License v3 (AGPLv3)
+# or a commercial license agreement directly with the author.
+
+TARGET_DIR = ./rust/target
+LIBDIR = $(TARGET_DIR)/release
+STATLIB = $(LIBDIR)/libbrhealth.a
+PKG_LIBS = -L$(LIBDIR) -lbrhealth
+
+all: $(SHLIB)
+
+$(SHLIB): $(STATLIB)
+
+.PHONY: all $(STATLIB)
+
+$(STATLIB):
+	cargo build --lib --release --locked --manifest-path=./rust/Cargo.toml --target-dir $(TARGET_DIR)

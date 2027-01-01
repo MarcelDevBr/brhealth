@@ -71,16 +71,13 @@ fn brhealth(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
 
     // Exceções Tipadas
-    m.add("BRHealthError", m.py().get_type_bound::<BRHealthError>())?;
+    m.add("BRHealthError", m.py().get_type::<BRHealthError>())?;
     m.add(
         "SourceNotFoundError",
-        m.py().get_type_bound::<SourceNotFoundError>(),
+        m.py().get_type::<SourceNotFoundError>(),
     )?;
-    m.add("TransportError", m.py().get_type_bound::<TransportError>())?;
-    m.add(
-        "ValidationError",
-        m.py().get_type_bound::<ValidationError>(),
-    )?;
+    m.add("TransportError", m.py().get_type::<TransportError>())?;
+    m.add("ValidationError", m.py().get_type::<ValidationError>())?;
 
     // Diagnóstico
     m.add_function(wrap_pyfunction!(check_environment, m)?)?;

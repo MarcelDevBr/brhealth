@@ -2,31 +2,35 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Censo Demográfico (IBGE).
+//! Adaptador SPI do Censo Demográfico (IBGE), pela API SIDRA.
 
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use arrow::array::{
-    Array, ArrayRef, Float32Builder, Int64Array, StringArray, StringBuilder, UInt16Builder,
-    UInt32Builder, UInt64Builder,
-};
-use arrow::datatypes::Schema;
+use arrow::array::{ArrayRef, StringArray, UInt16Array, UInt32Array};
+use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::csv::CsvDecoder;
-use crate::decoders::dbf::DbfDecoder;
-use crate::decoders::json::JsonOdataDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMaturity, SourceMetadata,
 };
-use crate::domain::transforms::ibge::harmonize_ibge_code;
-use crate::sources::datasus::helpers::{get_float32_value, get_u16_value, get_u32_value};
+use crate::domain::transforms::ibge::uf_to_ibge_code;
+use crate::sources::datasus::helpers::build_null_col;
 
-/// Adaptador SPI para o Censo Demográfico do IBGE.
+const CENSUS_YEARS: [u16; 6] = [1970, 1980, 1991, 2000, 2010, 2022];
+
+/// População de um município: total, homens e mulheres.
+type Population = [Option<u32>; 3];
+
+/// Adaptador SPI para o Censo Demográfico do IBGE, com uma linha por município.
+///
+/// População da tabela SIDRA 202 (1970 a 2010) ou 9514 (2022). Os domicílios vêm da tabela
+/// 4712 e só existem para 2022. Setor censitário e renda não fazem parte dessas tabelas e
+/// ficam nulos.
 #[derive(Debug, Default, Clone)]
 pub struct IbgeCensoDataSource;
 
@@ -37,157 +41,104 @@ impl IbgeCensoDataSource {
         Self
     }
 
-    fn get_code_as_string(batch: &RecordBatch, col_name: &str, row: usize) -> Option<String> {
-        let idx = batch.schema().index_of(col_name).ok()?;
-        let col = batch.column(idx);
-        if let Some(str_col) = col.as_any().downcast_ref::<StringArray>() {
-            str_col
-                .is_valid(row)
-                .then(|| str_col.value(row).trim().to_string())
-                .filter(|s| !s.is_empty())
-        } else if let Some(i64_col) = col.as_any().downcast_ref::<Int64Array>() {
-            i64_col
-                .is_valid(row)
-                .then(|| i64_col.value(row).to_string())
-        } else {
-            None
+    /// Recorte municipal do SIDRA: todos os municípios ou só os de uma UF.
+    fn territory(params: &DataQueryParams) -> Result<String, PortError> {
+        match params.jurisdiction_code.as_deref() {
+            None => Ok("n6/all".into()),
+            Some(br) if br.eq_ignore_ascii_case("BR") => Ok("n6/all".into()),
+            Some(uf) => Ok(format!("n6/in%20n3%20{}", uf_to_ibge_code(uf)?)),
         }
     }
 
-    /// Verifica se os bytes correspondem a um cabeçalho DBF válido (magic byte + data plausível).
-    fn looks_like_dbf(raw_bytes: &[u8]) -> bool {
-        raw_bytes.len() >= 32
-            && matches!(raw_bytes[0], 0x03 | 0x83 | 0x8B | 0xF5)
-            && raw_bytes[1] <= 150
-            && (1..=12).contains(&raw_bytes[2])
-            && (1..=31).contains(&raw_bytes[3])
+    /// Endereço da contagem de domicílios, disponível só para 2022.
+    fn households_locator(params: &DataQueryParams) -> Result<Option<String>, PortError> {
+        if params.year != 2022 {
+            return Ok(None);
+        }
+        let territory = Self::territory(params)?;
+        Ok(Some(format!(
+            "https://apisidra.ibge.gov.br/values/t/4712/{territory}/v/381/p/2022"
+        )))
     }
 
-    /// Decodifica payload JSON (SIDRA/Agregados), DBF (se magic byte válido) ou CSV.
-    fn decode_payload(raw_bytes: &[u8]) -> Result<RecordBatch, PortError> {
-        let stripped = raw_bytes
-            .strip_prefix(&[0xEF, 0xBB, 0xBF])
-            .unwrap_or(raw_bytes);
-        if stripped.is_empty() {
+    /// Lê a resposta do SIDRA, cuja primeira linha é o cabeçalho.
+    fn parse_sidra(payload: &[u8]) -> Result<Vec<HashMap<String, String>>, PortError> {
+        let rows: Vec<HashMap<String, String>> = serde_json::from_slice(payload).map_err(|e| {
+            PortError::TabularDecodeError(format!("Resposta inesperada do SIDRA: {e}"))
+        })?;
+        if rows.len() < 2 {
             return Err(PortError::TabularDecodeError(
-                "Payload IBGE Censo vazio".to_string(),
+                "O SIDRA não devolveu nenhum dado".into(),
             ));
         }
+        Ok(rows.into_iter().skip(1).collect())
+    }
 
-        let first_non_ws = stripped.iter().copied().find(|b| !b.is_ascii_whitespace());
+    fn field<'a>(row: &'a HashMap<String, String>, key: &str) -> Result<&'a str, PortError> {
+        row.get(key).map(String::as_str).ok_or_else(|| {
+            PortError::TabularDecodeError(format!("Campo '{key}' ausente na resposta do SIDRA"))
+        })
+    }
 
-        if matches!(first_non_ws, Some(b'{' | b'[')) {
-            JsonOdataDecoder::new().decode_to_record_batch(raw_bytes)
-        } else if Self::looks_like_dbf(raw_bytes) {
-            DbfDecoder::new().decode_to_record_batch(raw_bytes)
-        } else {
-            CsvDecoder::new().decode_to_record_batch(raw_bytes)
+    /// Valor do SIDRA: `-` é zero; `..`, `...` e `X` são dado não disponível ou sigiloso.
+    fn value(row: &HashMap<String, String>) -> Result<Option<u32>, PortError> {
+        match Self::field(row, "V")? {
+            "-" => Ok(Some(0)),
+            ".." | "..." | "X" => Ok(None),
+            number => number.parse().map(Some).map_err(|_| {
+                PortError::TabularDecodeError(format!("Valor inesperado no SIDRA: '{number}'"))
+            }),
         }
     }
 
-    /// Harmoniza o lote de dados censitários para o schema canônico do Censo IBGE.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_demographic_census_schema();
-
-        // 1. census_sector_id (CD_SETOR, ID_SETOR ou D1C)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 15);
-        for i in 0..num_rows {
-            let id = Self::get_code_as_string(raw_batch, "CD_SETOR", i)
-                .or_else(|| Self::get_code_as_string(raw_batch, "ID_SETOR", i))
-                .or_else(|| Self::get_code_as_string(raw_batch, "D1C", i))
-                .unwrap_or_else(|| format!("SECTOR_{i}"));
-            id_builder.append_value(id);
+    /// Monta uma linha por município. Ficam de fora os que não existiam no ano do censo.
+    fn build_batch(
+        &self,
+        year: u16,
+        population: &[HashMap<String, String>],
+        households: &[HashMap<String, String>],
+    ) -> Result<RecordBatch, PortError> {
+        let mut by_city: BTreeMap<&str, Population> = BTreeMap::new();
+        for row in population {
+            let slot = match Self::field(row, "D4C")? {
+                "0" | "6794" => 0,
+                "4" => 1,
+                "5" => 2,
+                other => {
+                    return Err(PortError::TabularDecodeError(format!(
+                        "Categoria de sexo inesperada no SIDRA: '{other}'"
+                    )));
+                }
+            };
+            by_city.entry(Self::field(row, "D1C")?).or_default()[slot] = Self::value(row)?;
         }
-        let sector_col: ArrayRef = Arc::new(id_builder.finish());
+        by_city.retain(|_, population| population[0].is_some());
 
-        // 2. municipality_code (CD_MUN, CODMUN ou D1C)
-        let mut mun_builder = StringBuilder::with_capacity(num_rows, num_rows * 7);
-        for i in 0..num_rows {
-            let resolved = Self::get_code_as_string(raw_batch, "CD_MUN", i)
-                .or_else(|| Self::get_code_as_string(raw_batch, "CODMUN", i))
-                .or_else(|| Self::get_code_as_string(raw_batch, "D1C", i))
-                .and_then(|m| harmonize_ibge_code(&m).ok())
-                .unwrap_or_else(|| "0000000".to_string());
-            mun_builder.append_value(resolved);
+        let mut homes: HashMap<&str, Option<u32>> = HashMap::new();
+        for row in households {
+            homes.insert(Self::field(row, "D1C")?, Self::value(row)?);
         }
-        let mun_col: ArrayRef = Arc::new(mun_builder.finish());
 
-        // 3. census_year (ANO ou D2C)
-        let mut yr_builder = UInt16Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let yr = get_u16_value(raw_batch, "ANO", i)
-                .or_else(|| get_u16_value(raw_batch, "D2C", i))
-                .unwrap_or(2022);
-            yr_builder.append_value(yr);
-        }
-        let yr_col: ArrayRef = Arc::new(yr_builder.finish());
-
-        // 4. h3_index_res8
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        for _ in 0..num_rows {
-            h3_builder.append_null();
-        }
-        let h3_col: ArrayRef = Arc::new(h3_builder.finish());
-
-        // 5. total_population (V0001, POP_TOT ou V)
-        let mut pop_builder = UInt32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let pop = get_u32_value(raw_batch, "V0001", i)
-                .or_else(|| get_u32_value(raw_batch, "POP_TOT", i))
-                .or_else(|| get_u32_value(raw_batch, "V", i))
-                .unwrap_or(0);
-            pop_builder.append_value(pop);
-        }
-        let pop_col: ArrayRef = Arc::new(pop_builder.finish());
-
-        // 6. male_population (V0002 ou POP_MASC)
-        let mut male_builder = UInt32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let male = get_u32_value(raw_batch, "V0002", i)
-                .or_else(|| get_u32_value(raw_batch, "POP_MASC", i))
-                .unwrap_or(0);
-            male_builder.append_value(male);
-        }
-        let male_col: ArrayRef = Arc::new(male_builder.finish());
-
-        // 7. female_population (V0003 ou POP_FEM)
-        let mut fem_builder = UInt32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let fem = get_u32_value(raw_batch, "V0003", i)
-                .or_else(|| get_u32_value(raw_batch, "POP_FEM", i))
-                .unwrap_or(0);
-            fem_builder.append_value(fem);
-        }
-        let fem_col: ArrayRef = Arc::new(fem_builder.finish());
-
-        // 8. total_private_households (V0004 ou DOM_PART)
-        let mut dom_builder = UInt32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let dom = get_u32_value(raw_batch, "V0004", i)
-                .or_else(|| get_u32_value(raw_batch, "DOM_PART", i))
-                .unwrap_or(0);
-            dom_builder.append_value(dom);
-        }
-        let dom_col: ArrayRef = Arc::new(dom_builder.finish());
-
-        // 9. median_household_income_brl (V0005 ou RENDA_MED)
-        let mut inc_builder = Float32Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(inc) = get_float32_value(raw_batch, "V0005", i)
-                .or_else(|| get_float32_value(raw_batch, "RENDA_MED", i))
-            {
-                inc_builder.append_value(inc);
-            } else {
-                inc_builder.append_null();
-            }
-        }
-        let inc_col: ArrayRef = Arc::new(inc_builder.finish());
-
+        let n = by_city.len();
+        let column = |slot: usize| -> ArrayRef {
+            Arc::new(UInt32Array::from_iter(by_city.values().map(|p| p[slot])))
+        };
         RecordBatch::try_new(
-            target_schema,
+            self.target_schema(),
             vec![
-                sector_col, mun_col, yr_col, h3_col, pop_col, male_col, fem_col, dom_col, inc_col,
+                build_null_col(&DataType::Utf8, n),
+                Arc::new(StringArray::from_iter_values(by_city.keys())),
+                Arc::new(UInt16Array::from(vec![year; n])),
+                build_null_col(&DataType::UInt64, n),
+                column(0),
+                column(1),
+                column(2),
+                Arc::new(UInt32Array::from_iter(
+                    by_city
+                        .keys()
+                        .map(|city| homes.get(city).copied().flatten()),
+                )),
+                build_null_col(&DataType::Float32, n),
             ],
         )
         .map_err(|e| PortError::TransformationError(e.to_string()))
@@ -206,8 +157,8 @@ impl HealthDataSourceSPI for IbgeCensoDataSource {
             },
             category: SourceCategory::SocioDemographic,
             temporal_resolution: "Decenal",
-            spatial_resolution: "Setor Censitário / Município (IBGE)",
-            supported_years: 1970..=2026,
+            spatial_resolution: "Município (IBGE)",
+            supported_years: 1970..=2022,
             requires_authentication: false,
         }
     }
@@ -221,12 +172,20 @@ impl HealthDataSourceSPI for IbgeCensoDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
         let year = params.year;
-        let filename = format!("censo_{}_{}.csv", uf.to_lowercase(), year);
-
+        if !CENSUS_YEARS.contains(&year) {
+            return Err(PortError::ValidationError(format!(
+                "Não houve Censo em {year}. Anos disponíveis: {CENSUS_YEARS:?}"
+            )));
+        }
+        let (table, categories) = if year == 2022 {
+            (9514, "c2/all/c287/100362/c286/113635")
+        } else {
+            (202, "c2/all/c1/0")
+        };
+        let territory = Self::territory(params)?;
         Ok(format!(
-            "https://ftp.ibge.gov.br/Censos/Censo_Demografico_{year}/Resultados/{filename}"
+            "https://apisidra.ibge.gov.br/values/t/{table}/{territory}/v/93/p/{year}/{categories}"
         ))
     }
 
@@ -236,11 +195,15 @@ impl HealthDataSourceSPI for IbgeCensoDataSource {
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
         let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
-
-        let raw_batch = Self::decode_payload(&raw_bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
-
-        Ok(vec![harmonized])
+        let population = Self::parse_sidra(&context.transport.fetch_bytes(&locator).await?)?;
+        let households = match Self::households_locator(params)? {
+            Some(uri) => Self::parse_sidra(&context.transport.fetch_bytes(&uri).await?)?,
+            None => Vec::new(),
+        };
+        Ok(vec![self.build_batch(
+            params.year,
+            &population,
+            &households,
+        )?])
     }
 }

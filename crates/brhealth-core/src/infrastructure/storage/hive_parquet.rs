@@ -208,23 +208,47 @@ impl HiveParquetStore {
 
         let builder = ParquetRecordBatchReaderBuilder::try_new(file)
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
-        let mut reader = builder
+        let schema = builder.schema().clone();
+        let reader = builder
             .build()
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
 
-        // Consumir o primeiro RecordBatch gravado
-        let batch_opt = reader
-            .next()
-            .transpose()
+        // O leitor entrega lotes de 1.024 linhas: é preciso juntar todos
+        let batches = reader
+            .collect::<Result<Vec<_>, _>>()
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
 
-        batch_opt.ok_or_else(|| {
-            PortError::TabularDecodeError("Arquivo Parquet vazio ou corrompido".into())
-        })
+        arrow::compute::concat_batches(&schema, &batches)
+            .map_err(|e| PortError::TabularDecodeError(e.to_string()))
     }
 
-    /// Lê a versão mais recente dos dados para uma partição específica (`uf`, `year`, `month`, `extra_filters`)
-    /// que existia até o momento temporal `as_of` (Time-Travel sem colisão de chaves).
+    /// Registro da cópia mais recente da partição criada até `as_of`, sem ler os dados.
+    pub fn find_as_of(
+        &self,
+        dataset_id: &str,
+        uf: &str,
+        year: i32,
+        month: Option<u8>,
+        extra_filters: Option<&HashMap<String, String>>,
+        as_of: DateTime<Utc>,
+    ) -> Result<Option<SnapshotRecord>, PortError> {
+        let uf = uf.to_uppercase();
+        let filter_hash = compute_filters_hash(extra_filters);
+        Ok(self
+            .load_catalog(dataset_id)?
+            .snapshots
+            .into_iter()
+            .filter(|s| {
+                s.uf == uf
+                    && s.year == year
+                    && s.month == month
+                    && s.filter_hash == filter_hash
+                    && s.created_at <= as_of
+            })
+            .max_by_key(|s| s.created_at))
+    }
+
+    /// Lê a cópia mais recente da partição (`uf`, `year`, `month`, `extra_filters`) até `as_of`.
     pub fn read_as_of_partitioned(
         &self,
         dataset_id: &str,
@@ -234,30 +258,9 @@ impl HiveParquetStore {
         extra_filters: Option<&HashMap<String, String>>,
         as_of: DateTime<Utc>,
     ) -> Result<Option<RecordBatch>, PortError> {
-        let catalog = self.load_catalog(dataset_id)?;
-        let upper_uf = uf.to_uppercase();
-        let target_filter_hash = compute_filters_hash(extra_filters);
-
-        // Encontrar o snapshot mais recente da mesma partição criado antes ou exatamente em `as_of`
-        let matching_snapshot = catalog
-            .snapshots
-            .iter()
-            .filter(|s| {
-                s.uf == upper_uf
-                    && s.year == year
-                    && s.month == month
-                    && s.filter_hash == target_filter_hash
-                    && s.created_at <= as_of
-            })
-            .max_by_key(|s| s.created_at);
-
-        match matching_snapshot {
-            Some(record) => {
-                let batch = self.read_snapshot(dataset_id, record.snapshot_id)?;
-                Ok(Some(batch))
-            }
-            None => Ok(None),
-        }
+        self.find_as_of(dataset_id, uf, year, month, extra_filters, as_of)?
+            .map(|record| self.read_snapshot(dataset_id, record.snapshot_id))
+            .transpose()
     }
 
     /// Lê a versão mais recente dos dados anuais sem filtros extras até o momento temporal `as_of` (atalho de conveniência).
@@ -277,33 +280,34 @@ impl HiveParquetStore {
         Ok(catalog.snapshots)
     }
 
-    /// Limpa o cache Hive-Parquet. Se `dataset_id` for fornecido, limpa apenas a pasta
-    /// e o catálogo daquele conjunto de dados; caso contrário, limpa todo o diretório base.
-    /// Retorna o número de diretórios/arquivos removidos.
+    /// Bases gravadas aqui: pastas que têm o catálogo do BRHealth. Outras pastas são ignoradas.
+    fn dataset_ids(&self) -> Result<Vec<String>, PortError> {
+        if !self.base_dir.exists() {
+            return Ok(Vec::new());
+        }
+        let mut ids = Vec::new();
+        for entry in fs::read_dir(&self.base_dir).map_err(PortError::IoError)? {
+            let entry = entry.map_err(PortError::IoError)?;
+            if let Ok(id) = entry.file_name().into_string()
+                && self.catalog_path(&id).is_file()
+            {
+                ids.push(id);
+            }
+        }
+        Ok(ids)
+    }
+
+    /// Remove as bases gravadas pelo BRHealth, ou só `dataset_id`. Retorna quantas removeu.
     pub fn clear(&self, dataset_id: Option<&str>) -> Result<usize, PortError> {
         let _guard = self.lock.write().map_err(|_| {
             PortError::CacheError("Falha de concorrência ao limpar HiveParquetStore".into())
         })?;
 
         let mut removed = 0;
-        if let Some(id) = dataset_id {
-            let target_dir = self.base_dir.join(id);
-            if target_dir.exists() {
-                fs::remove_dir_all(&target_dir).map_err(PortError::IoError)?;
+        for id in self.dataset_ids()? {
+            if dataset_id.is_none_or(|wanted| wanted == id) {
+                fs::remove_dir_all(self.base_dir.join(&id)).map_err(PortError::IoError)?;
                 removed += 1;
-            }
-        } else if self.base_dir.exists() {
-            let entries = fs::read_dir(&self.base_dir).map_err(PortError::IoError)?;
-            for entry in entries {
-                let entry = entry.map_err(PortError::IoError)?;
-                let path = entry.path();
-                if path.is_dir() {
-                    fs::remove_dir_all(&path).map_err(PortError::IoError)?;
-                    removed += 1;
-                } else if path.is_file() {
-                    fs::remove_file(&path).map_err(PortError::IoError)?;
-                    removed += 1;
-                }
             }
         }
         Ok(removed)
@@ -317,30 +321,8 @@ impl HiveParquetStore {
             PortError::CacheError("Falha de concorrência ao expirar HiveParquetStore".into())
         })?;
 
-        if !self.base_dir.exists() {
-            return Ok(0);
-        }
-
         let mut total_purged = 0;
-        let entries = fs::read_dir(&self.base_dir).map_err(PortError::IoError)?;
-
-        for entry in entries {
-            let entry = entry.map_err(PortError::IoError)?;
-            let path = entry.path();
-            if !path.is_dir() {
-                continue;
-            }
-
-            let dataset_id = match path.file_name().and_then(|n| n.to_str()) {
-                Some(name) if !name.starts_with('.') => name.to_string(),
-                _ => continue,
-            };
-
-            let catalog_path = self.catalog_path(&dataset_id);
-            if !catalog_path.exists() {
-                continue;
-            }
-
+        for dataset_id in self.dataset_ids()? {
             let mut catalog = self.load_catalog(&dataset_id)?;
             let original_count = catalog.snapshots.len();
 
@@ -366,7 +348,8 @@ impl HiveParquetStore {
                 catalog.snapshots = retained;
                 let serialized = serde_json::to_string_pretty(&catalog)
                     .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
-                fs::write(&catalog_path, serialized).map_err(PortError::IoError)?;
+                fs::write(self.catalog_path(&dataset_id), serialized)
+                    .map_err(PortError::IoError)?;
             }
         }
 
@@ -375,19 +358,6 @@ impl HiveParquetStore {
 
     /// Calcula estatísticas do cache: total de bytes em disco e contagem total de snapshots.
     pub fn status(&self, dataset_id: Option<&str>) -> Result<CacheStorageStatus, PortError> {
-        let target_dir = match dataset_id {
-            Some(id) => self.base_dir.join(id),
-            None => self.base_dir.clone(),
-        };
-
-        if !target_dir.exists() {
-            return Ok(CacheStorageStatus {
-                total_bytes: 0,
-                snapshot_count: 0,
-                base_path: self.base_dir.to_string_lossy().to_string(),
-            });
-        }
-
         let mut total_bytes = 0u64;
         let mut snapshot_count = 0usize;
 
@@ -406,21 +376,10 @@ impl HiveParquetStore {
             Ok(())
         }
 
-        let _ = dir_size(&target_dir, &mut total_bytes);
-
-        if let Some(id) = dataset_id {
-            let cat = self.load_catalog(id)?;
-            snapshot_count = cat.snapshots.len();
-        } else if let Ok(entries) = fs::read_dir(&self.base_dir) {
-            for entry in entries.flatten() {
-                let p = entry.path();
-                if p.is_dir()
-                    && let Some(name) = p.file_name().and_then(|n| n.to_str())
-                    && !name.starts_with('.')
-                    && let Ok(cat) = self.load_catalog(name)
-                {
-                    snapshot_count += cat.snapshots.len();
-                }
+        for id in self.dataset_ids()? {
+            if dataset_id.is_none_or(|wanted| wanted == id) {
+                dir_size(&self.base_dir.join(&id), &mut total_bytes).map_err(PortError::IoError)?;
+                snapshot_count += self.load_catalog(&id)?.snapshots.len();
             }
         }
 
@@ -498,6 +457,30 @@ mod tests {
             Field::new("ibge_code", DataType::UInt32, false),
         ]));
         RecordBatch::try_new(schema, vec![names, codes]).unwrap()
+    }
+
+    #[test]
+    fn test_read_returns_every_row_of_large_batches() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = HiveParquetStore::new(dir.path()).unwrap();
+        let schema = arrow::datatypes::Schema::new(vec![arrow::datatypes::Field::new(
+            "n",
+            arrow::datatypes::DataType::Int64,
+            false,
+        )]);
+        let batch = RecordBatch::try_new(
+            std::sync::Arc::new(schema),
+            vec![std::sync::Arc::new(
+                arrow::array::Int64Array::from_iter_values(0..5000),
+            )],
+        )
+        .unwrap();
+        store.save_batch("datasus.sim", "AC", 2022, &batch).unwrap();
+        let read = store
+            .read_as_of("datasus.sim", "AC", 2022, Utc::now())
+            .unwrap()
+            .unwrap();
+        assert_eq!(read, batch);
     }
 
     #[test]
@@ -703,5 +686,26 @@ mod tests {
                 .value(0),
             "CHIK"
         );
+    }
+    #[test]
+    fn test_clear_only_removes_brhealth_datasets() {
+        let root = tempdir().unwrap();
+        let base = root.path().join("cache");
+        let store = HiveParquetStore::new(&base).unwrap();
+        fs::create_dir_all(base.join("fotos")).unwrap();
+        fs::write(base.join("fotos/a.txt"), "x").unwrap();
+        fs::write(root.path().join("fora.txt"), "x").unwrap();
+        for id in ["datasus.sim", "datasus.sih"] {
+            let catalog = store.catalog_path(id);
+            fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+            fs::write(catalog, r#"{"dataset_id":"x","snapshots":[]}"#).unwrap();
+        }
+
+        assert_eq!(store.clear(Some("..")).unwrap(), 0);
+        assert_eq!(store.clear(Some("datasus.sim")).unwrap(), 1);
+        assert!(base.join("datasus.sih").exists());
+        assert_eq!(store.clear(None).unwrap(), 1);
+        assert!(base.join("fotos/a.txt").exists());
+        assert!(root.path().join("fora.txt").exists());
     }
 }

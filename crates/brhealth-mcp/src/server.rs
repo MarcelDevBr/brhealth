@@ -249,7 +249,7 @@ async fn http_receipt_handler(
             StatusCode::NOT_FOUND,
             Html(
                 "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>Receipt Not Found</title></head>\
-                 <body><h1>404 — Verification Receipt Not Found</h1><p>The requested receipt ID does not exist or has expired from the bounded in-memory cache.</p></body></html>"
+                 <body><h1>404 — Receipt Not Found</h1><p>The requested receipt ID does not exist or has expired from the bounded in-memory cache.</p></body></html>"
                     .to_string(),
             ),
         )

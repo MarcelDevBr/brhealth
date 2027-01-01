@@ -733,7 +733,7 @@
 
           <form class="card" id="form-roi">
             <h2 data-i18n="roi_title">Calculadora de ROI da Atenção Primária (GMOC/IFSC)</h2>
-            <p class="lead" data-i18n="roi_lead">Calcule retorno econômico da APS sobre internações evitáveis por CSAP com trilha de auditoria W3C PROV-O e guardrails automáticos.</p>
+            <p class="lead" data-i18n="roi_lead">Calcule retorno econômico da APS sobre internações evitáveis por CSAP com recibo de cálculo e alertas metodológicos.</p>
 
             <div class="form-grid">
               <div class="field">
@@ -859,10 +859,6 @@
               <input id="val-ibge" type="text" value="520210" placeholder="520210 ou 3550308" />
             </div>
             <div class="field">
-              <label for="val-year" data-i18n="lbl_ref_year">Ano Histórico (1970–2026)</label>
-              <input id="val-year" type="number" min="1970" max="2026" value="1985" />
-            </div>
-            <div class="field">
               <label for="val-cns">CNS (15 dígitos)</label>
               <input id="val-cns" type="text" value="100000000000007" />
             </div>
@@ -934,7 +930,6 @@
         lastResults: {
           csap: null,
           epi: null,
-          tcc: null,
           val: null,
         },
       };
@@ -946,7 +941,6 @@
           code_label: "Código Equivalente",
           tab_csap: "CSAP & ROI APS",
           tab_epi: "Epidemiologia (APVP & OMS)",
-          tab_tcc: "Pesquisa TCC / TCP",
           tab_val: "Validadores BR & 27 Bases",
           csap_title: "Classificador CSAP (Portaria MS/SAS 221/2008)",
           csap_lead: "Verifique se um código CID-10 pertence aos 19 grupos CSAP, valide consistência biológica (sexo/idade) e obtenha cross-mapping CID-9/CID-11/SNOMED-CT.",
@@ -955,7 +949,7 @@
           lbl_age: "Idade em anos (opcional)",
           btn_classify: "Classificar CID-10",
           roi_title: "Calculadora de ROI da Atenção Primária (GMOC/IFSC)",
-          roi_lead: "Calcule retorno econômico da APS sobre internações evitáveis por CSAP com trilha de auditoria W3C PROV-O e guardrails automáticos.",
+          roi_lead: "Calcule retorno econômico da APS sobre internações evitáveis por CSAP com recibo de cálculo e alertas metodológicos.",
           lbl_year: "Ano de Referência",
           lbl_jurisdiction: "Município / UF",
           lbl_avoidable: "Custo Evitável CSAP (R$)",
@@ -976,24 +970,9 @@
           lbl_who_deaths: "Óbitos por faixa etária (18 valores: 0–4 … 85+)",
           lbl_who_pop: "População local por faixa etária (18 valores)",
           btn_calc_who: "Calcular Taxa Padronizada OMS",
-          tcc_title: "Pesquisa Primária TCC / TCP — Enfermagem & Saúde Coletiva (NUCRON/UFSC)",
-          tcc_lead: "Analise escalas Likert e construtos da Teoria do Comportamento Planejado (TCP) sem programar em R ou Python. 100% determinístico em Rust com recibo auditável.",
-          lbl_analysis_type: "Tipo de Análise Estatística",
-          opt_cronbach: "Alfa de Cronbach (Consistência Interna Likert)",
-          opt_desc: "Estatística Descritiva (Média, DP, Mediana, IIQ)",
-          opt_spearman: "Correlação de Spearman (ρ — Escalas Ordinais/Likert)",
-          opt_pearson: "Correlação de Pearson (r — Variáveis Contínuas)",
-          lbl_var_name: "Nome do Construto / Variável",
-          lbl_cronbach_items: "Matriz de Itens Likert (1 linha por item; respondentes separados por vírgula)",
-          hint_cronbach: "Mínimo de 2 itens (linhas) e 2 respondentes (colunas) com o mesmo comprimento.",
-          lbl_desc_values: "Valores Observados (separados por vírgula)",
-          lbl_series_x: "Série X (ex.: Atitude TCP)",
-          lbl_series_y: "Série Y (ex.: Intenção Comportamental)",
-          btn_run_tcc: "Executar Análise Estatística",
           val_title: "Validadores Brasileiros de Saúde & Reconciliação Territorial IBGE",
           val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + histórico 1970–2026), CNS (Mod-11), CNES, CBO, CRM e COREN.",
           lbl_ibge: "Código IBGE (6 ou 7 dígitos)",
-          lbl_ref_year: "Ano Histórico (1970–2026)",
           btn_validate: "Validar Identificadores",
           cat_title: "Catálogo Oficial de Fontes Determinísticas (27 Bases)",
           cat_lead: "Carregado ao vivo via MCP (list_sources) com cobertura temporal, resolução espacial e órgão mantenedor.",
@@ -1003,7 +982,7 @@
           receipt_btn: "🧾 Abrir Recibo de Auditoria (1-Clique)",
           copy_md: "Copiar Markdown",
           copied: "Copiado!",
-          verified_table: "Tabela Verificada (100% Rust)",
+          verified_table: "Tabela calculada",
           didactic_heading: "Notas Didáticas & Interpretação Passo a Passo",
           guardrails_heading: "Guardrails Bioestatísticos & Qualidade",
           no_guardrails: "Nenhum alerta de guardrail acionado.",
@@ -1019,7 +998,6 @@
           code_label: "Show Equivalent Code",
           tab_csap: "ACSC / CSAP & PHC ROI",
           tab_epi: "Epidemiology (YLL & WHO)",
-          tab_tcc: "Survey / TPB Research",
           tab_val: "BR Validators & 27 Sources",
           csap_title: "CSAP / ACSC Classifier (Brazil Ordinance 221/2008)",
           csap_lead: "Check whether an ICD-10 code belongs to the 19 Brazilian ACSC groups, verify biological sex/age consistency, and retrieve ICD-9/ICD-11/SNOMED-CT cross-mappings.",
@@ -1028,7 +1006,7 @@
           lbl_age: "Age in years (optional)",
           btn_classify: "Classify ICD-10",
           roi_title: "Primary Care ROI Calculator (GMOC/IFSC)",
-          roi_lead: "Compute Primary Health Care economic return on avoidable ACSC hospitalizations with W3C PROV-O audit trail and automated guardrails.",
+          roi_lead: "Compute Primary Health Care economic return on avoidable ACSC hospitalizations with a calculation receipt and methodological alerts.",
           lbl_year: "Reference Year",
           lbl_jurisdiction: "Municipality / State",
           lbl_avoidable: "Avoidable CSAP Cost (BRL)",
@@ -1049,24 +1027,9 @@
           lbl_who_deaths: "Deaths by age group (18 values: 0–4 … 85+)",
           lbl_who_pop: "Local population by age group (18 values)",
           btn_calc_who: "Compute WHO Standardized Rate",
-          tcc_title: "Primary Research / TPB Survey Analysis (NUCRON/UFSC)",
-          tcc_lead: "Analyze Likert scales and Theory of Planned Behavior (TPB) constructs without coding in R or Python. 100% deterministic Rust math with auditable receipt.",
-          lbl_analysis_type: "Statistical Analysis Type",
-          opt_cronbach: "Cronbach's Alpha (Likert Internal Consistency)",
-          opt_desc: "Descriptive Statistics (Mean, SD, Median, IQR)",
-          opt_spearman: "Spearman Correlation (ρ — Ordinal/Likert)",
-          opt_pearson: "Pearson Correlation (r — Continuous)",
-          lbl_var_name: "Construct / Variable Name",
-          lbl_cronbach_items: "Likert Item Matrix (1 row per item; respondent scores comma-separated)",
-          hint_cronbach: "Minimum 2 items (rows) and 2 respondents (columns) with equal length.",
-          lbl_desc_values: "Observed Values (comma-separated)",
-          lbl_series_x: "Series X (e.g. TPB Attitude)",
-          lbl_series_y: "Series Y (e.g. Behavioral Intention)",
-          btn_run_tcc: "Run Statistical Analysis",
           val_title: "Brazilian Health Validators & IBGE Territorial Reconciliation",
           val_lead: "Deterministically validate IBGE municipality codes (6/7-digit Luhn Mod-10 + 1970–2026 history), CNS (Mod-11), CNES, CBO, CRM, and COREN.",
           lbl_ibge: "IBGE Code (6 or 7 digits)",
-          lbl_ref_year: "Historical Year (1970–2026)",
           btn_validate: "Validate Identifiers",
           cat_title: "Official Deterministic Data Catalog (27 Sources)",
           cat_lead: "Loaded live via MCP (list_sources) with temporal coverage, spatial resolution, and maintaining agency.",
@@ -1076,7 +1039,7 @@
           receipt_btn: "🧾 Open 1-Click Audit Receipt",
           copy_md: "Copy Markdown",
           copied: "Copied!",
-          verified_table: "Verified Table (100% Rust)",
+          verified_table: "Calculated table",
           didactic_heading: "Didactic Notes & Step-by-Step Interpretation",
           guardrails_heading: "Biostatistical Guardrails & Quality",
           no_guardrails: "No guardrail alerts triggered.",
@@ -1092,7 +1055,6 @@
           code_label: "Código Equivalente",
           tab_csap: "CSAP & ROI APS",
           tab_epi: "Epidemiología (APVP & OMS)",
-          tab_tcc: "Encuesta TCC / TCP",
           tab_val: "Validadores BR & 27 Bases",
           csap_title: "Clasificador CSAP (Ordenanza MS/SAS 221/2008)",
           csap_lead: "Verifique si un código CIE-10 pertenece a los 19 grupos CSAP, valide consistencia biológica (sexo/edad) y obtenga mapeo CIE-9/CIE-11/SNOMED-CT.",
@@ -1101,7 +1063,7 @@
           lbl_age: "Edad en años (opcional)",
           btn_classify: "Clasificar CIE-10",
           roi_title: "Calculadora de ROI de Atención Primaria (GMOC/IFSC)",
-          roi_lead: "Calcule el retorno económico de la APS sobre hospitalizaciones evitables por CSAP con trazabilidad W3C PROV-O y guardrails automáticos.",
+          roi_lead: "Calcule el retorno económico de la APS sobre hospitalizaciones evitables por CSAP con recibo de cálculo y alertas metodológicas.",
           lbl_year: "Año de Referencia",
           lbl_jurisdiction: "Municipio / Estado",
           lbl_avoidable: "Costo Evitable CSAP (BRL)",
@@ -1122,24 +1084,9 @@
           lbl_who_deaths: "Defunciones por grupo etario (18 valores: 0–4 … 85+)",
           lbl_who_pop: "Población local por grupo etario (18 valores)",
           btn_calc_who: "Calcular Tasa Estandarizada OMS",
-          tcc_title: "Investigación Primaria TCC / TCP — Enfermería y Salud Pública (NUCRON/UFSC)",
-          tcc_lead: "Analice escalas Likert y constructos de la Teoría del Comportamiento Planificado (TCP) sin programar en R ni Python. 100% determinístico en Rust.",
-          lbl_analysis_type: "Tipo de Análisis Estadístico",
-          opt_cronbach: "Alfa de Cronbach (Consistencia Interna Likert)",
-          opt_desc: "Estadística Descriptiva (Media, DE, Mediana, RIC)",
-          opt_spearman: "Correlación de Spearman (ρ — Ordinal/Likert)",
-          opt_pearson: "Correlación de Pearson (r — Continua)",
-          lbl_var_name: "Nombre del Constructo / Variable",
-          lbl_cronbach_items: "Matriz de Ítems Likert (1 fila por ítem; respuestas separadas por coma)",
-          hint_cronbach: "Mínimo 2 ítems (filas) y 2 participantes (columnas) de igual longitud.",
-          lbl_desc_values: "Valores Observados (separados por coma)",
-          lbl_series_x: "Serie X (ej.: Actitud TCP)",
-          lbl_series_y: "Serie Y (ej.: Intención Conductual)",
-          btn_run_tcc: "Ejecutar Análisis Estadístico",
           val_title: "Validadores Brasileños de Salud y Reconciliación Territorial IBGE",
           val_lead: "Valide determinísticamente códigos IBGE (6/7 dígitos Luhn Mod-10 + historia 1970–2026), CNS (Mod-11), CNES, CBO, CRM y COREN.",
           lbl_ibge: "Código IBGE (6 o 7 dígitos)",
-          lbl_ref_year: "Año Histórico (1970–2026)",
           btn_validate: "Validar Identificadores",
           cat_title: "Catálogo Oficial de Fuentes Determinísticas (27 Bases)",
           cat_lead: "Cargado en vivo vía MCP (list_sources) con cobertura temporal, resolución espacial y organismo mantenedor.",
@@ -1149,7 +1096,7 @@
           receipt_btn: "🧾 Abrir Recibo de Auditoría (1 Clic)",
           copy_md: "Copiar Markdown",
           copied: "¡Copiado!",
-          verified_table: "Tabla Verificada (100% Rust)",
+          verified_table: "Tabla calculada",
           didactic_heading: "Notas Didácticas e Interpretación Paso a Paso",
           guardrails_heading: "Guardrails Bioestadísticos y Calidad",
           no_guardrails: "No se activaron alertas de guardrails.",
@@ -1289,20 +1236,6 @@
             pairs.push(["WHO Rate / 100k", Number(res.who_standardized_rate_per_100k).toFixed(2)]);
             pairs.push(["Crude Rate / 100k", Number(res.crude_rate_per_100k ?? 0).toFixed(2)]);
             pairs.push(["Total Deaths", res.total_deaths]);
-          }
-        } else if (toolName === "analyze_research_survey") {
-          if (res.cronbach) {
-            pairs.push(["Cronbach α", Number(res.cronbach.alpha).toFixed(4)]);
-            pairs.push(["Items (k)", res.cronbach.num_items]);
-            pairs.push(["Respondents (n)", res.cronbach.num_respondents]);
-          } else if (res.stats) {
-            pairs.push(["Mean / Média", Number(res.stats.mean).toFixed(3)]);
-            pairs.push(["SD / DP", Number(res.stats.std_dev).toFixed(3)]);
-            pairs.push(["Median", Number(res.stats.median).toFixed(3)]);
-            pairs.push(["IQR / IIQ", Number(res.stats.iqr).toFixed(3)]);
-          } else if (res.coefficient !== undefined) {
-            pairs.push(["Coefficient", Number(res.coefficient).toFixed(4)]);
-            pairs.push(["n", res.n]);
           }
         } else if (toolName === "resolve_municipality") {
           if (res.ibge) {
@@ -1582,8 +1515,6 @@
           if (v) args[key] = v;
         };
         addStr("val-ibge", "ibge_code");
-        const yr = document.getElementById("val-year").value.trim();
-        if (yr) args.reference_year = Number.parseInt(yr, 10);
         addStr("val-cns", "cns");
         addStr("val-cnes", "cnes");
         addStr("val-cbo", "cbo");

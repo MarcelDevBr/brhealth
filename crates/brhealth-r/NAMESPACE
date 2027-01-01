@@ -4,7 +4,11 @@
 
 useDynLib(brhealth, .registration = TRUE)
 
+importFrom(nanoarrow, as_nanoarrow_array)
+
+export(fetch_source)
 export(is_csap)
+export(provenance)
 export(sih_data)
 export(sim_data)
 export(sisab_data)

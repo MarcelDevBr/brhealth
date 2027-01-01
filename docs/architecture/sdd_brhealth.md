@@ -129,7 +129,7 @@ flowchart TD
         transportContract["TransportPort"]
         decompressContract["DecompressorPort"]
         decoderContract["TabularDecoderPort"]
-        cacheContract["LocalCachePort"]
+        cacheContract["Cache Hive-Parquet (camada application)"]
     end
 
     subgraph DrivenAdapters["Driven Adapters (Infraestrutura)"]
@@ -286,7 +286,7 @@ brhealth/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
 │   └── jvm/BRHealthEngine.java        # Interface Java 21 Panama FFM
 ├── crates/
-│   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 26 Fontes Oficiais
+│   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes Oficiais
 │   │   ├── Cargo.toml
 │   │   └── src/
 │   │       ├── domain/
@@ -318,7 +318,7 @@ brhealth/
 │   │       │   ├── transport/         # Tokio FTP DATASUS, HTTP Streaming, Local File
 │   │       │   ├── state/             # Disk Sync State (Auditoria JSON Atômica com Locking)
 │   │       │   └── storage/           # Hive-Parquet Cache com Time-Travel
-│   │       └── sources/               # 26 Fontes Oficiais (20 Brasil + 6 Global)
+│   │       └── sources/               # 27 Fontes Oficiais (21 Brasil + 6 Global)
 │   ├── brhealth-cli/                  # CLI Nativo de Alta Performance (Subcomandos analíticos)
 │   ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
 │   ├── brhealth-python/               # Bindings PyO3 com DLPack e Acessores Semânticos

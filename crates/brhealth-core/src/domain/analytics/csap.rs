@@ -127,6 +127,64 @@ impl CsapGroup {
     }
 }
 
+/// Anexo da Portaria SAS/MS nº 221/2008: primeiro e último código de cada intervalo, sem ponto.
+///
+/// Um código de três caracteres vale para todas as suas subcategorias. Quando a Portaria lista
+/// todas as subcategorias de uma categoria (A15 a A17 e E10 a E14), a tabela usa a categoria.
+const CSAP_LIST: [(&str, &str, CsapGroup); 51] = [
+    ("A15", "A19", CsapGroup::Imunopreveniveis),
+    ("A33", "A37", CsapGroup::Imunopreveniveis),
+    ("A51", "A53", CsapGroup::Imunopreveniveis),
+    ("A95", "A95", CsapGroup::Imunopreveniveis),
+    ("B05", "B06", CsapGroup::Imunopreveniveis),
+    ("B16", "B16", CsapGroup::Imunopreveniveis),
+    ("B26", "B26", CsapGroup::Imunopreveniveis),
+    ("B50", "B54", CsapGroup::Imunopreveniveis),
+    ("B77", "B77", CsapGroup::Imunopreveniveis),
+    ("G000", "G000", CsapGroup::Imunopreveniveis),
+    ("I00", "I02", CsapGroup::Imunopreveniveis),
+    ("A00", "A09", CsapGroup::Gastroenterites),
+    ("E86", "E86", CsapGroup::Gastroenterites),
+    ("D50", "D50", CsapGroup::Anemia),
+    ("E40", "E46", CsapGroup::DeficienciasNutricionais),
+    ("E50", "E64", CsapGroup::DeficienciasNutricionais),
+    ("H66", "H66", CsapGroup::InfeccoesOuvidoNarizGarganta),
+    ("J00", "J03", CsapGroup::InfeccoesOuvidoNarizGarganta),
+    ("J06", "J06", CsapGroup::InfeccoesOuvidoNarizGarganta),
+    ("J31", "J31", CsapGroup::InfeccoesOuvidoNarizGarganta),
+    ("J13", "J14", CsapGroup::PneumoniasBacterianas),
+    ("J153", "J154", CsapGroup::PneumoniasBacterianas),
+    ("J158", "J159", CsapGroup::PneumoniasBacterianas),
+    ("J181", "J181", CsapGroup::PneumoniasBacterianas),
+    ("J45", "J46", CsapGroup::Asma),
+    ("J20", "J21", CsapGroup::DoencasPulmonares),
+    ("J40", "J44", CsapGroup::DoencasPulmonares),
+    ("J47", "J47", CsapGroup::DoencasPulmonares),
+    ("I10", "I11", CsapGroup::Hipertensao),
+    ("I20", "I20", CsapGroup::Angina),
+    ("I50", "I50", CsapGroup::InsuficienciaCardiaca),
+    ("J81", "J81", CsapGroup::InsuficienciaCardiaca),
+    ("G45", "G46", CsapGroup::DoencasCerebrovasculares),
+    ("I63", "I67", CsapGroup::DoencasCerebrovasculares),
+    ("I69", "I69", CsapGroup::DoencasCerebrovasculares),
+    ("E10", "E14", CsapGroup::DiabetesMellitus),
+    ("G40", "G41", CsapGroup::Epilepsias),
+    ("N10", "N12", CsapGroup::InfeccaoTratoUrinario),
+    ("N30", "N30", CsapGroup::InfeccaoTratoUrinario),
+    ("N34", "N34", CsapGroup::InfeccaoTratoUrinario),
+    ("N390", "N390", CsapGroup::InfeccaoTratoUrinario),
+    ("A46", "A46", CsapGroup::InfeccoesPele),
+    ("L01", "L04", CsapGroup::InfeccoesPele),
+    ("L08", "L08", CsapGroup::InfeccoesPele),
+    ("N70", "N73", CsapGroup::DoencaInflamatoriaPelvica),
+    ("N75", "N76", CsapGroup::DoencaInflamatoriaPelvica),
+    ("K25", "K28", CsapGroup::UlceraGastrointestinal),
+    ("K920", "K922", CsapGroup::UlceraGastrointestinal),
+    ("A50", "A50", CsapGroup::DoencasPreNatalParto),
+    ("O23", "O23", CsapGroup::DoencasPreNatalParto),
+    ("P350", "P350", CsapGroup::DoencasPreNatalParto),
+];
+
 /// Classifica um código CID-10 conforme os 19 grupos da Portaria MS/SAS nº 221/2008.
 ///
 /// O código CID-10 de entrada pode conter ou não pontuação (ex: `"J45"`, `"J45.0"`, `"J450"`).
@@ -168,144 +226,11 @@ pub fn classify_cid10(cid: &str) -> Option<CsapGroup> {
         Ok(s) => s,
         Err(_) => return None,
     };
-    let prefix3 = &full[..3];
 
-    // 1. Imunopreveníveis: A33-A37, A95, B16, B05, B06, B26, G000, A170, A19 (exc A192)
-    if matches!(
-        prefix3,
-        "A33" | "A34" | "A35" | "A36" | "A37" | "A95" | "B16" | "B05" | "B06" | "B26"
-    ) || full.starts_with("G000")
-        || full.starts_with("A170")
-        || (prefix3 == "A19" && !full.starts_with("A192"))
-    {
-        return Some(CsapGroup::Imunopreveniveis);
-    }
-
-    // 2. Gastroenterites: A00-A09, E86
-    if ("A00"..="A09").contains(&prefix3) || prefix3 == "E86" {
-        return Some(CsapGroup::Gastroenterites);
-    }
-
-    // 3. Anemia: D50
-    if prefix3 == "D50" {
-        return Some(CsapGroup::Anemia);
-    }
-
-    // 4. Deficiências Nutricionais: E40-E46, E50-E64
-    if ("E40"..="E46").contains(&prefix3) || ("E50"..="E64").contains(&prefix3) {
-        return Some(CsapGroup::DeficienciasNutricionais);
-    }
-
-    // 5. Infecções de ouvido, nariz e garganta: H66, J00-J03, J06, J31
-    if prefix3 == "H66"
-        || ("J00"..="J03").contains(&prefix3)
-        || prefix3 == "J06"
-        || prefix3 == "J31"
-    {
-        return Some(CsapGroup::InfeccoesOuvidoNarizGarganta);
-    }
-
-    // 6. Pneumonias bacterianas: J13, J14, J15.3, J15.4, J15.8, J15.9, J18.1
-    if prefix3 == "J13"
-        || prefix3 == "J14"
-        || full.starts_with("J153")
-        || full.starts_with("J154")
-        || full.starts_with("J158")
-        || full.starts_with("J159")
-        || full.starts_with("J181")
-    {
-        return Some(CsapGroup::PneumoniasBacterianas);
-    }
-
-    // 7. Asma: J45, J46
-    if prefix3 == "J45" || prefix3 == "J46" {
-        return Some(CsapGroup::Asma);
-    }
-
-    // 8. Doenças pulmonares: J20, J21, J40-J44, J47
-    if prefix3 == "J20"
-        || prefix3 == "J21"
-        || ("J40"..="J44").contains(&prefix3)
-        || prefix3 == "J47"
-    {
-        return Some(CsapGroup::DoencasPulmonares);
-    }
-
-    // 9. Hipertensão: I10, I11
-    if prefix3 == "I10" || prefix3 == "I11" {
-        return Some(CsapGroup::Hipertensao);
-    }
-
-    // 10. Angina: I20
-    if prefix3 == "I20" {
-        return Some(CsapGroup::Angina);
-    }
-
-    // 11. Insuficiência cardíaca: I50, J81
-    if prefix3 == "I50" || prefix3 == "J81" {
-        return Some(CsapGroup::InsuficienciaCardiaca);
-    }
-
-    // 12. Doenças cerebrovasculares: I63-I67, I69, G45, G46
-    if ("I63"..="I67").contains(&prefix3)
-        || prefix3 == "I69"
-        || prefix3 == "G45"
-        || prefix3 == "G46"
-    {
-        return Some(CsapGroup::DoencasCerebrovasculares);
-    }
-
-    // 13. Diabetes mellitus: E10-E14
-    if ("E10"..="E14").contains(&prefix3) {
-        return Some(CsapGroup::DiabetesMellitus);
-    }
-
-    // 14. Epilepsias: G40, G41
-    if prefix3 == "G40" || prefix3 == "G41" {
-        return Some(CsapGroup::Epilepsias);
-    }
-
-    // 15. Infecção do trato urinário: N10-N12, N30, N34, N39.0
-    if ("N10"..="N12").contains(&prefix3)
-        || prefix3 == "N30"
-        || prefix3 == "N34"
-        || full.starts_with("N390")
-    {
-        return Some(CsapGroup::InfeccaoTratoUrinario);
-    }
-
-    // 16. Infecção da pele e tecido subcutâneo: A46, L01-L04, L08
-    if prefix3 == "A46" || ("L01"..="L04").contains(&prefix3) || prefix3 == "L08" {
-        return Some(CsapGroup::InfeccoesPele);
-    }
-
-    // 17. Doença inflamatória dos órgãos pélvicos femininos: N70-N73, N75, N76
-    if ("N70"..="N73").contains(&prefix3) || prefix3 == "N75" || prefix3 == "N76" {
-        return Some(CsapGroup::DoencaInflamatoriaPelvica);
-    }
-
-    // 18. Úlcera gastrointestinal: K25-K28, K92.0, K92.1, K92.2
-    if ("K25"..="K28").contains(&prefix3)
-        || full.starts_with("K920")
-        || full.starts_with("K921")
-        || full.starts_with("K922")
-    {
-        return Some(CsapGroup::UlceraGastrointestinal);
-    }
-
-    // 19. Doenças relacionadas ao pré-natal e parto: O15, O20.0, O23, O60, P35.0, A50, A51-A53
-    if prefix3 == "O15"
-        || full.starts_with("O200")
-        || prefix3 == "O23"
-        || prefix3 == "O60"
-        || full.starts_with("P350")
-        || prefix3 == "A50"
-        || ("A51"..="A53").contains(&prefix3)
-    {
-        return Some(CsapGroup::DoencasPreNatalParto);
-    }
-
-    None
+    CSAP_LIST.iter().find_map(|&(first, last, group)| {
+        let code = full.get(..first.len())?;
+        (first <= code && code <= last).then_some(group)
+    })
 }
 
 /// Verifica de forma direta se o código CID-10 pertence às CSAP.
@@ -321,7 +246,7 @@ pub struct CsapMetrics {
     pub total_admissions: u64,
     /// Total de admissões hospitalares classificadas como CSAP.
     pub csap_admissions: u64,
-    /// Proporção de internações por CSAP ($\frac{\text{CSAP}}{\text{Total}}$).
+    /// Proporção de internações por CSAP, de 0 a 1 ($\frac{\text{CSAP}}{\text{Total}}$).
     pub csap_proportion: f64,
     /// Taxa de internação por CSAP por 10.000 habitantes.
     pub csap_rate_per_10k: Option<f64>,
@@ -557,7 +482,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
                 group_name_builder.append_null();
             }
         } else {
-            is_csap_builder.append_value(false);
+            is_csap_builder.append_null(); // sem diagnóstico, não há como classificar
             group_id_builder.append_null();
             group_name_builder.append_null();
         }
@@ -578,7 +503,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
     for (idx, field) in schema.fields().iter().enumerate() {
         match field.name().as_str() {
             "is_csap" => {
-                new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, false)));
+                new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, true)));
                 new_columns.push(Arc::clone(&is_csap_arr));
                 has_is_csap = true;
             }
@@ -604,7 +529,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
     }
 
     if !has_is_csap {
-        new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, false)));
+        new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, true)));
         new_columns.push(is_csap_arr);
     }
     if !has_group_id {
@@ -825,7 +750,41 @@ mod tests {
             classify_cid10("K250"),
             Some(CsapGroup::UlceraGastrointestinal)
         );
-        assert_eq!(classify_cid10("O15"), Some(CsapGroup::DoencasPreNatalParto));
+        assert_eq!(classify_cid10("O23"), Some(CsapGroup::DoencasPreNatalParto));
+    }
+
+    /// Todos os códigos de A00.0 a Z99.9 contra o anexo publicado pelo Ministério da Saúde.
+    #[test]
+    fn test_matches_official_ordinance() {
+        let annex = include_str!("../../../tests/fixtures/portaria_221_2008.csv");
+        let annex: Vec<(u8, String, String)> = annex
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .map(|line| {
+                let (group, codes) = line.split_once(';').unwrap();
+                let codes = codes.replace('.', "");
+                let (first, last) = codes.split_once(" a ").unwrap_or((&codes, &codes));
+                (group.parse().unwrap(), first.into(), last.into())
+            })
+            .collect();
+        assert_eq!(annex.iter().map(|(group, ..)| group).max(), Some(&19));
+
+        let mut listed = 0;
+        for letter in 'A'..='Z' {
+            for number in 0..1000 {
+                let code = format!("{letter}{number:03}");
+                let expected = annex.iter().find_map(|(group, first, last)| {
+                    let code = &code[..first.len()];
+                    (first.as_str() <= code && code <= last.as_str()).then_some(*group)
+                });
+                assert_eq!(classify_cid10(&code).map(|g| g.id()), expected, "{code}");
+                listed += usize::from(expected.is_some());
+            }
+        }
+        assert!(listed > 1000);
+        // Categoria sem subcategoria só vale quando a Portaria a inclui inteira
+        assert_eq!(classify_cid10("J15"), None);
+        assert_eq!(classify_cid10("A17"), Some(CsapGroup::Imunopreveniveis));
     }
 
     #[test]
@@ -916,7 +875,7 @@ mod tests {
             Field::new("main_diagnosis_icd10", DataType::Utf8, false),
             Field::new("total_paid_amount", DataType::Float64, false),
             Field::new("length_of_stay_days", DataType::UInt16, false),
-            Field::new("is_csap", DataType::Boolean, false),
+            Field::new("is_csap", DataType::Boolean, true),
         ]));
 
         let batch = RecordBatch::try_new(schema, vec![cids, costs, days, initial_is_csap]).unwrap();

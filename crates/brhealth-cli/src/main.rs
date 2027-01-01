@@ -9,6 +9,7 @@
 
 mod cli;
 mod handlers;
+mod status;
 
 use clap::Parser;
 

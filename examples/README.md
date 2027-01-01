@@ -30,7 +30,7 @@ python examples/datasus_blast_zero_copy.py
 | [`csap_health_economics_roi.py`](csap_health_economics_roi.py) | **Economia da Saúde & CSAP** | Classificação nos 19 grupos da **Portaria MS/SAS nº 221/2008**, custos evitáveis, dias de internação evitáveis e modelagem econométrica de **ROI da Atenção Primária**. |
 | [`epidemiology_bioestatistica_apvp.py`](epidemiology_bioestatistica_apvp.py) | **Bioestatística & Ontologias** | Anos Potenciais de Vida Perdidos (**APVP/YLL**), padronização direta da taxa de mortalidade (**População Padrão OMS**), consistência biológica, mapeamento CID-9/10/11/SNOMED e procedimentos SIGTAP. |
 | [`spatial_ibge_h3_s2.py`](spatial_ibge_h3_s2.py) | **Geoprocessamento & Harmonização** | Validação municipal **IBGE** (Luhn Módulo 10), reconciliação histórica (1970–2026), grade hexagonal **Uber H3**, **Google S2** e detecção de clusters de arboviroses. |
-| [`engine_catalog_provenance.py`](engine_catalog_provenance.py) | **Catálogo & Governança FAIR** | Arquitetura do `brhealth.Engine()`, navegação pelas 26 fontes federadas, 8 acessores semânticos, gestão do cache Hive-Parquet e linhagem criptográfica **W3C PROV-O**. |
+| [`engine_catalog_provenance.py`](engine_catalog_provenance.py) | **Catálogo & Governança FAIR** | Arquitetura do `brhealth.Engine()`, navegação pelas 27 fontes federadas, 8 acessores semânticos, gestão do cache Hive-Parquet e linhagem criptográfica **W3C PROV-O**. |
 
 ---
 

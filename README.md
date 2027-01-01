@@ -107,7 +107,7 @@ O projeto é **modular por design**: o núcleo colunar em Rust opera de forma pu
 - Funções vetorizadas sobre colunas de coordenadas (`append_h3_column`, `append_s2_column`).
 - Análise de vizinhança em anel concêntrico (`grid_disk`) e *spatial joins* colunares contíguos em Arrow (`spatial_join_on_index`).
 
-### 4. Catálogo Unificado de 26 Fontes Oficiais de Dados
+### 4. Catálogo Unificado de 27 Fontes Oficiais de Dados
 - **Country Pack Brasil (`pack_brasil`)**:
   - **DATASUS / MS**: SIM (Mortalidade), SINASC (Nascidos Vivos), SIH (Internações), SINAN (Agravos), SIASUS (Ambulatorial), CNES (Leitos e Unidades), SI-PNI (Vacinas), SISVAN (Nutrição), SISCAN (Câncer), BPS (Preços de Medicamentos).
   - **IBGE & MDS**: Censo Demográfico, PNAD Contínua, POF (Orçamentos Familiares), PeNSE (Saúde Escolar), MUNIC (Gestão Municipal), CadÚnico (Vulnerabilidade Social).
@@ -325,7 +325,7 @@ brhealth/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
 │   └── jvm/BRHealthEngine.java        # Interface Java 21 Panama FFM
 └── crates/
-    ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 26 Fontes
+    ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes
     ├── brhealth-cli/                  # CLI nativo de alta performance
     ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
     ├── brhealth-python/               # Bindings PyO3 com DLPack e Acessores Semânticos

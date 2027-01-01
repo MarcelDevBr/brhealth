@@ -110,7 +110,7 @@ O BRHealth foi fundado sob a premissa de ser um **Bem Público Digital (*Digital
     Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
     ```
 - **Citação Científica e Identificação Internacional (DOI)**:
-  - Pesquisadores que utilizarem o BRHealth devem citar a autoria original conforme especificado no arquivo [`CITATION.cff`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/CITATION.cff) e no registro permanente **DOI** (Zenodo/CERN).
+  - Pesquisadores que utilizarem o BRHealth devem citar a autoria original conforme especificado no arquivo [`CITATION.cff`](https://github.com/MarcelDevBr/brhealth/blob/main/CITATION.cff) e no registro permanente **DOI** (Zenodo/CERN).
 
 ---
 
@@ -180,7 +180,7 @@ mindmap
    - Detecção antecipada de surtos de arboviroses (Dengue, Chikungunya, Zika, Oropouche) ao correlacionar notificações parciais com anomalias de precipitação e calor em células H3 de resolução fina.
 3. **Economia da Saúde e Auditoria de Gastos Evitáveis (CSAP)**:
    - Identificação de custos hospitalares gerados por falhas na atenção básica (como internações e amputações por Diabetes Mellitus descompensado), demonstrando o **Retorno sobre o Investimento (ROI)** da Atenção Primária.
-   - *Consulte o caso de uso detalhado e script completo em: [exemplo_analise_custos_csap.md](file:///home/marcel/Desenvolvimento/Projetos/brhealth/exemplo_analise_custos_csap.md).*
+   - *Consulte o caso de uso detalhado e script completo em: [exemplo_analise_custos_csap.md](https://github.com/MarcelDevBr/brhealth/blob/main/exemplo_analise_custos_csap.md).*
 4. **Alimentação de Modelos Fundacionais de Inteligência Artificial em Saúde**:
    - Ingestão contínua de milhões de registros hospitalares e ambulatoriais diretamente para tensores PyTorch via Arrow C Data Interface / DLPack sem sobrecarga de serialização.
 
@@ -232,7 +232,7 @@ flowchart TD
         transPort["TransportPort (HTTP / FTP Tokio / S3 / OGC)"]
         decompPort["DecompressorPort (Blast DBC / Zstd / Gzip / 7z)"]
         decPort["TabularDecoderPort (DBF / CSV / GeoArrow / NetCDF)"]
-        cachePort["LocalCachePort (Hive-Parquet / Mmap)"]
+        cachePort["Cache Hive-Parquet (camada application)"]
         syncPort["SyncStatePort (Snapshots, Hashes e DiskSyncState)"]
     end
 
@@ -385,8 +385,6 @@ pub trait HealthDataSourceSPI: Send + Sync + 'static {
 pub struct SourceExecutionContext {
     pub transport: Arc<dyn crate::domain::ports::outbound::TransportPort>,
     pub decompressor: Arc<dyn crate::domain::ports::outbound::DecompressorPort>,
-    pub cache: Arc<dyn crate::domain::ports::outbound::LocalCachePort>,
-    pub state: Arc<dyn crate::domain::ports::outbound::SyncStatePort>,
 }
 ```
 

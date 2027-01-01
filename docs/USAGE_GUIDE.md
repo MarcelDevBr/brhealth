@@ -26,7 +26,7 @@ O binário `brhealth` oferece ferramentas analíticas completas acessíveis dire
 | Subcomando | Descrição |
 | :--- | :--- |
 | `brhealth version` | Exibe a versão, arquitetura e metadados de licenciamento. |
-| `brhealth sources` | Lista todas as 26 fontes oficiais registradas (Pacote Brasil e Pacote Global). |
+| `brhealth sources` | Lista todas as 27 fontes oficiais registradas (Pacote Brasil e Pacote Global). |
 | `brhealth dv <CODE>` | Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo Luhn Módulo 10. |
 | `brhealth csap <CID>` | Classifica um código CID-10 conforme os 19 grupos da Portaria MS/SAS nº 221/2008. |
 | `brhealth roi` | Calcula o Retorno sobre Investimento (ROI) em Saúde Coletiva na Atenção Primária. |
@@ -173,7 +173,7 @@ df_polars = batch.to_polars() # Conversão Zero-Copy para Polars
 dv = brhealth.calculate_ibge_dv("355030") # Retorna 8
 municipio_canonico = brhealth.harmonize_ibge_code("355030") # "3550308"
 valido = brhealth.validate_ibge_code(3550308) # True (aceita int ou str)
-fn_canonico = brhealth.reconcile_historical_ibge_code("200001", reference_year=1980) # "2605459"
+fn_canonico = brhealth.reconcile_historical_ibge_code("200001") # "2605459"
 
 # 3. Avaliação de CSAP (Portaria 221/2008)
 assert brhealth.is_csap("J45.0") == True
@@ -201,7 +201,7 @@ if brhealth.is_amputation_procedure("0407040011"):
 
 ### 2.3 Consultas e Extrações com o `Engine()`
 
-O motor `Engine()` centraliza o acesso às 26 fontes de dados de saúde e determinantes sociais com acessores semânticos:
+O motor `Engine()` centraliza o acesso às 27 fontes de dados de saúde e determinantes sociais com acessores semânticos:
 
 ```python
 from brhealth import Engine
@@ -238,7 +238,7 @@ tensor = torch.from_dlpack(sih_batch)
 # 4. Avaliação de Métricas de CSAP e Custos Evitáveis
 metricas = engine.evaluate_csap(sih_batch, reference_population=12_000_000)
 print("Internações CSAP:", metricas["csap_admissions"])
-print("Proporção CSAP:", metricas["csap_proportion"], "%")
+print(f"Proporção CSAP: {metricas['csap_proportion']:.1%}")  # fração de 0 a 1
 print("Custo Hospitalar Evitável: R$", metricas["avoidable_cost"])
 
 # 5. Exportação de Auditoria Científica FAIR (W3C PROV-O JSON-LD)

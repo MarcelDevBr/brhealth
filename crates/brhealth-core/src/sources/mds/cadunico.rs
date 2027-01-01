@@ -2,16 +2,16 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI do Cadastro Único para Programas Sociais (CadÚnico - MDS).
+//! Adaptador SPI do CadÚnico (Cadastro Único para Programas Sociais - MDS).
+//!
+//! Totais mensais por município, da API MiSocial do Ministério do Desenvolvimento Social.
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, BooleanBuilder, StringBuilder, UInt8Builder, UInt64Builder};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -19,9 +19,19 @@ use crate::domain::source_spi::{
     SourceMetadata,
 };
 use crate::domain::transforms::ibge::harmonize_ibge_code;
-use crate::sources::datasus::helpers::{get_bool_value, get_str_value, get_u8_value};
+use crate::sources::tabular::{
+    BatchWriter, Cell, CsvTable, TextEncoding, month_filter, read_remote, row_limit, uf_filter,
+};
 
-/// Adaptador SPI para o Cadastro Único (Vulnerabilidade Social e Pobreza) do MDS.
+const PEOPLE: &str = "cadun_qtd_pessoas_cadastradas_i";
+const FAMILIES: &str = "cadun_qtd_familias_cadastradas_i";
+const POOR_FAMILIES: &str = "cadun_qtd_familias_cadastradas_pobreza_pbf_i";
+const LOW_INCOME_FAMILIES: &str = "cadun_qtd_familias_cadastradas_rfpc_ate_meio_sm_i";
+
+/// Adaptador SPI para os totais municipais do CadÚnico.
+///
+/// O MDS não publica famílias individualmente nesta API: cada linha é um município em um mês, e as
+/// colunas por família ficam nulas. Sem mês, vem o ano inteiro.
 #[derive(Debug, Default, Clone)]
 pub struct CadUnicoDataSource;
 
@@ -30,108 +40,6 @@ impl CadUnicoDataSource {
     #[must_use]
     pub fn new() -> Self {
         Self
-    }
-
-    /// Harmoniza o lote de registros de famílias para o schema canônico de vulnerabilidade social.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_social_vulnerability_schema();
-
-        // 1. family_id (CD_FAMILIA ou COD_FAMILIAR_FAM)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 12);
-        for i in 0..num_rows {
-            let id = get_str_value(raw_batch, "CD_FAMILIA", i)
-                .or_else(|| get_str_value(raw_batch, "COD_FAMILIAR_FAM", i))
-                .unwrap_or("");
-            if id.is_empty() {
-                id_builder.append_value(format!("FAM_{i}"));
-            } else {
-                id_builder.append_value(id);
-            }
-        }
-        let id_col: ArrayRef = Arc::new(id_builder.finish());
-
-        // 2. municipality_code (CD_IBGE ou CD_MUNICIPIO)
-        let mut mun_builder = StringBuilder::with_capacity(num_rows, num_rows * 7);
-        for i in 0..num_rows {
-            let resolved = get_str_value(raw_batch, "CD_IBGE", i)
-                .or_else(|| get_str_value(raw_batch, "CD_MUNICIPIO", i))
-                .and_then(|m| harmonize_ibge_code(m).ok())
-                .unwrap_or_else(|| "0000000".to_string());
-            mun_builder.append_value(resolved);
-        }
-        let mun_col: ArrayRef = Arc::new(mun_builder.finish());
-
-        // 3. h3_index_res8
-        let mut h3_builder = UInt64Builder::with_capacity(num_rows);
-        for _ in 0..num_rows {
-            h3_builder.append_null();
-        }
-        let h3_col: ArrayRef = Arc::new(h3_builder.finish());
-
-        // 4. is_extreme_poverty (MARC_PBF ou FX_RFPC)
-        let mut pov_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let is_pov = get_bool_value(raw_batch, "MARC_PBF", i).unwrap_or(true);
-            pov_builder.append_value(is_pov);
-        }
-        let pov_col: ArrayRef = Arc::new(pov_builder.finish());
-
-        // 5. receives_income_transfer (MARC_BENEFICIO)
-        let mut ben_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let ben = get_bool_value(raw_batch, "MARC_BENEFICIO", i).unwrap_or(true);
-            ben_builder.append_value(ben);
-        }
-        let ben_col: ArrayRef = Arc::new(ben_builder.finish());
-
-        // 6. number_of_family_members (QT_PESSOAS_FAM)
-        let mut members_builder = UInt8Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let m = get_u8_value(raw_batch, "QT_PESSOAS_FAM", i).unwrap_or(3);
-            members_builder.append_value(m);
-        }
-        let members_col: ArrayRef = Arc::new(members_builder.finish());
-
-        // 7. has_piped_water (ST_AGUA_CANALIZADA)
-        let mut water_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let w = get_bool_value(raw_batch, "ST_AGUA_CANALIZADA", i).unwrap_or(true);
-            water_builder.append_value(w);
-        }
-        let water_col: ArrayRef = Arc::new(water_builder.finish());
-
-        // 8. has_sewage_network (ST_REDE_ESGOTO)
-        let mut sewage_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let s = get_bool_value(raw_batch, "ST_REDE_ESGOTO", i).unwrap_or(false);
-            sewage_builder.append_value(s);
-        }
-        let sewage_col: ArrayRef = Arc::new(sewage_builder.finish());
-
-        // 9. has_electricity (ST_ENERGIA_ELETRICA)
-        let mut elec_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let e = get_bool_value(raw_batch, "ST_ENERGIA_ELETRICA", i).unwrap_or(true);
-            elec_builder.append_value(e);
-        }
-        let elec_col: ArrayRef = Arc::new(elec_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col,
-                mun_col,
-                h3_col,
-                pov_col,
-                ben_col,
-                members_col,
-                water_col,
-                sewage_col,
-                elec_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
 
@@ -147,7 +55,7 @@ impl HealthDataSourceSPI for CadUnicoDataSource {
             },
             category: SourceCategory::SocioDemographic,
             temporal_resolution: "Mensal",
-            spatial_resolution: "Município / Família (IBGE)",
+            spatial_resolution: "Município (IBGE)",
             supported_years: 2003..=2026,
             requires_authentication: false,
         }
@@ -158,12 +66,13 @@ impl HealthDataSourceSPI for CadUnicoDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let year = params.year;
-        let filename = format!("cadunico_{}_{}.parquet", uf.to_lowercase(), year);
-
+        let period =
+            month_filter(params).unwrap_or_else(|| format!("[{0}01%20TO%20{0}12]", params.year));
+        let territory = uf_filter(params)?
+            .map(|(_, code)| format!("&fq=codigo_ibge:{code}*"))
+            .unwrap_or_default();
         Ok(format!(
-            "https://dados.gov.br/dados/conjuntos-dados/cadunico/{filename}"
+            "https://aplicacoes.mds.gov.br/sagi/servicos/misocial?q=*&fq=anomes_s:{period}{territory}&fl=codigo_ibge,anomes_s,{FAMILIES},{PEOPLE},{POOR_FAMILIES},{LOW_INCOME_FAMILIES}&sort=anomes_s%20asc,codigo_ibge%20asc&wt=csv&rows=100000"
         ))
     }
 
@@ -172,21 +81,55 @@ impl HealthDataSourceSPI for CadUnicoDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let uri = self.resolve_locator(params)?;
+        let limit = row_limit(params)?;
+        let schema = self.target_schema();
+        let (year, month) = (params.year, params.month);
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
-        };
+        let batch = read_remote(context.transport.as_ref(), &uri, move |reader| {
+            let mut table = CsvTable::new(reader, b',', TextEncoding::Utf8)?;
+            let city = table.column("CODIGO_IBGE")?;
+            let period = table.column("ANOMES_S")?;
+            let families = table.column(&FAMILIES.to_uppercase())?;
+            let people = table.column(&PEOPLE.to_uppercase())?;
+            let poor = table.column(&POOR_FAMILIES.to_uppercase())?;
+            let low_income = table.column(&LOW_INCOME_FAMILIES.to_uppercase())?;
 
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
-
-        Ok(vec![harmonized])
+            let mut writer = BatchWriter::new(schema)?;
+            while writer.rows() < limit && table.advance()? {
+                // Há meses em que a API só tem dados de outros programas
+                let Some(registered) = table.number(families) else {
+                    continue;
+                };
+                writer.push([
+                    Cell::Null,
+                    table
+                        .text(city)
+                        .and_then(|code| harmonize_ibge_code(&code).ok())
+                        .into(),
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Null,
+                    Cell::Null,
+                    table.text(period).into(),
+                    registered.into(),
+                    table.number(people).into(),
+                    table.number(poor).into(),
+                    table.number(low_income).into(),
+                ])?;
+            }
+            if writer.rows() == 0 {
+                let month = month.map(|m| format!("{m:02}/")).unwrap_or_default();
+                return Err(PortError::ResourceNotFound(format!(
+                    "O MDS não publicou totais do CadÚnico para {month}{year}"
+                )));
+            }
+            writer.finish()
+        })
+        .await?;
+        Ok(vec![batch])
     }
 }

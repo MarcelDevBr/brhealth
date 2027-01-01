@@ -4,6 +4,8 @@
 
 //! Parser do cabeçalho e descritores de campos de tabelas dBase III / IV (.dbf).
 
+use std::borrow::Cow;
+
 use crate::domain::ports::outbound::PortError;
 
 /// Tipo de dado de um campo de tabela DBF conforme especificação xBase.
@@ -36,6 +38,54 @@ impl From<u8> for DbfFieldType {
     }
 }
 
+/// Caracteres da página de código 850 (DOS Latin-1) para os bytes 0x80 a 0xFF.
+const CP850_HIGH: &str = "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒ\
+    áíóúñÑªº¿®¬½¼¡«»░▒▓│┤ÁÂÀ©╣║╗╝¢¥┐\
+    └┴┬├─┼ãÃ╚╔╩╦╠═╬¤ðÐÊËÈıÍÎÏ┘┌█▄¦Ì▀\
+    ÓßÔÒõÕµþÞÚÛÙýÝ¯´\u{ad}±‗¾¶§÷¸°¨·¹³²■\u{a0}";
+
+/// Codificação de texto declarada no byte 29 do cabeçalho (*language driver ID*).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DbfEncoding {
+    /// Windows-1252. Também usada quando o arquivo não declara codificação (0x00),
+    /// como nas declarações de óbito e de nascimento do DATASUS.
+    #[default]
+    Windows1252,
+    /// Página de código 850 (DOS), declarada nos arquivos do SIH.
+    Cp850,
+}
+
+impl DbfEncoding {
+    /// Interpreta o byte 29 do cabeçalho: 0x02 é a CP850; 0x03, 0x57 e 0x58, a Windows-1252.
+    #[must_use]
+    pub fn from_language_driver(id: u8) -> Self {
+        if id == 0x02 {
+            Self::Cp850
+        } else {
+            Self::Windows1252
+        }
+    }
+
+    /// Converte os bytes de um campo de texto para UTF-8.
+    #[must_use]
+    pub fn decode(self, raw: &[u8]) -> Cow<'_, str> {
+        match self {
+            Self::Cp850 if !raw.is_ascii() => raw
+                .iter()
+                .map(|&byte| match byte.checked_sub(0x80) {
+                    None => char::from(byte),
+                    Some(index) => CP850_HIGH
+                        .chars()
+                        .nth(usize::from(index))
+                        .unwrap_or(char::REPLACEMENT_CHARACTER),
+                })
+                .collect::<String>()
+                .into(),
+            _ => encoding_rs::WINDOWS_1252.decode(raw).0,
+        }
+    }
+}
+
 /// Descritor de um campo na tabela DBF.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DbfFieldDescriptor {
@@ -62,6 +112,8 @@ pub struct DbfHeader {
     pub header_size: usize,
     /// Tamanho total de cada registro em bytes (incluindo o byte de status de deleção)
     pub record_size: usize,
+    /// Codificação dos campos de texto
+    pub encoding: DbfEncoding,
     /// Lista dos descritores de campos
     pub fields: Vec<DbfFieldDescriptor>,
 }
@@ -142,6 +194,7 @@ impl DbfHeader {
             records_count,
             header_size,
             record_size,
+            encoding: DbfEncoding::from_language_driver(input[29]),
             fields,
         })
     }

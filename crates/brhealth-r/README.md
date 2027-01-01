@@ -13,9 +13,8 @@ Native R bindings for the **BRHealth** high-performance Rust + Apache Arrow publ
 
 ## Prerequisites
 
-- **R** (>= 4.2) with `jsonlite` (and optionally `arrow` for zero-copy IPC tables)
-- **Rust toolchain** (`cargo` >= 1.85)
-- `rextendr` (optional, for regenerating wrapper bindings during R package development)
+- **R** (>= 4.2) with `jsonlite` and `nanoarrow`
+- **Rust toolchain** (`cargo` >= 1.88)
 
 ## Installation (Local Development)
 
@@ -41,11 +40,26 @@ is_csap(c("J450", "S060", "I10"))
 validate_ibge(c("3550308", "3304557", "3550309"))
 validate_cns(c("100000000000007", "700000000000005", "100000000000008"))
 
-# 3. 1-line DATASUS ingestion shortcuts (native PKWARE Blast .dbc decompression)
-sim_sp <- sim_data(uf = "SP", year = 2023)
-sih_rj <- sih_data(uf = "RJ", year = 2023, month = 1, enrich_csap = TRUE)
-sisab_mg <- sisab_data(uf = "MG", year = 2023)
+# 3. Data as a data.frame (missing values are NA)
+sih_ac <- sih_data("AC", year = 2022, month = 1)
+mean(sih_ac$is_csap, na.rm = TRUE)
+
+# Any other source, with its own filters
+dengue <- fetch_source("datasus.sinan", "AC", 2022, filters = c(disease = "DENG"))
+
+# 4. Where the data came from: address, SHA-256 and download date of every file
+provenance(sih_ac)$sources
 ```
+
+## Tests
+
+```sh
+cd crates/brhealth-r/tests
+NOT_CRAN=true BRHEALTH_ONLINE_TESTS=true Rscript testthat.R   # also downloads from DATASUS
+```
+
+Built and tested on Linux. macOS should work with the same `Makevars` but was not tested; Windows
+needs a `Makevars.win` that does not exist yet.
 
 ## License
 

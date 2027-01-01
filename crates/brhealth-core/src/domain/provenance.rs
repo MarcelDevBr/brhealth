@@ -61,13 +61,60 @@ pub struct ExecutionMetadata {
     pub reproducibility_tier: String,
 }
 
+/// Chave de metadados do lote com a lista de [`SourceFile`] em JSON. Acompanha o dado no cache.
+pub const SOURCE_FILES_METADATA_KEY: &str = "brhealth.source_files";
+
+/// Arquivo baixado de um órgão, como foi entregue.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SourceFile {
+    /// Endereço de onde o arquivo veio.
+    pub uri: String,
+    /// SHA-256 dos bytes baixados. Ausente quando só o começo do arquivo foi lido.
+    pub sha256: Option<String>,
+    /// Bytes lidos.
+    pub size_bytes: u64,
+    /// Momento do download, em UTC.
+    pub retrieved_at: DateTime<Utc>,
+}
+
+/// Situação do dado entregue em relação à fonte.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DataFreshness {
+    /// Baixado agora ou lido de um cache dentro do prazo de validade.
+    Fresh,
+    /// Lido de um cache vencido porque a fonte falhou.
+    Stale {
+        /// Quando o dado foi baixado.
+        cached_at: DateTime<Utc>,
+        /// Por que a fonte falhou.
+        reason: String,
+    },
+}
+
+impl std::fmt::Display for DataFreshness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Fresh => write!(f, "atual"),
+            Self::Stale { cached_at, reason } => write!(
+                f,
+                "desatualizado, baixado em {} (a fonte falhou: {reason})",
+                cached_at.format("%Y-%m-%d %H:%M UTC")
+            ),
+        }
+    }
+}
+
 /// Linhagem de uma fonte primária de dados consumida.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SourceProvenance {
     pub source_name: String,
     pub scope: String,
     pub uri: String,
-    pub sha256_raw_payload: String,
+    /// SHA-256 dos bytes baixados. Ausente quando só o começo do arquivo foi lido.
+    pub sha256_raw_payload: Option<String>,
+    /// Tamanho do arquivo baixado, em bytes.
+    #[serde(default)]
+    pub size_bytes: u64,
     pub retrieved_at: DateTime<Utc>,
 }
 
@@ -87,7 +134,7 @@ impl FairManifest {
             engine: EngineMetadata {
                 name: "brhealth-core".into(),
                 version: env!("CARGO_PKG_VERSION").into(),
-                rustc_version: "rustc 1.97.1".into(),
+                rustc_version: env!("BRHEALTH_RUSTC_VERSION").into(),
             },
             execution_metadata: ExecutionMetadata {
                 run_uuid: Uuid::new_v4(),
@@ -96,6 +143,15 @@ impl FairManifest {
             },
             sources,
             pipeline_steps: steps,
+        }
+    }
+
+    /// Incorpora as fontes e as etapas de outra execução, quando os lotes são concatenados.
+    pub fn absorb(&mut self, other: Self) {
+        self.sources.extend(other.sources);
+        for mut step in other.pipeline_steps {
+            step.step = self.pipeline_steps.len() + 1;
+            self.pipeline_steps.push(step);
         }
     }
 
@@ -120,7 +176,7 @@ impl FairManifest {
             "@id": agent_uri,
             "@type": ["prov:Agent", "prov:SoftwareAgent"],
             "rdfs:label": self.engine.name,
-            "prov:version": self.engine.version,
+            "brhealth:version": self.engine.version,
             "brhealth:rustc_version": self.engine.rustc_version
         }));
 
@@ -187,8 +243,10 @@ mod tests {
             source_name: "datasus.sim".into(),
             scope: "AC".into(),
             uri: "ftp://datasus.saude.gov.br/dissemin/publicos/sim/doac2022.dbc".into(),
-            sha256_raw_payload: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-                .into(),
+            sha256_raw_payload: Some(
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into(),
+            ),
+            size_bytes: 0,
             retrieved_at: Utc::now(),
         }];
 

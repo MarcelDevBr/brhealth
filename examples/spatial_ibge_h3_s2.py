@@ -68,13 +68,13 @@ def main() -> None:
     # 2. Reconciliação Histórica de Municípios Brasileiros (1970 - 2026)
     print("\n[2] Reconciliação Histórica Territorial (Séries Temporais Longas):")
     casos_historicos = [
-        ("200001", 1980, "Território Federal de Fernando de Noronha (incorporado a PE na CF/88)"),
+        ("200010", 1980, "Território Federal de Fernando de Noronha (incorporado a PE na CF/88)"),
         ("520210", 1985, "Araguaína (antigo Goiás, emancipado como Tocantins em 1988)"),
-        ("521150", 1986, "Miracema do Norte (antiga capital provisória do TO)"),
+        ("521320", 1986, "Miracema do Norte (antiga capital provisória do TO)"),
     ]
 
     for cod_antigo, ano_ref, descricao in casos_historicos:
-        reconciliado = reconcile_historical_ibge_code(cod_antigo, reference_year=ano_ref)
+        reconciliado = reconcile_historical_ibge_code(cod_antigo)
         print(f"    - Código Histórico: {cod_antigo} (Ano Ref: {ano_ref})")
         print(f"      Contexto: {descricao}")
         print(f"      Código IBGE Contemporâneo: {reconciliado}\n")

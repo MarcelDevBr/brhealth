@@ -13,7 +13,7 @@ Esta skill instrui o agente na arquitetura de sistemas, isolamento de camadas, a
 ## 1. Princípios de Hexagonal DOD & SOLID
 - **Single Responsibility (SRP)**: O módulo `domain/` é estritamente puro. Nunca importar `tokio`, sockets de rede, banco de dados ou I/O de disco neste diretório.
 - **Open/Closed (OCP)**: Fontes e formatos novos são adicionados através da trait `HealthDataSourceSPI` sem modificar o motor central de consultas.
-- **Interface Segregation (ISP)**: Portas outbound são granulares e atômicas (`TransportPort`, `DecompressorPort`, `LocalCachePort`, `SyncStatePort`).
+- **Interface Segregation (ISP)**: Portas outbound são granulares e atômicas (`TransportPort`, `DecompressorPort`, `SyncStatePort`).
 - **Dependency Inversion (DIP)**: O domínio depende unicamente de traits. Adaptadores concretos (`infrastructure/`, `decoders/`) são injetados em tempo de execução.
 - **Liskov Substitution (LSP)**: Qualquer implementação de porta deve satisfazer o contrato sem lançar panics inesperados.
 

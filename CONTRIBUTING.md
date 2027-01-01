@@ -6,7 +6,7 @@ Agradecemos o seu interesse em contribuir com o **BRHealth**, o motor analítico
 
 ## 1. Diretrizes de Desenvolvimento e Arquitetura
 
-Ao submeter código para o repositório, você deve seguir estritamente as diretrizes contidas em [`AGENTS.md`](file:///home/marcel/Desenvolvimento/Projetos/brhealth/AGENTS.md):
+Ao submeter código para o repositório, você deve seguir estritamente as diretrizes contidas em [`AGENTS.md`](https://github.com/MarcelDevBr/brhealth/blob/main/AGENTS.md):
 
 1. **Arquitetura Hexagonal DOD**:
    - O repositório é organizado em `domain/` (puro, sem I/O ou tokio), `ports/`, `decoders/` e `infrastructure/`.

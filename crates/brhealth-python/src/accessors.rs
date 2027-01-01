@@ -13,7 +13,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-use brhealth_core::domain::application::BRHealthApplicationService;
+use brhealth_core::application::BRHealthApplicationService;
+use brhealth_core::domain::provenance::FairManifest;
 
 use crate::batch::RecordBatchWrapper;
 use crate::engine::Engine;
@@ -43,6 +44,14 @@ impl HospitalMorbidityAccessor {
     ) -> PyResult<RecordBatchWrapper> {
         let engine_borrow = self.engine.borrow(py);
 
+        if jurisdictions.as_ref().is_some_and(Vec::is_empty)
+            || years.as_ref().is_some_and(Vec::is_empty)
+        {
+            return Err(PyValueError::new_err(
+                "'jurisdictions' e 'years' não podem ser listas vazias",
+            ));
+        }
+
         let uf_list: Vec<Option<String>> = match (jurisdictions, jurisdiction) {
             (Some(ufs), _) => ufs.into_iter().map(Some).collect(),
             (None, Some(uf)) => vec![Some(uf)],
@@ -66,11 +75,12 @@ impl HospitalMorbidityAccessor {
                 assign_h3,
                 enrich_csap,
                 None,
+                None,
             );
         }
 
         let mut all_batches = Vec::new();
-        let mut last_manifest = None;
+        let mut combined_manifest: Option<FairManifest> = None;
 
         for uf in &uf_list {
             for &yr in &yr_list {
@@ -84,32 +94,23 @@ impl HospitalMorbidityAccessor {
                     assign_h3,
                     enrich_csap,
                     None,
+                    None,
                 )?;
                 all_batches.push(res.batch);
-                last_manifest = res.manifest;
+                match (&mut combined_manifest, res.manifest) {
+                    (Some(total), Some(next)) => total.absorb(next),
+                    (total @ None, next) => *total = next,
+                    (Some(_), None) => {}
+                }
             }
-        }
-
-        if all_batches.is_empty() {
-            return engine_borrow.fetch(
-                py,
-                "datasus.sih",
-                None,
-                2024,
-                month,
-                harmonize_ibge,
-                assign_h3,
-                enrich_csap,
-                None,
-            );
         }
 
         let schema = all_batches[0].schema();
         let combined = py
-            .allow_threads(|| concat_batches(&schema, &all_batches))
+            .detach(|| concat_batches(&schema, &all_batches))
             .map_err(|e| PyValueError::new_err(format!("Erro ao concatenar lotes SIH: {e}")))?;
 
-        Ok(RecordBatchWrapper::new(combined, last_manifest))
+        Ok(RecordBatchWrapper::new(combined, combined_manifest))
     }
 }
 
@@ -155,6 +156,7 @@ impl VitalStatisticsAccessor {
             assign_h3,
             false,
             None,
+            None,
         )
     }
 }
@@ -194,6 +196,7 @@ impl NotificationsAccessor {
             assign_h3,
             false,
             Some(filters),
+            None,
         )
     }
 }
@@ -233,6 +236,7 @@ impl GlobalClimateAccessor {
             None,
             false,
             Some(filters),
+            None,
         )
     }
 }
@@ -281,6 +285,7 @@ impl DemographicsAccessor {
             None,
             false,
             None,
+            None,
         )
     }
 }
@@ -307,7 +312,7 @@ impl AmbulatoryAccessor {
     ) -> PyResult<RecordBatchWrapper> {
         let engine_borrow = self.engine.borrow(py);
         let src_id = match source.to_uppercase().as_str() {
-            "SIA" | "SIASUS" => "datasus.sia",
+            "SIA" | "SIASUS" => "datasus.siasus",
             "CNES" => "datasus.cnes",
             other => {
                 return Err(PyValueError::new_err(format!(
@@ -325,6 +330,7 @@ impl AmbulatoryAccessor {
             harmonize_ibge,
             None,
             false,
+            None,
             None,
         )
     }
@@ -372,6 +378,7 @@ impl EnvironmentalAccessor {
             None,
             false,
             None,
+            None,
         )
     }
 }
@@ -405,6 +412,7 @@ impl SocialAccessor {
             harmonize_ibge,
             None,
             false,
+            None,
             None,
         )
     }
@@ -472,7 +480,7 @@ impl CacheManager {
             .cache_status(source_id)
             .map_err(|e| PyValueError::new_err(e.to_string()))?;
 
-        let dict = PyDict::new_bound(py);
+        let dict = PyDict::new(py);
         dict.set_item("total_bytes", st.total_bytes)?;
         dict.set_item("snapshot_count", st.snapshot_count)?;
         dict.set_item("base_path", st.base_path)?;

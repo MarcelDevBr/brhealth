@@ -8,16 +8,17 @@
 //! garantindo memória colunar contígua via Apache Arrow, interoperabilidade Zero-Copy,
 //! descompressão nativa segura e proveniência científica estrita (W3C PROV-O).
 
+pub mod application;
 pub mod decoders;
 pub mod domain;
 pub mod infrastructure;
 pub mod sources;
 
-pub use domain::application::{
+pub use application::{
     BRHealthApplicationService, PipelineExecutionOptions, PipelineExecutionResult,
 };
 pub use domain::ports::outbound::PortError;
-pub use domain::provenance::FairManifest;
+pub use domain::provenance::{DataFreshness, FairManifest, SourceFile};
 pub use domain::registry::SourceRegistry;
 pub use domain::schema::CanonicalSchemas;
 pub use domain::source_spi::{
@@ -34,7 +35,7 @@ pub use domain::transforms::pipeline::{BatchTransformationStep, TransformationPi
 pub use infrastructure::cache::{default_cache_dir, default_data_dir};
 pub use infrastructure::storage::hive_parquet::{CacheStorageStatus, HiveParquetStore};
 pub use infrastructure::transport::{
-    DataFreshness, FetchOutcome, HealthReport, MultiProtocolTransport, ResiliencePolicy,
-    ResilientTransport, SourceHealthChecker, SourceHealthEntry, SourceStatus,
+    HealthReport, MultiProtocolTransport, RecordingTransport, SourceHealthChecker,
+    SourceHealthEntry, SourceStatus,
 };
 pub use sources::{create_pack_brasil, create_pack_global};

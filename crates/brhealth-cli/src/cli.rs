@@ -31,6 +31,20 @@ pub enum Commands {
     /// Lista todas as fontes de dados de saúde e determinantes sociais registradas.
     Sources,
 
+    /// Verifica o status das fontes, baixando e decodificando uma amostra real de cada uma.
+    Status {
+        /// Só as fontes cujo identificador contém este texto (ex: datasus, ibge, sinan).
+        source: Option<String>,
+
+        /// Tempo máximo por fonte, em segundos.
+        #[arg(long, default_value_t = 90)]
+        timeout: u64,
+
+        /// Saída em JSON.
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo de Luhn Módulo 10.
     Dv {
         /// Código municipal do IBGE com 6 dígitos (ex: 355030 para São Paulo).
@@ -76,6 +90,10 @@ pub enum Commands {
         #[arg(short, long)]
         month: Option<u8>,
 
+        /// Filtro próprio da fonte, repetível (ex: -f disease=DENG, -f exam_type=CITO_COLO, -f row_limit=1000).
+        #[arg(short, long = "filter", value_name = "NOME=VALOR", value_parser = parse_filter)]
+        filters: Vec<(String, String)>,
+
         /// Habilita harmonização de códigos municipais do IBGE para 7 dígitos canônicos.
         #[arg(long, default_value_t = true)]
         harmonize_ibge: bool,
@@ -95,6 +113,10 @@ pub enum Commands {
         /// Habilita persistência determinística no cache local Hive-Parquet na pasta HOME.
         #[arg(long, default_value_t = false)]
         persist_cache: bool,
+
+        /// Idade máxima do cache em dias; além dela, baixa de novo. 0 sempre baixa (padrão: 30).
+        #[arg(long, value_name = "DIAS")]
+        max_cache_days: Option<u32>,
 
         /// Caminho para exportação do resultado colunar em formato Apache Parquet.
         #[arg(short, long)]
@@ -157,4 +179,10 @@ pub enum Commands {
         #[arg(long)]
         http: Option<String>,
     },
+}
+
+fn parse_filter(text: &str) -> Result<(String, String), String> {
+    text.split_once('=')
+        .map(|(name, value)| (name.trim().to_string(), value.trim().to_string()))
+        .ok_or_else(|| format!("use NOME=VALOR em vez de '{text}'"))
 }

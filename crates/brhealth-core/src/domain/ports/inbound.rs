@@ -21,17 +21,17 @@ pub struct CSAPAnalysisSummary {
     pub total_admissions: usize,
     /// Total de internações classificadas como causas evitáveis CSAP ($N_{csap}$).
     pub csap_admissions: usize,
-    /// Proporção de internações por CSAP:
+    /// Proporção de internações por CSAP, de 0 a 1:
     ///
-    /// $$P_{csap} = \frac{N_{csap}}{N} \times 100\%$$
+    /// $$P_{csap} = \frac{N_{csap}}{N}$$
     pub csap_proportion: f64,
     /// Custo financeiro direto total pago pelo SUS ($\sum \text{VAL\_TOT}$).
     pub total_cost: f64,
     /// Custo financeiro direto associado estritamente a internações evitáveis CSAP.
     pub csap_avoidable_cost: f64,
-    /// Proporção de recursos financeiros consumidos por causas evitáveis:
+    /// Proporção de recursos financeiros consumidos por causas evitáveis, de 0 a 1:
     ///
-    /// $$P_{cost} = \frac{\text{Custo}_{csap}}{\text{Custo}_{total}} \times 100\%$$
+    /// $$P_{cost} = \frac{\text{Custo}_{csap}}{\text{Custo}_{total}}$$
     pub csap_cost_proportion: f64,
     /// Total de diárias de internação ocupadas por causas evitáveis.
     pub csap_occupied_bed_days: usize,

@@ -12,7 +12,7 @@
 //! 2. Tabelas Markdown pré-renderizadas (`verified_markdown_table`) com instrução *verbatim*;
 //! 3. Ferramentas estritamente tipadas por JSON Schema (sem SQL livre);
 //! 4. Política *Fail-Closed* (`DATA_UNAVAILABLE`);
-//! 5. Recibo de Auditoria 1-Clique em HTML puro (`GET /receipt/{id}`) com hash SHA-256 (W3C PROV-O);
+//! 5. Recibo de cálculo em HTML (`GET /receipt/{id}`) com hash SHA-256;
 //! 6. Guardrails bioestatísticos trilíngues (`pt`/`en`/`es`) e $k$-anonimato ($k \ge 5$) em modo remoto.
 
 pub mod protocol;

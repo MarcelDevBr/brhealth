@@ -590,9 +590,9 @@ fn source_caveats_and_citation(
             "World Health Organization (WHO). Global Health Observatory (GHO) Data Repository. Geneva: WHO.".to_string(),
         ),
         "global.openaq" => (
-            "Rede heterogênea de estações de referência e sensores de baixo custo; requer chave de API (OPENAQ_API_KEY) e verificação de calibração e cobertura espacial.".to_string(),
-            "Heterogeneous network of reference monitors and low-cost sensors; requires an API key (OPENAQ_API_KEY) and checks for calibration and spatial coverage.".to_string(),
-            "Red heterogénea de estaciones de referencia y sensores de bajo costo; requiere clave de API (OPENAQ_API_KEY) y verificación de calibración y cobertura espacial.".to_string(),
+            "Rede heterogênea de estações de referência e sensores de baixo custo; sem filtro, traz só as estações da CETESB (SP). Verifique a calibração e a cobertura espacial.".to_string(),
+            "Heterogeneous network of reference monitors and low-cost sensors; without a filter, returns only CETESB stations (São Paulo). Check calibration and spatial coverage.".to_string(),
+            "Red heterogénea de estaciones de referencia y sensores de bajo costo; sin filtro, trae solo las estaciones de CETESB (São Paulo). Verifique la calibración y la cobertura espacial.".to_string(),
             "OpenAQ. Open Air Quality Data Platform. Washington, DC: OpenAQ.".to_string(),
         ),
         "environmental.inmet" => (

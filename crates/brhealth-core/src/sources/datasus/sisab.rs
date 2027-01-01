@@ -26,7 +26,7 @@ use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMaturity, SourceMetadata,
 };
-use crate::domain::transforms::ibge::harmonize_ibge_code;
+use crate::domain::transforms::ibge::{harmonize_ibge_code, uf_to_ibge_code};
 use crate::sources::datasus::helpers::{get_str_value, get_u32_value};
 
 /// Adaptador SPI para o SISAB / e-SUS Atenção Primária (Ministério da Saúde / SAPS).
@@ -72,6 +72,23 @@ impl SisabDataSource {
         }
     }
 
+    /// Lê uma contagem. A API antiga manda texto com vírgula de milhar (`"15,256"`).
+    fn get_count(batch: &RecordBatch, columns: &[&str], row: usize) -> Option<u32> {
+        columns.iter().find_map(|name| {
+            get_u32_value(batch, name, row).or_else(|| {
+                get_str_value(batch, name, row).and_then(|s| s.replace(',', "").parse().ok())
+            })
+        })
+    }
+
+    /// Converte `"01/2024"` em `"202401"`; outros formatos ficam como estão.
+    fn normalize_competence(raw: &str) -> String {
+        match raw.split_once('/') {
+            Some((month, year)) => format!("{year}{month}"),
+            None => raw.to_string(),
+        }
+    }
+
     fn decode_payload(raw_bytes: &[u8]) -> Result<RecordBatch, PortError> {
         let stripped = raw_bytes
             .strip_prefix(&[0xEF, 0xBB, 0xBF])
@@ -92,11 +109,7 @@ impl SisabDataSource {
     }
 
     /// Harmoniza o lote bruto SISAB (CSV ou JSON) para o schema canônico de Atenção Primária.
-    pub fn harmonize_batch(
-        &self,
-        raw_batch: &RecordBatch,
-        default_competence: &str,
-    ) -> Result<RecordBatch, PortError> {
+    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
         let num_rows = raw_batch.num_rows();
         let target_schema = CanonicalSchemas::canonical_primary_care_schema();
 
@@ -110,6 +123,8 @@ impl SisabDataSource {
         let mut consult_builder = UInt32Builder::with_capacity(num_rows);
         let mut visits_builder = UInt32Builder::with_capacity(num_rows);
         let mut prenatal_builder = UInt32Builder::with_capacity(num_rows);
+        let mut ref_pop_builder = UInt32Builder::with_capacity(num_rows);
+        let mut aps_cov_builder = Float32Builder::with_capacity(num_rows);
 
         for i in 0..num_rows {
             // 1. municipality_code (harmonizado para 7 dígitos IBGE)
@@ -143,39 +158,54 @@ impl SisabDataSource {
             // 3. competence_year_month
             let comp = Self::get_code_or_int(raw_batch, "NU_COMPETENCIA", i)
                 .or_else(|| Self::get_code_or_int(raw_batch, "nuCompetencia", i))
+                .or_else(|| Self::get_code_or_int(raw_batch, "nuComp", i))
                 .or_else(|| Self::get_code_or_int(raw_batch, "COMPETENCIA", i))
-                .unwrap_or_else(|| default_competence.to_string());
-            comp_builder.append_value(comp);
+                .ok_or_else(|| {
+                    PortError::TabularDecodeError(format!(
+                        "Competência ausente na linha {i} do SISAB"
+                    ))
+                })?;
+            comp_builder.append_value(Self::normalize_competence(&comp));
 
             // 4. esf_teams_count
-            if let Some(v) = get_u32_value(raw_batch, "QT_EQUIPE_SF", i)
-                .or_else(|| get_u32_value(raw_batch, "qtEquipeSf", i))
-                .or_else(|| get_u32_value(raw_batch, "ESF_EQUIPES", i))
-            {
-                esf_builder.append_value(v);
-            } else {
-                esf_builder.append_null();
-            }
+            esf_builder.append_option(Self::get_count(
+                raw_batch,
+                &["QT_EQUIPE_SF", "qtEquipeSf", "ESF_EQUIPES", "qtEsf"],
+                i,
+            ));
 
-            // 5. eab_teams_count
-            if let Some(v) = get_u32_value(raw_batch, "QT_EQUIPE_AB", i)
-                .or_else(|| get_u32_value(raw_batch, "qtEquipeAb", i))
-                .or_else(|| get_u32_value(raw_batch, "EAB_EQUIPES", i))
-            {
-                eab_builder.append_value(v);
-            } else {
-                eab_builder.append_null();
-            }
+            // 5. eab_teams_count: eAB até 2020; eAP de 20h e 30h de 2021 em diante
+            let eap = match (
+                Self::get_count(raw_batch, &["qtEap30"], i),
+                Self::get_count(raw_batch, &["qtEap20"], i),
+            ) {
+                (Some(h30), Some(h20)) => Some(h30 + h20),
+                _ => None,
+            };
+            eab_builder.append_option(eap.or_else(|| {
+                Self::get_count(
+                    raw_batch,
+                    &[
+                        "QT_EQUIPE_AB",
+                        "qtEquipeAb",
+                        "EAB_EQUIPES",
+                        "qtEAbParametrizada",
+                    ],
+                    i,
+                )
+            }));
 
             // 6. population_covered_esf
-            if let Some(v) = get_u32_value(raw_batch, "QT_POPULACAO_COBERTA_SF", i)
-                .or_else(|| get_u32_value(raw_batch, "qtPopulacaoCobertaSf", i))
-                .or_else(|| get_u32_value(raw_batch, "POP_COBERTA_ESF", i))
-            {
-                pop_cov_builder.append_value(v);
-            } else {
-                pop_cov_builder.append_null();
-            }
+            pop_cov_builder.append_option(Self::get_count(
+                raw_batch,
+                &[
+                    "QT_POPULACAO_COBERTA_SF",
+                    "qtPopulacaoCobertaSf",
+                    "POP_COBERTA_ESF",
+                    "qtCoberturaSf",
+                ],
+                i,
+            ));
 
             // 7. esf_coverage_percent
             if let Some(v) = Self::get_flex_f32(raw_batch, "PC_COBERTURA_SF", i)
@@ -186,6 +216,10 @@ impl SisabDataSource {
             } else {
                 cov_pct_builder.append_null();
             }
+
+            // 11 e 12. População de referência e cobertura potencial da APS
+            ref_pop_builder.append_option(Self::get_count(raw_batch, &["qtPopulacao"], i));
+            aps_cov_builder.append_option(Self::get_flex_f32(raw_batch, "qtCobertura", i));
 
             // 8. individual_consultations
             if let Some(v) = get_u32_value(raw_batch, "QT_ATENDIMENTO_INDIVIDUAL", i)
@@ -229,6 +263,8 @@ impl SisabDataSource {
             Arc::new(consult_builder.finish()),
             Arc::new(visits_builder.finish()),
             Arc::new(prenatal_builder.finish()),
+            Arc::new(ref_pop_builder.finish()),
+            Arc::new(aps_cov_builder.finish()),
         ];
 
         RecordBatch::try_new(target_schema, cols)
@@ -249,7 +285,7 @@ impl HealthDataSourceSPI for SisabDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Municipal (IBGE 7 dígitos)",
-            supported_years: 2013..=2026,
+            supported_years: 2008..=2026,
             requires_authentication: false,
         }
     }
@@ -262,13 +298,22 @@ impl HealthDataSourceSPI for SisabDataSource {
         CanonicalSchemas::canonical_primary_care_schema()
     }
 
+    /// Sem mês informado, pede o ano inteiro.
+    ///
+    /// O método de cálculo mudou: até 2020 a API publica a cobertura da Atenção Básica (`ab`)
+    /// e, de 2021 em diante, a cobertura potencial da APS (`aps`).
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
         let year = params.year;
-        let month = params.month.unwrap_or(1);
+        let report = if year <= 2020 { "ab" } else { "aps" };
+        let (first, last) = params.month.map_or((1, 12), |m| (m, m));
+        let uf = match params.jurisdiction_code.as_deref() {
+            None => String::new(),
+            Some(br) if br.eq_ignore_ascii_case("BR") => String::new(),
+            Some(uf) => format!("&coUf={}", uf_to_ibge_code(uf)?),
+        };
 
         Ok(format!(
-            "https://relatorioaps.saude.gov.br/cobertura/aps?unidadeGeografica=MUNICIPIO&coUf={uf}&nuCompInicio={year}{month:02}&nuCompFim={year}{month:02}"
+            "https://relatorioaps-prd.saude.gov.br/cobertura/{report}?unidadeGeografica=MUNICIPIO{uf}&nuCompInicio={year}{first:02}&nuCompFim={year}{last:02}"
         ))
     }
 
@@ -281,8 +326,7 @@ impl HealthDataSourceSPI for SisabDataSource {
         let raw_bytes = context.transport.fetch_bytes(&locator).await?;
 
         let raw_batch = Self::decode_payload(&raw_bytes)?;
-        let default_comp = format!("{:04}{:02}", params.year, params.month.unwrap_or(1));
-        let harmonized = self.harmonize_batch(&raw_batch, &default_comp)?;
+        let harmonized = self.harmonize_batch(&raw_batch)?;
 
         Ok(vec![harmonized])
     }

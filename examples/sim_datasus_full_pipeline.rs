@@ -22,8 +22,6 @@ use brhealth_core::domain::source_spi::{
 };
 use brhealth_core::domain::spatial::coord_to_h3_index;
 use brhealth_core::domain::transforms::ibge::calculate_ibge_dv;
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::storage::hive_parquet::HiveParquetStore;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::sources::datasus::SimDataSource;
@@ -41,6 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let raw_bytes = std::fs::read(&fixture_path)?;
     let raw_sha256 = compute_sha256(&raw_bytes);
+    let raw_size = raw_bytes.len() as u64;
     println!(
         "-> Arquivo DBC lido: {} bytes (SHA-256: {})",
         raw_bytes.len(),
@@ -70,8 +69,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let context = SourceExecutionContext {
         transport: mock_transport,
         decompressor: Arc::new(DbcDecompressor::new()?),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     };
 
     // 4. Executar ingestão com descompressão nativa Blast DCL -> Apache Arrow
@@ -110,7 +107,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         source_name: "datasus.sim".into(),
         scope: "AC".into(),
         uri: locator,
-        sha256_raw_payload: raw_sha256,
+        sha256_raw_payload: Some(raw_sha256),
+        size_bytes: raw_size,
         retrieved_at: snapshot.created_at,
     };
     let step = PipelineStep {

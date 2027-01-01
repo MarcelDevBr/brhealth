@@ -6,7 +6,6 @@
 //! (PyCapsule, C Data Interface, DLPack, PyArrow, Polars e Pandas) e diagnóstico de qualidade.
 
 use std::collections::BTreeMap;
-use std::ffi::CString;
 
 use arrow::array::{Array, ArrayData, StructArray};
 use arrow::ffi::to_ffi;
@@ -73,7 +72,7 @@ impl RecordBatchWrapper {
     /// Dicionário contendo o esquema de tipos Arrow {nome_coluna: tipo_string}.
     #[getter]
     pub fn schema<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let dict = PyDict::new_bound(py);
+        let dict = PyDict::new(py);
         for field in self.batch.schema().fields() {
             dict.set_item(field.name(), format!("{:?}", field.data_type()))?;
         }
@@ -171,31 +170,23 @@ impl RecordBatchWrapper {
         let (_, ffi_schema) = to_ffi(&data)
             .map_err(|e| PyValueError::new_err(format!("Falha ao gerar schema FFI: {e}")))?;
 
-        let name =
-            CString::new("arrow_schema").map_err(|e| PyValueError::new_err(e.to_string()))?;
-        PyCapsule::new_bound(py, ffi_schema, Some(name))
+        PyCapsule::new_with_value(py, ffi_schema, c"arrow_schema")
     }
 
     /// Protocolo Arrow PyCapsule: Retorna a tupla (schema, array) em PyCapsules para consumo Zero-Copy.
-    #[allow(deprecated)]
     #[pyo3(signature = (_requested_schema=None))]
     pub fn __arrow_c_array__<'py>(
         &self,
         py: Python<'py>,
-        _requested_schema: Option<PyObject>,
+        _requested_schema: Option<Py<PyAny>>,
     ) -> PyResult<(Bound<'py, PyCapsule>, Bound<'py, PyCapsule>)> {
         let struct_array: StructArray = self.batch.clone().into();
         let data: ArrayData = struct_array.to_data();
         let (ffi_array, ffi_schema) = to_ffi(&data)
             .map_err(|e| PyValueError::new_err(format!("Falha ao gerar array FFI: {e}")))?;
 
-        let schema_name =
-            CString::new("arrow_schema").map_err(|e| PyValueError::new_err(e.to_string()))?;
-        let array_name =
-            CString::new("arrow_array").map_err(|e| PyValueError::new_err(e.to_string()))?;
-
-        let schema_capsule = PyCapsule::new_bound(py, ffi_schema, Some(schema_name))?;
-        let array_capsule = PyCapsule::new_bound(py, ffi_array, Some(array_name))?;
+        let schema_capsule = PyCapsule::new_with_value(py, ffi_schema, c"arrow_schema")?;
+        let array_capsule = PyCapsule::new_with_value(py, ffi_array, c"arrow_array")?;
 
         Ok((schema_capsule, array_capsule))
     }
@@ -210,20 +201,20 @@ impl RecordBatchWrapper {
     pub fn __dlpack__<'py>(
         slf: PyRef<'py, Self>,
         py: Python<'py>,
-        stream: Option<PyObject>,
-        _max_version: Option<PyObject>,
-        _dl_device: Option<PyObject>,
-        _copy: Option<PyObject>,
+        stream: Option<Py<PyAny>>,
+        _max_version: Option<Py<PyAny>>,
+        _dl_device: Option<Py<PyAny>>,
+        _copy: Option<Py<PyAny>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let slf_py: Py<Self> = slf.into();
-        if let Ok(pa) = py.import_bound("pyarrow") {
+        if let Ok(pa) = py.import("pyarrow") {
             let batch = pa.call_method1("record_batch", (slf_py.clone_ref(py),))?;
             let stream_arg = stream.as_ref().map(|s| s.clone_ref(py));
             if let Ok(res) = batch.call_method1("__dlpack__", (stream_arg,)) {
                 return Ok(res);
             }
         }
-        if let Ok(pl) = py.import_bound("polars") {
+        if let Ok(pl) = py.import("polars") {
             let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
             if let Ok(res) = df.call_method1("__dlpack__", (stream,)) {
                 return Ok(res);
@@ -236,26 +227,26 @@ impl RecordBatchWrapper {
 
     /// Converte diretamente o RecordBatch para um objeto PyArrow RecordBatch via Arrow PyCapsule.
     pub fn to_pyarrow<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        let pyarrow = py.import_bound("pyarrow")?;
-        pyarrow.call_method1("record_batch", (slf.into_py(py),))
+        let pyarrow = py.import("pyarrow")?;
+        pyarrow.call_method1("record_batch", (slf.into_pyobject(py)?,))
     }
 
     /// Converte diretamente o RecordBatch para um DataFrame Polars via Arrow PyCapsule.
     pub fn to_polars<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        let polars = py.import_bound("polars")?;
-        polars.call_method1("from_arrow", (slf.into_py(py),))
+        let polars = py.import("polars")?;
+        polars.call_method1("from_arrow", (slf.into_pyobject(py)?,))
     }
 
     /// Converte o RecordBatch para um DataFrame do Pandas.
     pub fn to_pandas<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let slf_py: Py<Self> = slf.into();
-        if let Ok(pa) = py.import_bound("pyarrow") {
+        if let Ok(pa) = py.import("pyarrow") {
             let batch = pa.call_method1("record_batch", (slf_py.clone_ref(py),))?;
             if let Ok(df) = batch.call_method0("to_pandas") {
                 return Ok(df);
             }
         }
-        if let Ok(pl) = py.import_bound("polars") {
+        if let Ok(pl) = py.import("polars") {
             let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
             if let Ok(pandas_df) = df.call_method0("to_pandas") {
                 return Ok(pandas_df);
@@ -269,13 +260,13 @@ impl RecordBatchWrapper {
     /// Converte o RecordBatch para um dicionário Python {coluna: lista_valores}.
     pub fn to_dict<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let slf_py: Py<Self> = slf.into();
-        if let Ok(pa) = py.import_bound("pyarrow") {
+        if let Ok(pa) = py.import("pyarrow") {
             let batch = pa.call_method1("record_batch", (slf_py.clone_ref(py),))?;
             if let Ok(dict) = batch.call_method0("to_pydict") {
                 return Ok(dict);
             }
         }
-        if let Ok(pl) = py.import_bound("polars") {
+        if let Ok(pl) = py.import("polars") {
             let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
             if let Ok(dict) = df.call_method0("to_dict") {
                 return Ok(dict);
@@ -298,11 +289,11 @@ impl RecordBatchWrapper {
         key: Bound<'py, PyAny>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let slf_py: Py<Self> = slf.into();
-        if let Ok(pa) = py.import_bound("pyarrow") {
+        if let Ok(pa) = py.import("pyarrow") {
             let batch = pa.call_method1("record_batch", (slf_py.clone_ref(py),))?;
             return batch.call_method1("__getitem__", (key,));
         }
-        if let Ok(pl) = py.import_bound("polars") {
+        if let Ok(pl) = py.import("polars") {
             let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
             return df.call_method1("__getitem__", (key,));
         }
@@ -311,12 +302,16 @@ impl RecordBatchWrapper {
         ))
     }
 
-    /// Exporta o manifesto FAIR W3C PROV-O em formato JSON-LD para o caminho de arquivo fornecido.
+    /// Grava o manifesto de linhagem: em W3C PROV-O (JSON-LD) se o caminho termina em `.jsonld`,
+    /// ou no formato próprio, com as etapas do cálculo, nos demais casos.
     pub fn export_fair_manifest(&self, path: &str) -> PyResult<()> {
         if let Some(ref manifest) = self.manifest {
-            let json = manifest
-                .to_json()
-                .map_err(|e| PyValueError::new_err(format!("Erro ao gerar JSON FAIR: {e}")))?;
+            let json = if path.ends_with(".jsonld") {
+                serde_json::to_string_pretty(&manifest.to_w3c_prov_json_ld())
+            } else {
+                manifest.to_json()
+            }
+            .map_err(|e| PyValueError::new_err(format!("Erro ao gerar JSON FAIR: {e}")))?;
             std::fs::write(path, json)
                 .map_err(|e| PyValueError::new_err(format!("Erro ao gravar arquivo FAIR: {e}")))?;
             Ok(())
@@ -332,7 +327,7 @@ impl RecordBatchWrapper {
     /// Retorna um dicionário `{coluna: {"null_count": int, "null_pct": float}}`.
     pub fn missing_values<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
         let total_rows = self.batch.num_rows();
-        let result = PyDict::new_bound(py);
+        let result = PyDict::new(py);
 
         for (idx, field) in self.batch.schema().fields().iter().enumerate() {
             let null_count = self.batch.column(idx).null_count();
@@ -342,7 +337,7 @@ impl RecordBatchWrapper {
                 (null_count as f64 / total_rows as f64) * 100.0
             };
 
-            let col_dict = PyDict::new_bound(py);
+            let col_dict = PyDict::new(py);
             col_dict.set_item("null_count", null_count)?;
             col_dict.set_item("null_pct", null_pct)?;
             result.set_item(field.name(), col_dict)?;
@@ -375,14 +370,14 @@ impl RecordBatchWrapper {
             ..Default::default()
         });
 
-        let null_rates_dict = PyDict::new_bound(py);
+        let null_rates_dict = PyDict::new(py);
         for (col, rate) in &report.null_rates {
             null_rates_dict.set_item(col, *rate)?;
         }
 
-        let warnings_list = PyList::empty_bound(py);
+        let warnings_list = PyList::empty(py);
         for alert in &report.warnings {
-            let w_dict = PyDict::new_bound(py);
+            let w_dict = PyDict::new(py);
             w_dict.set_item("code", format!("{:?}", alert.code))?;
             w_dict.set_item("severity", format!("{:?}", alert.severity))?;
             w_dict.set_item("title", alert.title(locale))?;
@@ -394,7 +389,7 @@ impl RecordBatchWrapper {
             warnings_list.append(w_dict)?;
         }
 
-        let dict = PyDict::new_bound(py);
+        let dict = PyDict::new(py);
         dict.set_item("total_rows", report.total_rows)?;
         dict.set_item("locale", locale.code())?;
         dict.set_item("has_warnings", report.has_warnings())?;

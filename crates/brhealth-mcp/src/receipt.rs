@@ -2,7 +2,7 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! # Recibo de Auditoria 1-Clique (Zero-LLM, W3C PROV-O)
+//! # Recibo de cálculo
 //!
 //! Armazena em memória limitada (*bounded LRU/FIFO*) os resultados exatos calculados
 //! pelo motor Rust e renderiza uma página HTML5 autocontida em `GET /receipt/{id}` para
@@ -230,7 +230,7 @@ pub fn render_receipt_html(record: &ReceiptRecord) -> String {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BRHealth Verification Receipt — {id}</title>
+  <title>BRHealth Calculation Receipt — {id}</title>
   <style>
     body {{ font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 2rem 1rem; }}
     .card {{ max-width: 920px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 1.75rem; box-shadow: 0 2px 8px rgba(15,23,42,0.06); }}
@@ -246,9 +246,9 @@ pub fn render_receipt_html(record: &ReceiptRecord) -> String {
 </head>
 <body>
   <main class="card">
-    <span class="badge">BRHealth 1-Click Verification Receipt &bull; 100% Rust (Zero LLM)</span>
-    <h1>W3C PROV-O Cryptographic Audit Receipt</h1>
-    <p class="muted">Deterministic calculation verified directly by <code>brhealth-core</code>. Compare every number below bit-for-bit against any AI assistant output.</p>
+    <span class="badge">BRHealth &bull; calculated in Rust, no LLM</span>
+    <h1>Calculation Receipt</h1>
+    <p class="muted"><code>brhealth-core</code> computed the numbers below; compare them with what the assistant told you. This receipt covers <strong>the calculation only</strong>: the input values were supplied by the caller, and BRHealth did not check where they came from.</p>
 
     <section class="meta">
       <div><strong>Receipt ID:</strong><br/><code>{id}</code></div>
@@ -262,7 +262,7 @@ pub fn render_receipt_html(record: &ReceiptRecord) -> String {
     <h2>Plain-Language Summary ({lang})</h2>
     <p>{explanation}</p>
 
-    <h2>Verified Markdown Table</h2>
+    <h2>Calculated Table</h2>
     <pre>{table}</pre>
 
     <h2>Biostatistical Guardrails</h2>

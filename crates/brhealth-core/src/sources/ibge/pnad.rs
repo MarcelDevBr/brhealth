@@ -2,29 +2,136 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Adaptador SPI da Pesquisa Nacional por Amostra de Domicílios Contínua (PNAD Contínua - IBGE).
+//! Adaptador SPI da PNAD Contínua Trimestral (IBGE).
+//!
+//! Microdados em texto de largura fixa, um ZIP de cerca de 200 MB por trimestre.
 
 use std::sync::Arc;
 
-use arrow::array::{
-    ArrayRef, BooleanBuilder, Float64Builder, StringBuilder, UInt8Builder, UInt16Builder,
-};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMetadata,
 };
-use crate::sources::datasus::helpers::{
-    get_bool_value, get_float64_value, get_str_value, get_u8_value, get_u16_value,
+use crate::sources::tabular::{
+    BatchWriter, Cell, ZipEntry, check_year, for_each_line, read_remote, row_limit, run_blocking,
+    uf_filter,
 };
 
-/// Adaptador SPI para a PNAD Contínua do IBGE.
+/// Posições no arquivo, conforme `input_PNADC_trimestral.txt` do IBGE (início em zero).
+mod layout {
+    use std::ops::Range;
+
+    pub const YEAR: Range<usize> = 0..4;
+    pub const QUARTER: Range<usize> = 4..5;
+    pub const UF: Range<usize> = 5..7;
+    pub const UPA: Range<usize> = 11..20;
+    /// Número do domicílio (V1008) e painel (V1014).
+    pub const HOUSEHOLD: Range<usize> = 27..31;
+    pub const WEIGHT: Range<usize> = 49..64;
+    pub const ROLE: Range<usize> = 92..94;
+    pub const SEX: Range<usize> = 94..95;
+    /// Moradores, sem pensionistas, empregados domésticos e parentes destes (VD2003).
+    pub const MEMBERS: Range<usize> = 399..401;
+    pub const SCHOOLING: Range<usize> = 405..407;
+    /// Rendimento habitual de todos os trabalhos (VD4019).
+    pub const LABOR_INCOME: Range<usize> = 443..451;
+}
+
+/// Domicílio em leitura. Os moradores vêm em linhas seguidas.
+#[derive(Default)]
+struct Household {
+    id: String,
+    year: Option<f64>,
+    quarter: Option<f64>,
+    uf: String,
+    weight: Option<f64>,
+    members: Option<f64>,
+    head_sex: Option<&'static str>,
+    head_schooling: Option<f64>,
+    labor_income: f64,
+}
+
+fn text(line: &[u8], range: std::ops::Range<usize>) -> &str {
+    line.get(range)
+        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .unwrap_or_default()
+        .trim()
+}
+
+fn number(line: &[u8], range: std::ops::Range<usize>) -> Option<f64> {
+    text(line, range).parse().ok()
+}
+
+impl Household {
+    fn id_of(line: &[u8]) -> String {
+        format!(
+            "{}{}",
+            text(line, layout::UPA),
+            text(line, layout::HOUSEHOLD)
+        )
+    }
+
+    fn new(line: &[u8], id: String) -> Self {
+        Self {
+            id,
+            year: number(line, layout::YEAR),
+            quarter: number(line, layout::QUARTER),
+            uf: text(line, layout::UF).to_string(),
+            weight: number(line, layout::WEIGHT),
+            members: number(line, layout::MEMBERS),
+            ..Self::default()
+        }
+    }
+
+    fn add_person(&mut self, line: &[u8]) {
+        let role = text(line, layout::ROLE);
+        if role == "01" {
+            self.head_sex = match text(line, layout::SEX) {
+                "1" => Some("M"),
+                "2" => Some("F"),
+                _ => None,
+            };
+            self.head_schooling = number(line, layout::SCHOOLING);
+        }
+        // Pensionista, empregado doméstico e parente deste não compõem a renda do domicílio
+        if !matches!(role, "17" | "18" | "19") {
+            self.labor_income += number(line, layout::LABOR_INCOME).unwrap_or(0.0);
+        }
+    }
+
+    fn write(self, writer: &mut BatchWriter) -> Result<(), PortError> {
+        let per_capita = self
+            .members
+            .filter(|&members| members > 0.0)
+            .map(|members| self.labor_income / members);
+        writer.push([
+            self.id.into(),
+            self.year.into(),
+            self.quarter.into(),
+            self.uf.into(),
+            self.weight.into(),
+            self.head_sex.into(),
+            Cell::Null,
+            Cell::Null,
+            self.head_schooling.into(),
+            per_capita.into(),
+        ])
+    }
+}
+
+/// Adaptador SPI para os domicílios da PNAD Contínua Trimestral.
+///
+/// Cada linha é um domicílio, com sexo e anos de estudo da pessoa responsável. A edição trimestral
+/// só tem rendimento do trabalho: a renda domiciliar total e o plano de saúde não são coletados
+/// nela e ficam nulos. Estimativas exigem o peso amostral.
+///
+/// O mês escolhe o trimestre; sem mês, vêm todos os trimestres publicados do ano.
 #[derive(Debug, Default, Clone)]
 pub struct IbgePnadDataSource;
 
@@ -35,116 +142,62 @@ impl IbgePnadDataSource {
         Self
     }
 
-    /// Harmoniza o lote de microdados amostrais para o schema canônico da PNAD.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_socioeconomic_pnad_schema();
-
-        // 1. survey_id (UPA + V1008 + V1014 ou gerado)
-        let mut id_builder = StringBuilder::with_capacity(num_rows, num_rows * 16);
-        for i in 0..num_rows {
-            let id = get_str_value(raw_batch, "UPA", i)
-                .or_else(|| get_str_value(raw_batch, "ID_DOMICILIO", i))
-                .unwrap_or("");
-            if id.is_empty() {
-                id_builder.append_value(format!("PNAD_{i}"));
-            } else {
-                id_builder.append_value(id);
+    /// Trimestres pedidos: o do mês ou todos.
+    fn quarters(params: &DataQueryParams) -> std::ops::RangeInclusive<u8> {
+        match params.month {
+            Some(month) => {
+                let quarter = month.saturating_sub(1) / 3 + 1;
+                quarter..=quarter
             }
+            None => 1..=4,
         }
-        let id_col: ArrayRef = Arc::new(id_builder.finish());
+    }
 
-        // 2. survey_year (Ano)
-        let mut yr_builder = UInt16Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let yr = get_u16_value(raw_batch, "Ano", i)
-                .or_else(|| get_u16_value(raw_batch, "ANO", i))
-                .unwrap_or(2023);
-            yr_builder.append_value(yr);
-        }
-        let yr_col: ArrayRef = Arc::new(yr_builder.finish());
+    /// Procura o arquivo do trimestre na listagem da pasta. O nome termina na data da última
+    /// revisão, que muda quando o IBGE recalcula os pesos.
+    fn find_file(listing: &str, quarter: u8, year: u16) -> Option<&str> {
+        let start = format!("PNADC_{quarter:02}{year}");
+        listing
+            .split('"')
+            .filter(|name| name.starts_with(&start) && name.ends_with(".zip"))
+            .max()
+    }
 
-        // 3. survey_quarter (Trimestre)
-        let mut q_builder = UInt8Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let q = get_u8_value(raw_batch, "Trimestre", i)
-                .or_else(|| get_u8_value(raw_batch, "TRIMESTRE", i))
-                .unwrap_or(1);
-            q_builder.append_value(q);
-        }
-        let q_col: ArrayRef = Arc::new(q_builder.finish());
-
-        // 4. state_code (UF)
-        let mut uf_builder = StringBuilder::with_capacity(num_rows, num_rows * 2);
-        for i in 0..num_rows {
-            let uf = get_str_value(raw_batch, "UF", i).unwrap_or("35");
-            uf_builder.append_value(uf);
-        }
-        let uf_col: ArrayRef = Arc::new(uf_builder.finish());
-
-        // 5. sample_weight (V1028 ou PESO_AMOSTRAL)
-        let mut w_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let w = get_float64_value(raw_batch, "V1028", i)
-                .or_else(|| get_float64_value(raw_batch, "PESO_AMOSTRAL", i))
-                .unwrap_or(1.0);
-            w_builder.append_value(w);
-        }
-        let w_col: ArrayRef = Arc::new(w_builder.finish());
-
-        // 6. head_of_household_sex (V2007 ou SEXO_RESP)
-        let mut sex_builder = StringBuilder::with_capacity(num_rows, num_rows);
-        for i in 0..num_rows {
-            let s = get_str_value(raw_batch, "V2007", i)
-                .or_else(|| get_str_value(raw_batch, "SEXO_RESP", i))
-                .unwrap_or("M");
-            sex_builder.append_value(s);
-        }
-        let sex_col: ArrayRef = Arc::new(sex_builder.finish());
-
-        // 7. per_capita_household_income (VD5008 ou RENDA_PERCAPITA)
-        let mut inc_builder = Float64Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(inc) = get_float64_value(raw_batch, "VD5008", i)
-                .or_else(|| get_float64_value(raw_batch, "RENDA_PERCAPITA", i))
-            {
-                inc_builder.append_value(inc);
-            } else {
-                inc_builder.append_null();
+    fn decode(
+        reader: impl std::io::Read,
+        uf: Option<&str>,
+        limit: usize,
+        mut writer: BatchWriter,
+    ) -> Result<RecordBatch, PortError> {
+        let mut current: Option<Household> = None;
+        for_each_line(reader, |line| {
+            if line.len() < layout::LABOR_INCOME.start {
+                return Err(PortError::TabularDecodeError(
+                    "Linha curta demais para a PNAD Contínua".into(),
+                ));
             }
-        }
-        let inc_col: ArrayRef = Arc::new(inc_builder.finish());
-
-        // 8. has_private_health_insurance (V4001 ou PLANO_SAUDE)
-        let mut plan_builder = BooleanBuilder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            let has_plan = get_bool_value(raw_batch, "V4001", i)
-                .or_else(|| get_bool_value(raw_batch, "PLANO_SAUDE", i))
-                .unwrap_or(false);
-            plan_builder.append_value(has_plan);
-        }
-        let plan_col: ArrayRef = Arc::new(plan_builder.finish());
-
-        // 9. education_level_years (VD3005 ou ANOS_ESTUDO)
-        let mut edu_builder = UInt8Builder::with_capacity(num_rows);
-        for i in 0..num_rows {
-            if let Some(edu) = get_u8_value(raw_batch, "VD3005", i)
-                .or_else(|| get_u8_value(raw_batch, "ANOS_ESTUDO", i))
-            {
-                edu_builder.append_value(edu);
-            } else {
-                edu_builder.append_null();
+            if uf.is_some_and(|code| &line[layout::UF] != code.as_bytes()) {
+                return Ok(true);
             }
+            let id = Household::id_of(line);
+            if current.as_ref().is_none_or(|home| home.id != id) {
+                if let Some(done) = current.replace(Household::new(line, id)) {
+                    done.write(&mut writer)?;
+                }
+                if writer.rows() >= limit {
+                    current = None;
+                    return Ok(false);
+                }
+            }
+            if let Some(home) = &mut current {
+                home.add_person(line);
+            }
+            Ok(true)
+        })?;
+        if let Some(last) = current {
+            last.write(&mut writer)?;
         }
-        let edu_col: ArrayRef = Arc::new(edu_builder.finish());
-
-        RecordBatch::try_new(
-            target_schema,
-            vec![
-                id_col, yr_col, q_col, uf_col, w_col, sex_col, inc_col, plan_col, edu_col,
-            ],
-        )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
+        writer.finish()
     }
 }
 
@@ -171,15 +224,14 @@ impl HealthDataSourceSPI for IbgePnadDataSource {
     }
 
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let year = params.year;
-        let quarter = params
-            .month
-            .map(|m| (m.saturating_sub(1) / 3) + 1)
-            .unwrap_or(1);
-        let filename = format!("PNADC_{:04}_trimestre_{:02}.parquet", year, quarter);
-
+        check_year(
+            "A PNAD Contínua",
+            params,
+            &self.metadata().supported_years.collect::<Vec<_>>(),
+        )?;
         Ok(format!(
-            "https://ftp.ibge.gov.br/Trabalho_e_Rendimento/Pesquisa_Nacional_por_Amostra_de_Domicilios_continua/Trimestral/Microdados/{year}/{filename}"
+            "https://ftp.ibge.gov.br/Trabalho_e_Rendimento/Pesquisa_Nacional_por_Amostra_de_Domicilios_continua/Trimestral/Microdados/{}/",
+            params.year
         ))
     }
 
@@ -188,21 +240,105 @@ impl HealthDataSourceSPI for IbgePnadDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
+        let folder = self.resolve_locator(params)?;
+        let uf = uf_filter(params)?.map(|(_, code)| code);
+        let limit = row_limit(params)?;
+        let listing = context.transport.fetch_bytes(&folder).await?;
+        let listing = String::from_utf8_lossy(&listing);
 
-        let decoder = DbfDecoder::new();
-        let raw_batch = match decoder.decode_to_record_batch(&raw_bytes) {
-            Ok(b) => b,
-            Err(_) => RecordBatch::new_empty(self.target_schema()),
+        let mut batches = Vec::new();
+        let mut sources = Vec::new();
+        for quarter in Self::quarters(params) {
+            let Some(file) = Self::find_file(&listing, quarter, params.year) else {
+                continue;
+            };
+            let uri = format!("{folder}{file}");
+            let writer = BatchWriter::new(self.target_schema())?;
+            batches.push(
+                read_remote(context.transport.as_ref(), &uri, move |reader| {
+                    Self::decode(ZipEntry::open(reader)?, uf, limit, writer)
+                })
+                .await?,
+            );
+            sources.push(uri);
+        }
+        if batches.is_empty() {
+            return Err(PortError::ResourceNotFound(format!(
+                "O IBGE não publicou a PNAD Contínua do período pedido em {folder}"
+            )));
+        }
+        let schema = self.target_schema();
+        let joined = run_blocking(move || {
+            arrow::compute::concat_batches(&schema, &batches)
+                .map_err(|e| PortError::TransformationError(e.to_string()))
+        })
+        .await?;
+        Ok(vec![joined])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Linha com os campos usados nas posições oficiais.
+    fn person(home: &str, role: &str, sex: &str, income: &str) -> String {
+        let mut line = vec![b' '; 460];
+        for (range, value) in [
+            (layout::YEAR, "2023"),
+            (layout::QUARTER, "1"),
+            (layout::UF, "12"),
+            (layout::UPA, "120000001"),
+            (layout::HOUSEHOLD, home),
+            (layout::WEIGHT, "00000510.936007"),
+            (layout::ROLE, role),
+            (layout::SEX, sex),
+            (layout::MEMBERS, "02"),
+            (layout::SCHOOLING, "12"),
+            (layout::LABOR_INCOME, income),
+        ] {
+            line[range].copy_from_slice(value.as_bytes());
+        }
+        String::from_utf8(line).unwrap()
+    }
+
+    #[test]
+    fn test_groups_people_into_households() {
+        use arrow::array::AsArray;
+        use arrow::datatypes::Float64Type;
+
+        let text = [
+            person("0111", "01", "2", "00003000"),
+            person("0111", "02", "1", "00001000"),
+            person("0111", "18", "2", "00009999"),
+            person("0211", "01", "1", "        "),
+        ]
+        .join("\r\n");
+        let schema = IbgePnadDataSource::new().target_schema();
+        let decode = |uf, limit| {
+            let writer = BatchWriter::new(schema.clone()).unwrap();
+            IbgePnadDataSource::decode(text.as_bytes(), uf, limit, writer).unwrap()
         };
+        let batch = decode(None, usize::MAX);
+        assert_eq!(batch.num_rows(), 2);
+        let income = batch.column_by_name("per_capita_labor_income").unwrap();
+        let income = income.as_primitive::<Float64Type>();
+        // A empregada doméstica não entra: (3000 + 1000) / 2
+        assert_eq!((income.value(0), income.value(1)), (2000.0, 0.0));
+        let sex = batch.column_by_name("head_of_household_sex").unwrap();
+        assert_eq!(sex.as_string::<i32>().value(0), "F");
+        assert_eq!(decode(Some("11"), usize::MAX).num_rows(), 0);
+        assert_eq!(decode(None, 1).num_rows(), 1);
+    }
 
-        let harmonized = if raw_batch.num_rows() > 0 {
-            self.harmonize_batch(&raw_batch)?
-        } else {
-            raw_batch
-        };
-
-        Ok(vec![harmonized])
+    #[test]
+    fn test_find_latest_revision() {
+        let listing =
+            r#"<a href="PNADC_012023_20240101.zip"> <a href="PNADC_012023_20250815.zip">"#;
+        assert_eq!(
+            IbgePnadDataSource::find_file(listing, 1, 2023),
+            Some("PNADC_012023_20250815.zip")
+        );
+        assert_eq!(IbgePnadDataSource::find_file(listing, 2, 2023), None);
     }
 }

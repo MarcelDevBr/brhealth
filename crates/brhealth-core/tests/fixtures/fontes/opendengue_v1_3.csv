@@ -1,0 +1,4 @@
+"adm_0_name","adm_1_name","adm_2_name","full_name","ISO_A0","FAO_GAUL_code","RNE_iso_code","IBGE_code","calendar_start_date","calendar_end_date","Year","dengue_total","case_definition_standardised","S_res","T_res","UUID"
+"BRAZIL",NA,NA,"BRAZIL","BRA",37,"BRA",NA,"2016-01-03","2016-01-09",2016,72350,"Total","Admin0","Week","WHOPAHO-ALL-20142022-W01-01"
+"BRAZIL",NA,NA,"BRAZIL","BRA",37,"BRA",NA,"2016-01-10","2016-01-16",2016,79969,"Total","Admin0","Week","WHOPAHO-ALL-20142022-W01-02"
+"MEXICO",NA,NA,"MEXICO","MEX",1006344,"MEX",NA,"2015-01-04","2015-01-10",2015,540,"Total","Admin0","Week","WHOPAHO-ALL-20142022-W01-01"

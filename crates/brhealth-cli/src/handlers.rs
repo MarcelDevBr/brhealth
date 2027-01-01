@@ -4,16 +4,15 @@
 
 //! Handlers de execução para cada subcomando da CLI do BRHealth.
 
-use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::analytics::csap::{
     classify_cid10, compute_csap_metrics, compute_primary_care_roi,
 };
 use brhealth_core::domain::analytics::mortality::{compute_apvp, compute_apvp_rate};
-use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::spatial::s2::{coord_to_s2_cell, s2_cell_to_coord};
 use brhealth_core::domain::transforms::ibge::{calculate_ibge_dv, harmonize_ibge_code};
@@ -21,17 +20,20 @@ use brhealth_core::domain::transforms::ontology::MedicalOntologyHarmonizer;
 use brhealth_core::sources::{create_pack_brasil, create_pack_global};
 
 use crate::cli::Commands;
+use crate::status::handle_status;
 
 struct FetchRequest {
     source: String,
     uf: Option<String>,
     year: u16,
     month: Option<u8>,
+    filters: Vec<(String, String)>,
     harmonize_ibge: bool,
     h3_resolution: Option<u8>,
     enrich_csap: bool,
     cache_dir: Option<PathBuf>,
     persist_cache: bool,
+    max_cache_days: Option<u32>,
     out_parquet: Option<PathBuf>,
 }
 
@@ -40,6 +42,15 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
     match command {
         Commands::Version => handle_version(),
         Commands::Sources => handle_sources(),
+        Commands::Status {
+            source,
+            timeout,
+            json,
+        } => {
+            if !handle_status(source, timeout, json).await? {
+                std::process::exit(1);
+            }
+        }
         Commands::Dv { code } => handle_dv(code)?,
         Commands::Csap { cid } => handle_csap(cid),
         Commands::Roi {
@@ -52,11 +63,13 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
             uf,
             year,
             month,
+            filters,
             harmonize_ibge,
             h3_resolution,
             enrich_csap,
             cache_dir,
             persist_cache,
+            max_cache_days,
             out_parquet,
         } => {
             handle_fetch(FetchRequest {
@@ -64,11 +77,13 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
                 uf,
                 year,
                 month,
+                filters,
                 harmonize_ibge,
                 h3_resolution,
                 enrich_csap,
                 cache_dir,
                 persist_cache,
+                max_cache_days,
                 out_parquet,
             })
             .await?
@@ -80,7 +95,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
         } => handle_apvp(ages, cutoff, population),
         Commands::S2 { lat, lon, level } => handle_s2(lat, lon, level)?,
         Commands::Cid9 { code } => handle_cid9(code),
-        Commands::CleanCache { cargo } => handle_clean_cache(cargo),
+        Commands::CleanCache { cargo } => handle_clean_cache(cargo)?,
         Commands::CheckEnv => handle_check_env(),
         Commands::Mcp { stdio, http } => handle_mcp(stdio, http).await?,
     }
@@ -303,7 +318,7 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         jurisdiction_code: req.uf,
         year: req.year,
         month: req.month,
-        extra_filters: HashMap::new(),
+        extra_filters: req.filters.into_iter().collect(),
         as_of_snapshot: None,
     };
 
@@ -314,6 +329,7 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         enrich_csap: req.enrich_csap,
         reference_population: None,
         persist_to_cache: req.persist_cache,
+        max_cache_days: req.max_cache_days,
         cache_base_path: Some(resolved_cache_path),
         custom_steps: Vec::new(),
     };
@@ -416,13 +432,23 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         "  ├─ Timestamp UTC:     {}",
         result.manifest.execution_metadata.timestamp_utc
     );
+    println!("  ├─ Situação do dado:  {}", result.data_freshness);
     for src in &result.manifest.sources {
         println!(
             "  ├─ Fonte Oficial:     {} ({})",
             src.source_name, src.scope
         );
         println!("  │   URI:              {}", src.uri);
-        println!("  │   SHA-256 Bruto:    {}", src.sha256_raw_payload);
+        println!(
+            "  │   SHA-256 Bruto:    {}",
+            src.sha256_raw_payload
+                .as_deref()
+                .unwrap_or("não calculado (só o começo do arquivo foi lido)")
+        );
+        println!(
+            "  │   Baixado em:       {}",
+            src.retrieved_at.format("%Y-%m-%d %H:%M UTC")
+        );
     }
     println!(
         "  └─ Etapas Auditadas:  {} etapas registradas no manifesto",
@@ -513,35 +539,11 @@ fn handle_cid9(code: String) {
     }
 }
 
-fn handle_clean_cache(cargo: bool) {
-    println!("=== BRHealth - Limpeza Multiplataforma de Caches ===");
-    let home_cache = brhealth_core::default_cache_dir();
-    println!("Diretório persistente na HOME: {}", home_cache.display());
-    let targets = [
-        home_cache,
-        PathBuf::from(".brhealth_cache"),
-        PathBuf::from("data/cache"),
-        PathBuf::from("target/hive_cache"),
-        PathBuf::from("cache"),
-        // Resquícios legados em pastas temporárias
-        std::env::temp_dir().join("brhealth_cache"),
-        std::env::temp_dir().join("brhealth_ffi_cache"),
-        std::env::temp_dir().join("brhealth"),
-    ];
-
-    let mut removed = 0;
-    for path in &targets {
-        if path.exists() {
-            let res = if path.is_dir() {
-                std::fs::remove_dir_all(path)
-            } else {
-                std::fs::remove_file(path)
-            };
-            if res.is_ok() {
-                println!("✓ Removido: {:?}", path);
-                removed += 1;
-            }
-        }
+fn handle_clean_cache(cargo: bool) -> Result<(), Box<dyn std::error::Error>> {
+    println!("Cache: {}", brhealth_core::default_cache_dir().display());
+    match BRHealthApplicationService::standard_in_memory()?.clear_cache(None)? {
+        0 => println!("Nenhum dado do BRHealth no cache."),
+        count => println!("✓ {count} base(s) removida(s)."),
     }
 
     if cargo {
@@ -557,11 +559,7 @@ fn handle_clean_cache(cargo: bool) {
             Err(err) => eprintln!("Erro ao executar 'cargo clean': {}", err),
         }
     }
-
-    println!(
-        "Limpeza concluída com sucesso ({} alvos removidos).",
-        removed
-    );
+    Ok(())
 }
 
 fn handle_check_env() {
