@@ -12,8 +12,8 @@ use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
 use super::helpers::{
-    build_date32_opt_col, build_ibge_opt_col, build_null_col, build_str_opt_col, decode_sinan_age,
-    get_str_value, get_u32_value,
+    build_date32_opt_col, build_ibge_opt_col, build_null_col, build_sex_col, build_str_opt_col,
+    decode_sinan_age, fetch_final_or_preliminary, get_str_value, get_u32_value, require_columns,
 };
 use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
@@ -68,6 +68,11 @@ impl SinanDataSource {
 
     /// Harmoniza o `RecordBatch` extraído do DBF bruto para o schema canônico de agravos.
     pub fn harmonize_batch(&self, raw: &RecordBatch) -> Result<RecordBatch, PortError> {
+        require_columns(
+            raw,
+            "SINAN",
+            &["ID_AGRAVO", "DT_NOTIFIC", "ID_MUNICIP", "CS_SEXO"],
+        )?;
         let n = raw.num_rows();
         let age: ArrayRef =
             Arc::new(UInt16Array::from_iter((0..n).map(
@@ -88,7 +93,7 @@ impl SinanDataSource {
                 build_ibge_opt_col(raw, "ID_MUNICIP", n),
                 build_null_col(&DataType::UInt64, n),
                 age,
-                build_str_opt_col(raw, "CS_SEXO", 1, n),
+                build_sex_col(raw, "CS_SEXO", n),
                 build_str_opt_col(raw, "CRITERIO", 1, n),
                 build_str_opt_col(raw, "CLASSI_FIN", 2, n),
                 build_str_opt_col(raw, "EVOLUCAO", 1, n),
@@ -146,21 +151,12 @@ impl HealthDataSourceSPI for SinanDataSource {
         };
         let uf_filter = uf.as_ref().map(|values| ("SG_UF_NOT", values.as_slice()));
 
-        let final_uri = self.resolve_locator(params)?;
-        let (uri, bytes) = match context.transport.fetch_bytes(&final_uri).await {
-            Ok(bytes) => (final_uri, bytes),
-            Err(final_err) => {
-                let prelim_uri = Self::locator(params, "PRELIM");
-                match context.transport.fetch_bytes(&prelim_uri).await {
-                    Ok(bytes) => (prelim_uri, bytes),
-                    Err(prelim_err) => {
-                        return Err(PortError::TransportError(format!(
-                            "SINAN: agravo ou ano indisponível. Dado final: {final_err}. Dado preliminar: {prelim_err}"
-                        )));
-                    }
-                }
-            }
-        };
+        let (uri, bytes) = fetch_final_or_preliminary(
+            context,
+            self.resolve_locator(params)?,
+            Self::locator(params, "PRELIM"),
+        )
+        .await?;
 
         let dbf = context.decompressor.decompress(&bytes)?;
         let raw = DbfDecoder::new().decode_columns(&dbf, &COLUMNS, uf_filter)?;

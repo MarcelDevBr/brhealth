@@ -11,12 +11,12 @@ impl CanonicalSchemas {
     /// Schema Canônico para Estatísticas Vitais de Mortalidade (SIM, CDC Wonder, WHO)
     pub fn canonical_mortality_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("record_id", DataType::Utf8, false),
+            Field::new("record_id", DataType::Utf8, true),
             Field::new("country_iso3", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new("event_date", DataType::Date32, true),
-            Field::new("underlying_cause_icd10", DataType::Utf8, false),
+            Field::new("underlying_cause_icd10", DataType::Utf8, true),
             Field::new("underlying_cause_icd11", DataType::Utf8, true),
             Field::new("age_years", DataType::UInt16, true),
             Field::new("sex", DataType::Utf8, true),
@@ -28,28 +28,28 @@ impl CanonicalSchemas {
     /// Schema Canônico para Morbidade Hospitalar (SIHSUS RD/AIH)
     pub fn canonical_hospital_morbidity_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("record_id", DataType::Utf8, false),
-            Field::new("municipality_residence", DataType::Utf8, false),
-            Field::new("municipality_hospital", DataType::Utf8, false),
+            Field::new("record_id", DataType::Utf8, true),
+            Field::new("municipality_residence", DataType::Utf8, true),
+            Field::new("municipality_hospital", DataType::Utf8, true),
             Field::new("admission_date", DataType::Date32, true),
             Field::new("discharge_date", DataType::Date32, true),
-            Field::new("length_of_stay_days", DataType::UInt16, false),
-            Field::new("main_diagnosis_icd10", DataType::Utf8, false),
+            Field::new("length_of_stay_days", DataType::UInt16, true),
+            Field::new("main_diagnosis_icd10", DataType::Utf8, true),
             Field::new("secondary_diagnosis_icd10", DataType::Utf8, true),
-            Field::new("procedure_sigtap", DataType::Utf8, false),
-            Field::new("total_paid_amount", DataType::Float64, false),
-            Field::new("icu_days", DataType::UInt16, false),
+            Field::new("procedure_sigtap", DataType::Utf8, true),
+            Field::new("total_paid_amount", DataType::Float64, true),
+            Field::new("icu_days", DataType::UInt16, true),
             Field::new("death_outcome", DataType::Boolean, true),
-            Field::new("is_csap", DataType::Boolean, false),
+            Field::new("is_csap", DataType::Boolean, true),
         ]))
     }
 
     /// Schema Canônico para Estatísticas Vitais de Nascidos Vivos (SINASC)
     pub fn canonical_birth_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("record_id", DataType::Utf8, false),
+            Field::new("record_id", DataType::Utf8, true),
             Field::new("country_iso3", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
             Field::new("birth_date", DataType::Date32, true),
             Field::new("birth_weight_grams", DataType::UInt16, true),
@@ -106,15 +106,15 @@ impl CanonicalSchemas {
     /// Schema Canônico para Produção Ambulatorial do SUS (SIASUS BPA/APAC)
     pub fn canonical_ambulatory_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("record_id", DataType::Utf8, false),
-            Field::new("patient_municipality", DataType::Utf8, false),
-            Field::new("facility_cnes", DataType::Utf8, false),
-            Field::new("facility_municipality", DataType::Utf8, false),
-            Field::new("procedure_sigtap", DataType::Utf8, false),
+            Field::new("record_id", DataType::Utf8, true),
+            Field::new("patient_municipality", DataType::Utf8, true),
+            Field::new("facility_cnes", DataType::Utf8, true),
+            Field::new("facility_municipality", DataType::Utf8, true),
+            Field::new("procedure_sigtap", DataType::Utf8, true),
             Field::new("service_date", DataType::Date32, true),
             Field::new("main_diagnosis_icd10", DataType::Utf8, true),
-            Field::new("quantity_produced", DataType::UInt32, false),
-            Field::new("total_paid_amount", DataType::Float64, false),
+            Field::new("quantity_produced", DataType::UInt32, true),
+            Field::new("total_paid_amount", DataType::Float64, true),
             Field::new("patient_sex", DataType::Utf8, true),
             Field::new("patient_age_years", DataType::UInt16, true),
         ]))
@@ -123,18 +123,18 @@ impl CanonicalSchemas {
     /// Schema Canônico para Estabelecimentos de Saúde e Infraestrutura (CNES)
     pub fn canonical_health_facility_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![
-            Field::new("cnes_id", DataType::Utf8, false),
-            Field::new("facility_name", DataType::Utf8, false),
-            Field::new("jurisdiction_code", DataType::Utf8, false),
+            Field::new("cnes_id", DataType::Utf8, true),
+            Field::new("facility_name", DataType::Utf8, true),
+            Field::new("jurisdiction_code", DataType::Utf8, true),
             Field::new("h3_index_res8", DataType::UInt64, true),
-            Field::new("management_type", DataType::Utf8, false),
-            Field::new("facility_type_code", DataType::Utf8, false),
-            Field::new("has_emergency_care", DataType::Boolean, false),
-            Field::new("total_surgical_beds", DataType::UInt16, false),
-            Field::new("total_clinical_beds", DataType::UInt16, false),
-            Field::new("total_icu_beds_sus", DataType::UInt16, false),
-            Field::new("total_icu_beds_non_sus", DataType::UInt16, false),
-            Field::new("competence_year_month", DataType::Utf8, false),
+            Field::new("management_type", DataType::Utf8, true),
+            Field::new("facility_type_code", DataType::Utf8, true),
+            Field::new("has_emergency_care", DataType::Boolean, true),
+            Field::new("total_surgical_beds", DataType::UInt16, true),
+            Field::new("total_clinical_beds", DataType::UInt16, true),
+            Field::new("total_icu_beds_sus", DataType::UInt16, true),
+            Field::new("total_icu_beds_non_sus", DataType::UInt16, true),
+            Field::new("competence_year_month", DataType::Utf8, true),
         ]))
     }
 
@@ -434,7 +434,7 @@ impl CanonicalSchemas {
         Arc::new(Schema::new(vec![
             Field::new("municipality_code", DataType::Utf8, false),
             Field::new("state_uf", DataType::Utf8, true),
-            Field::new("competence_year_month", DataType::Utf8, false),
+            Field::new("competence_year_month", DataType::Utf8, true),
             Field::new("esf_teams_count", DataType::UInt32, true),
             Field::new("eab_teams_count", DataType::UInt32, true),
             Field::new("population_covered_esf", DataType::UInt32, true),
@@ -502,36 +502,4 @@ pub mod canonical_columns {
     pub const QUANTITY_PRODUCED: &str = "quantity_produced";
     pub const PATIENT_SEX: &str = "patient_sex";
     pub const PATIENT_AGE_YEARS: &str = "patient_age_years";
-}
-
-/// Valores sentinela e padrões canônicos para dados faltantes ou harmonizados.
-pub mod default_values {
-    /// Código IBGE nulo ou desconhecido padronizado para 7 dígitos ("0000000").
-    pub const DEFAULT_IBGE_MUNICIPALITY: &str = "0000000";
-    /// Procedimento SIGTAP não informado ("0000000000").
-    pub const DEFAULT_PROCEDURE_SIGTAP: &str = "0000000000";
-    /// Código de CNES não informado ("0000000").
-    pub const DEFAULT_CNES: &str = "0000000";
-    /// Competência padrão no formato YYYYMM ("202401").
-    pub const DEFAULT_COMPETENCE: &str = "202401";
-    /// Sexo biológico indeterminado ou não informado ("U").
-    pub const DEFAULT_SEX_UNKNOWN: &str = "U";
-    /// Prefixo de identificador de óbito ("SIM").
-    pub const PREFIX_SIM: &str = "SIM";
-    /// Prefixo de identificador de nascimento ("SINASC").
-    pub const PREFIX_SINASC: &str = "SINASC";
-    /// Prefixo de internação hospitalar ("AIH").
-    pub const PREFIX_AIH: &str = "AIH";
-    /// Prefixo de agravo de notificação ("SINAN").
-    pub const PREFIX_SINAN: &str = "SINAN";
-    /// Prefixo de atendimento ambulatorial ("AMB").
-    pub const PREFIX_AMB: &str = "AMB";
-    /// Prefixo de vacinação ("VAC").
-    pub const PREFIX_VAC: &str = "VAC";
-    /// Prefixo de rastreamento de câncer ("EXAM").
-    pub const PREFIX_EXAM: &str = "EXAM";
-    /// Prefixo de vigilância nutricional ("NUTRI").
-    pub const PREFIX_NUTRI: &str = "NUTRI";
-    /// Prefixo de compra pública farmacêutica ("BUY").
-    pub const PREFIX_BUY: &str = "BUY";
 }

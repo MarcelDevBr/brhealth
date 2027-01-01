@@ -13,7 +13,8 @@ use std::sync::Arc;
 use arrow::record_batch::RecordBatch;
 use arrow::util::display::array_value_to_string;
 use brhealth_core::decoders::dbc::DbcDecompressor;
-use brhealth_core::domain::ports::outbound::PortError;
+use brhealth_core::decoders::dbf::DbfDecoder;
+use brhealth_core::domain::ports::outbound::{DecompressorPort, PortError};
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
@@ -529,4 +530,241 @@ async fn test_source_global_ihme_gbd_exported_file() {
         assert_eq!(row(&batch, 1, columns), "Brazil||780.25");
     }
     assert_rejects_garbage(&source, &params).await;
+}
+
+/// Total, contagem de verdadeiros e de nulos de uma coluna.
+fn column_sum(batch: &RecordBatch, name: &str) -> f64 {
+    let column = batch.column_by_name(name).expect(name);
+    (0..batch.num_rows())
+        .filter_map(|i| {
+            array_value_to_string(column, i)
+                .unwrap()
+                .parse::<f64>()
+                .ok()
+        })
+        .sum()
+}
+
+fn count(batch: &RecordBatch, name: &str, value: &str) -> usize {
+    let column = batch.column_by_name(name).expect(name);
+    (0..batch.num_rows())
+        .filter(|i| array_value_to_string(column, *i).unwrap() == value)
+        .count()
+}
+
+fn dbf(bytes: &[u8]) -> RecordBatch {
+    DbfDecoder::new().decode_to_record_batch(bytes).unwrap()
+}
+
+// Os valores esperados do SIM, SINASC, SIH, SIA e CNES foram somados nos arquivos originais por
+// um leitor independente, escrito em Python a partir da especificação do formato.
+
+#[tokio::test]
+async fn test_source_sim() {
+    let source = SimDataSource::new();
+    let params = query(2022, Some("12"), &[]);
+    let payload = include_bytes!("fixtures/doac2022.dbc").to_vec();
+    let batch = fetch(&source, &params, payload, &[]).await.unwrap();
+    assert_eq!(batch.num_rows(), 4159);
+    // 10 idades ignoradas (999) e uma de 131 anos, acima do limite aceito
+    assert_eq!(column_sum(&batch, "age_years"), 246_794.0 - 131.0);
+    assert_eq!(count(&batch, "age_years", ""), 11);
+    assert_eq!(count(&batch, "sex", "M"), 2432);
+    assert_eq!(count(&batch, "sex", ""), 5);
+    assert_eq!(count(&batch, "maternal_death", "true"), 5);
+    assert_eq!(count(&batch, "jurisdiction_code", "1200000"), 13); // município ignorado
+    assert_rejects_garbage(&source, &params).await;
+}
+
+#[tokio::test]
+async fn test_vital_statistics_fall_back_to_preliminary_only_when_final_is_missing() {
+    let source = SimDataSource::new();
+    let params = query(2026, Some("AC"), &[]);
+    let transport = Arc::new(MockTransport::new());
+    let context = SourceExecutionContext {
+        transport: transport.clone(),
+        decompressor: Arc::new(DbcDecompressor::new().unwrap()),
+        cache: Arc::new(MemoryCache::new()),
+        state: Arc::new(MemorySyncState::new()),
+    };
+    transport.register_response(
+        "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/PRELIM/DORES/DOAC2026.dbc",
+        include_bytes!("fixtures/doac2022.dbc").to_vec(),
+    );
+    assert!(source.fetch_and_decode(&params, &context).await.is_ok());
+    // Dado final corrompido é erro: o preliminar não pode substituí-lo
+    transport.register_response(&source.resolve_locator(&params).unwrap(), vec![0; 64]);
+    assert!(source.fetch_and_decode(&params, &context).await.is_err());
+
+    let too_old = query(1995, Some("AC"), &[]);
+    assert!(source.fetch_and_decode(&too_old, &context).await.is_err());
+}
+
+#[test]
+fn test_source_sinasc() {
+    let batch = SinascDataSource::new()
+        .harmonize_batch(&dbf(excerpt!("sinasc_ac_2022.dbf")))
+        .unwrap();
+    assert_eq!(batch.num_rows(), 150);
+    assert_eq!(
+        row(&batch, 0, "record_id jurisdiction_code birth_date"),
+        "12638|1200013|2022-01-05"
+    );
+    assert_eq!(column_sum(&batch, "birth_weight_grams"), 478_635.0);
+    assert_eq!(count(&batch, "sex", "F"), 77);
+    assert_eq!(count(&batch, "delivery_type", "Cesáreo"), 76);
+    assert_eq!(count(&batch, "congenital_anomaly", "true"), 1);
+    assert_eq!(count(&batch, "congenital_anomaly", "false"), 70);
+    assert_eq!(count(&batch, "congenital_anomaly", ""), 79); // ignorado ou em branco
+    assert_eq!(count(&batch, "apgar_1min", ""), 9);
+    assert_eq!(count(&batch, "gestational_weeks", ""), 2);
+}
+
+fn sih_uri(month: u8) -> String {
+    format!("ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDAC22{month:02}.dbc")
+}
+
+#[tokio::test]
+async fn test_source_sih() {
+    let source = SihDataSource::new();
+    let january = include_bytes!("fixtures/RDAC2201.dbc").as_slice();
+    let params = DataQueryParams {
+        month: Some(1),
+        ..query(2022, Some("AC"), &[])
+    };
+    let batch = fetch(&source, &params, january.to_vec(), &[])
+        .await
+        .unwrap();
+    assert_eq!(batch.num_rows(), 3977);
+    assert!((column_sum(&batch, "total_paid_amount") - 3_547_361.84).abs() < 0.01);
+    assert_eq!(column_sum(&batch, "length_of_stay_days"), 20_411.0);
+    assert_eq!(column_sum(&batch, "icu_days"), 1_613.0);
+    assert_eq!(count(&batch, "death_outcome", "true"), 210);
+    // DIAG_SECUN vem zerado desde 2014; o diagnóstico está em DIAGSEC1
+    assert_eq!(count(&batch, "secondary_diagnosis_icd10", ""), 3977 - 358);
+
+    // Sem mês, lê o ano: aqui há duas competências publicadas
+    let year = query(2022, Some("AC"), &[]);
+    let (february, march) = (sih_uri(2), sih_uri(3));
+    let batch = fetch(&source, &year, january.to_vec(), &[(&february, january)])
+        .await
+        .unwrap();
+    assert_eq!(batch.num_rows(), 2 * 3977);
+    // Falta fevereiro, mas há março: o ano não pode parecer completo
+    let gap = fetch(&source, &year, january.to_vec(), &[(&march, january)]).await;
+    assert!(gap.is_err());
+
+    assert!(source.resolve_locator(&query(2022, None, &[])).is_err());
+    let old = source
+        .resolve_locator(&query(2000, Some("AC"), &[]))
+        .unwrap();
+    assert!(old.ends_with("/199201_200712/Dados/RDAC0001.dbc"), "{old}");
+    assert_rejects_garbage(&source, &params).await;
+}
+
+#[tokio::test]
+async fn test_source_siasus() {
+    let source = SiasusDataSource::new();
+    let batch = source
+        .harmonize_batch(&dbf(excerpt!("sia_ac_2022_01.dbf")))
+        .unwrap();
+    assert_eq!(batch.num_rows(), 300);
+    assert_eq!(column_sum(&batch, "quantity_produced"), 2_704.0);
+    assert!((column_sum(&batch, "total_paid_amount") - 23_782.23).abs() < 0.01);
+    assert_eq!(column_sum(&batch, "patient_age_years"), 11_065.0);
+    assert_eq!(count(&batch, "patient_age_years", ""), 16); // idade não exigida ou inexistente
+    assert_eq!(count(&batch, "patient_sex", ""), 107);
+    assert_eq!(count(&batch, "patient_municipality", ""), 107); // 999999
+    assert_eq!(count(&batch, "main_diagnosis_icd10", ""), 300 - 37);
+    assert_eq!(count(&batch, "record_id", ""), 300); // o SIA não identifica o registro
+
+    let error = source
+        .resolve_locator(&query(2022, Some("AC"), &[]))
+        .unwrap_err();
+    assert!(error.to_string().contains("mês"), "{error}");
+}
+
+/// Entrega o conteúdo como está, para testar com trechos já em `.dbf`.
+struct AlreadyDecompressed;
+
+impl DecompressorPort for AlreadyDecompressed {
+    fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, PortError> {
+        Ok(input.to_vec())
+    }
+}
+
+#[tokio::test]
+async fn test_siasus_reads_every_part_of_a_split_month() {
+    let source = SiasusDataSource::new();
+    let params = DataQueryParams {
+        month: Some(1),
+        ..query(2022, Some("SP"), &[])
+    };
+    let whole = source.resolve_locator(&params).unwrap();
+    let transport = Arc::new(MockTransport::new());
+    let context = SourceExecutionContext {
+        transport: transport.clone(),
+        decompressor: Arc::new(AlreadyDecompressed),
+        cache: Arc::new(MemoryCache::new()),
+        state: Arc::new(MemorySyncState::new()),
+    };
+    assert!(source.fetch_and_decode(&params, &context).await.is_err());
+    for part in ["a", "b"] {
+        transport.register_response(
+            &whole.replace(".dbc", &format!("{part}.dbc")),
+            excerpt!("sia_ac_2022_01.dbf").to_vec(),
+        );
+    }
+    let batches = source.fetch_and_decode(&params, &context).await.unwrap();
+    assert_eq!(batches[0].num_rows(), 600);
+}
+
+#[test]
+fn test_changed_layout_is_an_error() {
+    let other_table = dbf(excerpt!("cnes_lt_ac_2022_01.dbf"));
+    assert!(SimDataSource::new().harmonize_batch(&other_table).is_err());
+    assert!(
+        SinascDataSource::new()
+            .harmonize_batch(&other_table)
+            .is_err()
+    );
+    assert!(SihDataSource::new().harmonize_batch(&other_table).is_err());
+    assert!(
+        SiasusDataSource::new()
+            .harmonize_batch(&other_table)
+            .is_err()
+    );
+    assert!(
+        SinanDataSource::new()
+            .harmonize_batch(&other_table)
+            .is_err()
+    );
+    assert!(
+        CnesDataSource::new()
+            .harmonize_batch(&other_table, None)
+            .is_err()
+    );
+}
+
+#[test]
+fn test_source_cnes() {
+    let source = CnesDataSource::new();
+    let facilities = dbf(excerpt!("cnes_st_ac_2022_01.dbf"));
+    let beds = dbf(excerpt!("cnes_lt_ac_2022_01.dbf"));
+    let batch = source.harmonize_batch(&facilities, Some(&beds)).unwrap();
+    assert_eq!(batch.num_rows(), 1150);
+    assert_eq!(column_sum(&batch, "total_surgical_beds"), 349.0);
+    assert_eq!(column_sum(&batch, "total_clinical_beds"), 600.0);
+    assert_eq!(column_sum(&batch, "total_icu_beds_sus"), 109.0);
+    assert_eq!(column_sum(&batch, "total_icu_beds_non_sus"), 61.0);
+    assert_eq!(count(&batch, "has_emergency_care", "true"), 68);
+    assert_eq!(count(&batch, "competence_year_month", "202201"), 1150);
+
+    let without_beds = source.harmonize_batch(&facilities, None).unwrap();
+    assert_eq!(count(&without_beds, "total_icu_beds_sus", ""), 1150);
+
+    let error = source
+        .resolve_locator(&query(2022, Some("AC"), &[]))
+        .unwrap_err();
+    assert!(error.to_string().contains("mês"), "{error}");
 }

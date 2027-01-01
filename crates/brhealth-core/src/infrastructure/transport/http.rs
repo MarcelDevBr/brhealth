@@ -86,6 +86,9 @@ impl AsyncHttpTransport {
             PortError::TransportError(format!("Falha na requisição HTTP para '{uri}': {e}"))
         })?;
         let status = response.status();
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Err(PortError::ResourceNotFound(uri.to_string()));
+        }
         if !status.is_success() {
             return Err(PortError::TransportError(format!(
                 "Servidor HTTP retornou status {status} para '{uri}'"
@@ -108,6 +111,9 @@ impl AsyncHttpTransport {
         let mut attempt = 0;
         loop {
             match self.request(uri, offset).await {
+                Err(PortError::ResourceNotFound(missing)) => {
+                    return Err(PortError::ResourceNotFound(missing));
+                }
                 Err(_) if attempt < self.config.max_retries => {
                     attempt += 1;
                     tokio::time::sleep(Duration::from_millis(100 * (1 << attempt))).await;

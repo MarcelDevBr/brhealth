@@ -4,19 +4,21 @@
 
 //! Funções utilitárias seguras para extração colunar dos microdados DATASUS.
 
-use arrow::array::{
-    Array, ArrayRef, BooleanArray, Date32Array, Float32Array, Float64Array, Float64Builder,
-    Int32Array, Int64Array, StringArray, StringBuilder, UInt8Array, UInt8Builder, UInt16Array,
-    UInt16Builder, UInt32Array, UInt32Builder, new_null_array,
-};
-use arrow::datatypes::DataType;
-use arrow::record_batch::RecordBatch;
-use chrono::{Datelike, NaiveDate, TimeDelta};
 use std::sync::Arc;
 
+use arrow::array::{
+    Array, ArrayRef, BooleanArray, Date32Array, Float32Array, Float64Array, Int32Array, Int64Array,
+    StringArray, StringBuilder, UInt8Array, UInt16Array, UInt32Array, new_null_array,
+};
+use arrow::datatypes::{DataType, Schema};
+use arrow::record_batch::RecordBatch;
+use chrono::{Datelike, NaiveDate, TimeDelta};
+
+use crate::decoders::dbf::DbfDecoder;
 use crate::domain::analytics::csap::is_csap;
-use crate::domain::schema::default_values::DEFAULT_IBGE_MUNICIPALITY;
-use crate::domain::transforms::ibge::{harmonize_ibge_code, harmonize_ibge_code_to_buf};
+use crate::domain::ports::outbound::PortError;
+use crate::domain::source_spi::{DataQueryParams, SourceExecutionContext, SourceMetadata};
+use crate::domain::transforms::ibge::{harmonize_ibge_code, resolve_uf};
 
 #[inline]
 fn get_typed_col<'a, T: 'static>(batch: &'a RecordBatch, col_name: &str) -> Option<&'a T> {
@@ -199,57 +201,27 @@ pub fn build_constant_str_col(val: &str, len: usize) -> ArrayRef {
     Arc::new(StringArray::from_iter_values(std::iter::repeat_n(val, len)))
 }
 
-/// Constrói a coluna canônica de identificador de registro (`record_id`).
-pub fn build_record_id_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    prefix: &str,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(num_rows, num_rows * 12);
-    let str_col = get_typed_col::<StringArray>(batch, col_name);
-    for i in 0..num_rows {
-        if let Some(col) = str_col
-            && col.is_valid(i)
-        {
-            let id = col.value(i).trim();
-            if !id.is_empty() {
-                builder.append_value(id);
-                continue;
-            }
-        }
-        builder.append_value(format!("{prefix}_{i}"));
-    }
-    Arc::new(builder.finish())
-}
-
-/// Constrói a coluna canônica de município harmonizado para 7 dígitos do IBGE sem alocações em heap.
-pub fn build_harmonized_ibge_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(num_rows, num_rows * 7);
-    let str_col = get_typed_col::<StringArray>(batch, col_name);
-    for i in 0..num_rows {
-        if let Some(col) = str_col
-            && col.is_valid(i)
-        {
-            let m = col.value(i).trim();
-            if let Ok(buf) = harmonize_ibge_code_to_buf(m)
-                && let Ok(s) = std::str::from_utf8(&buf)
-            {
-                builder.append_value(s);
-                continue;
-            }
-        }
-        builder.append_value(DEFAULT_IBGE_MUNICIPALITY);
-    }
-    Arc::new(builder.finish())
-}
-
-/// Constrói a coluna de município com 7 dígitos; código ausente ou inválido vira nulo.
+/// Constrói a coluna de município com 7 dígitos; código ausente ou inexistente vira nulo.
+///
+/// `UF0000` (município ignorado dentro de uma UF conhecida) é mantido como `UF00000`, pois a UF
+/// é informação válida. `999999` e `000000` viram nulo.
 pub fn build_ibge_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
     Arc::new(StringArray::from_iter((0..num_rows).map(|i| {
         get_str_value(batch, col_name, i)
-            .filter(|code| !code.trim_start_matches('0').is_empty())
+            .filter(|code| code.get(..2).is_some_and(|uf| resolve_uf(uf).is_ok()))
             .and_then(|code| harmonize_ibge_code(code).ok())
+    })))
+}
+
+/// Código em texto; em branco ou só com zeros significa "não informado" no DATASUS.
+pub fn get_code<'a>(batch: &'a RecordBatch, col_name: &str, row: usize) -> Option<&'a str> {
+    get_str_value(batch, col_name, row).filter(|code| !code.trim_start_matches('0').is_empty())
+}
+
+/// Constrói uma coluna de código com o primeiro valor informado entre as colunas dadas.
+pub fn build_code_opt_col(batch: &RecordBatch, col_names: &[&str], num_rows: usize) -> ArrayRef {
+    Arc::new(StringArray::from_iter((0..num_rows).map(|i| {
+        col_names.iter().find_map(|name| get_code(batch, name, i))
     })))
 }
 
@@ -270,25 +242,17 @@ pub fn decode_sinan_age(code: &str) -> Option<u16> {
     }
 }
 
-/// Constrói a coluna canônica de sexo biológico ("M", "F", "U").
+/// Constrói a coluna de sexo ("M" ou "F"); ignorado ou ausente vira nulo.
+///
+/// Aceita os códigos do SIM e do SINASC (`1`, `2`) e as letras usadas pelos demais sistemas.
 pub fn build_sex_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(num_rows, num_rows * 2);
-    let str_col = get_typed_col::<StringArray>(batch, col_name);
-    for i in 0..num_rows {
-        let s = if let Some(col) = str_col
-            && col.is_valid(i)
-        {
-            match col.value(i).trim() {
-                "1" | "M" => "M",
-                "2" | "F" => "F",
-                _ => "U",
-            }
-        } else {
-            "U"
-        };
-        builder.append_value(s);
-    }
-    Arc::new(builder.finish())
+    Arc::new(StringArray::from_iter((0..num_rows).map(
+        |i| match get_str_value(batch, col_name, i)? {
+            "1" | "M" => Some("M"),
+            "2" | "F" => Some("F"),
+            _ => None,
+        },
+    )))
 }
 
 /// Constrói a coluna canônica de raça/etnia conforme categorização do DATASUS/IBGE.
@@ -321,28 +285,6 @@ pub fn build_date32_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize
     ))
 }
 
-/// Constrói coluna `Utf8` com valor padrão caso nulo.
-pub fn build_str_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    default_val: &str,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = StringBuilder::with_capacity(num_rows, num_rows * default_val.len().max(6));
-    let str_col = get_typed_col::<StringArray>(batch, col_name);
-    for i in 0..num_rows {
-        let s = if let Some(col) = str_col
-            && col.is_valid(i)
-        {
-            col.value(i).trim()
-        } else {
-            default_val
-        };
-        builder.append_value(s);
-    }
-    Arc::new(builder.finish())
-}
-
 /// Constrói coluna `Utf8` opcional (nulo se ausente).
 pub fn build_str_opt_col(
     batch: &RecordBatch,
@@ -369,98 +311,52 @@ pub fn build_str_opt_col(
     Arc::new(builder.finish())
 }
 
-/// Constrói coluna `UInt8` opcional (nulo se ausente).
-pub fn build_u8_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut builder = UInt8Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        if let Some(v) = get_u8_value(batch, col_name, i) {
-            builder.append_value(v);
-        } else {
-            builder.append_null();
-        }
-    }
-    Arc::new(builder.finish())
-}
-
-/// Constrói coluna `UInt16` com valor padrão caso nulo.
-pub fn build_u16_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    default_val: u16,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = UInt16Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        builder.append_value(get_u16_value(batch, col_name, i).unwrap_or(default_val));
-    }
-    Arc::new(builder.finish())
+/// Constrói coluna `UInt8` opcional; valor ausente ou acima de `max` vira nulo.
+///
+/// O limite descarta os códigos de "ignorado" do DATASUS, como `99`.
+pub fn build_u8_max_col(batch: &RecordBatch, col_name: &str, max: u8, num_rows: usize) -> ArrayRef {
+    Arc::new(UInt8Array::from_iter(
+        (0..num_rows).map(|i| get_u8_value(batch, col_name, i).filter(|v| *v <= max)),
+    ))
 }
 
 /// Constrói coluna `UInt16` opcional (nulo se ausente).
 pub fn build_u16_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut builder = UInt16Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        if let Some(v) = get_u16_value(batch, col_name, i) {
-            builder.append_value(v);
-        } else {
-            builder.append_null();
-        }
-    }
-    Arc::new(builder.finish())
+    Arc::new(UInt16Array::from_iter(
+        (0..num_rows).map(|i| get_u16_value(batch, col_name, i)),
+    ))
 }
 
-/// Constrói coluna `UInt32` com valor padrão caso nulo.
-pub fn build_u32_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    default_val: u32,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = UInt32Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        builder.append_value(get_u32_value(batch, col_name, i).unwrap_or(default_val));
-    }
-    Arc::new(builder.finish())
+/// Constrói coluna `UInt32` opcional (nulo se ausente).
+pub fn build_u32_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
+    Arc::new(UInt32Array::from_iter(
+        (0..num_rows).map(|i| get_u32_value(batch, col_name, i)),
+    ))
 }
 
-/// Constrói coluna `Float64` com valor padrão caso nulo.
-pub fn build_f64_col(
-    batch: &RecordBatch,
-    col_name: &str,
-    default_val: f64,
-    num_rows: usize,
-) -> ArrayRef {
-    let mut builder = Float64Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        builder.append_value(get_float64_value(batch, col_name, i).unwrap_or(default_val));
-    }
-    Arc::new(builder.finish())
+/// Constrói coluna `Float64` opcional (nulo se ausente).
+pub fn build_f64_opt_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
+    Arc::new(Float64Array::from_iter(
+        (0..num_rows).map(|i| get_float64_value(batch, col_name, i)),
+    ))
 }
 
-/// Constrói coluna de idade em anos calculada a partir do padrão de codificação DATASUS/SIM.
-pub fn build_sim_age_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    let mut age_builder = UInt16Builder::with_capacity(num_rows);
-    for i in 0..num_rows {
-        let age_val = get_str_value(batch, col_name, i).and_then(|raw_idade| {
-            if raw_idade.len() == 3 {
-                let unit = &raw_idade[0..1];
-                let value: u16 = raw_idade[1..3].parse().unwrap_or(0);
-                match unit {
-                    "4" => Some(value),
-                    "5" => Some(100 + value),
-                    _ => Some(0),
-                }
-            } else {
-                None
-            }
-        });
-        if let Some(a) = age_val {
-            age_builder.append_value(a);
-        } else {
-            age_builder.append_null();
-        }
+/// Idade em anos completos a partir do código do SIM: unidade seguida de dois dígitos.
+///
+/// Unidades: 0 = minutos (`000` é idade ignorada), 1 = horas, 2 = dias, 3 = meses, 4 = anos,
+/// 5 = 100 anos ou mais. Qualquer outra, como em `999`, é idade ignorada e vira nulo.
+///
+/// Referência: DATASUS, *Estrutura do arquivo de Mortalidade* (`Estrutura_SIM_Anterior.pdf`).
+#[must_use]
+pub fn decode_sim_age(code: &str) -> Option<u16> {
+    let value: u16 = code.get(1..).filter(|v| v.len() == 2)?.parse().ok()?;
+    match code.as_bytes()[0] {
+        b'0' => (value > 0).then_some(0),
+        b'1'..=b'3' => Some(0),
+        b'4' => Some(value),
+        b'5' => Some(100 + value).filter(|age| *age <= MAX_AGE_YEARS),
+        _ => None,
     }
-    Arc::new(age_builder.finish())
 }
 
 /// Constrói coluna booleana comparando o código, em texto ou número, com `true_value`.
@@ -483,19 +379,120 @@ pub fn build_computed_bool_col(
     })))
 }
 
-/// Constrói a coluna que indica se o diagnóstico está na lista de CSAP.
-///
-/// Diagnóstico ausente conta como fora da lista, pois a coluna não aceita nulo.
+/// Constrói a coluna que indica se o diagnóstico está na lista de CSAP (nulo sem diagnóstico).
 pub fn build_csap_col(batch: &RecordBatch, col_name: &str, num_rows: usize) -> ArrayRef {
-    Arc::new(BooleanArray::from_iter((0..num_rows).map(|i| {
-        Some(get_str_value(batch, col_name, i).is_some_and(is_csap))
-    })))
+    Arc::new(BooleanArray::from_iter(
+        (0..num_rows).map(|i| get_code(batch, col_name, i).map(is_csap)),
+    ))
+}
+
+/// Exige as colunas sem as quais o resultado não faz sentido.
+///
+/// Sem isso, uma mudança de layout na origem viraria uma coluna inteira de nulos, sem aviso.
+pub fn require_columns(raw: &RecordBatch, source: &str, names: &[&str]) -> Result<(), PortError> {
+    let schema = raw.schema();
+    let missing: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|name| schema.index_of(name).is_err())
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(PortError::SchemaMismatch(format!(
+        "{source}: o arquivo não tem as colunas {}. O layout pode ter mudado na origem",
+        missing.join(", ")
+    )))
+}
+
+/// Monta o lote no schema canônico.
+pub fn canonical_batch(
+    schema: Arc<Schema>,
+    columns: Vec<ArrayRef>,
+) -> Result<RecordBatch, PortError> {
+    RecordBatch::try_new(schema, columns).map_err(|e| PortError::TransformationError(e.to_string()))
+}
+
+/// Recusa anos fora do período coberto pela fonte.
+pub fn ensure_supported_year(meta: &SourceMetadata, year: u16) -> Result<(), PortError> {
+    if meta.supported_years.contains(&year) {
+        return Ok(());
+    }
+    Err(PortError::ResourceNotFound(format!(
+        "{}: ano {year} fora do período coberto ({} a {})",
+        meta.id,
+        meta.supported_years.start(),
+        meta.supported_years.end()
+    )))
+}
+
+/// Sigla da UF pedida, ou `BR` quando nenhuma foi informada.
+pub fn uf_or_br(params: &DataQueryParams) -> Result<&'static str, PortError> {
+    match params.jurisdiction_code.as_deref().map(str::trim) {
+        None => Ok("BR"),
+        Some(br) if br.eq_ignore_ascii_case("BR") => Ok("BR"),
+        Some(uf) => resolve_uf(uf).map(|(sigla, _)| sigla),
+    }
+}
+
+/// Sigla da UF, obrigatória nas fontes que o DATASUS publica só por UF.
+pub fn required_uf(params: &DataQueryParams, source: &str) -> Result<&'static str, PortError> {
+    match uf_or_br(params)? {
+        "BR" => Err(PortError::ValidationError(format!(
+            "{source}: informe a UF. O DATASUS publica um arquivo por UF, sem versão nacional"
+        ))),
+        uf => Ok(uf),
+    }
+}
+
+/// Mês, obrigatório nas fontes em que somar ou juntar meses por engano mudaria o resultado.
+pub fn required_month(params: &DataQueryParams, reason: &str) -> Result<u8, PortError> {
+    match params.month {
+        Some(month @ 1..=12) => Ok(month),
+        Some(month) => Err(PortError::ValidationError(format!("Mês inválido: {month}"))),
+        None => Err(PortError::ValidationError(format!(
+            "Informe o mês. {reason}"
+        ))),
+    }
+}
+
+/// Baixa e descompacta um `.dbc`, lendo só as colunas pedidas.
+pub async fn fetch_table(
+    context: &SourceExecutionContext,
+    uri: &str,
+    columns: &[&str],
+) -> Result<RecordBatch, PortError> {
+    let bytes = context.transport.fetch_bytes(uri).await?;
+    let dbf = context.decompressor.decompress(&bytes)?;
+    DbfDecoder::new().decode_columns(&dbf, columns, None)
+}
+
+/// Baixa o dado final ou, se ele ainda não foi publicado, o preliminar. Devolve a URI usada.
+///
+/// Só a ausência do arquivo leva ao preliminar: falha de rede é devolvida como erro, para que
+/// um dado provisório nunca substitua o final sem motivo.
+pub async fn fetch_final_or_preliminary(
+    context: &SourceExecutionContext,
+    final_uri: String,
+    preliminary_uri: String,
+) -> Result<(String, Vec<u8>), PortError> {
+    match context.transport.fetch_bytes(&final_uri).await {
+        Ok(bytes) => Ok((final_uri, bytes)),
+        Err(PortError::ResourceNotFound(_)) => {
+            let bytes = context.transport.fetch_bytes(&preliminary_uri).await?;
+            eprintln!(
+                "ℹ [BRHealth] Dado final ainda não publicado. Usando o preliminar: {preliminary_uri}"
+            );
+            Ok((preliminary_uri, bytes))
+        }
+        Err(e) => Err(e),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow::datatypes::{Field, Schema};
+    use arrow::datatypes::Field;
 
     fn day(y: i32, m: u32, d: u32) -> Option<i32> {
         let date = NaiveDate::from_ymd_opt(y, m, d)?;
@@ -525,6 +522,57 @@ mod tests {
         for invalid in ["", "00000000", "31022022", "2022-1-1", "99999999", "202213"] {
             assert_eq!(parse_datasus_date(invalid), None, "{invalid}");
         }
+    }
+
+    #[test]
+    fn test_decode_sim_age() {
+        // Exemplos da documentação do DATASUS e valores reais de DOAC2022.dbc
+        for (code, years) in [
+            ("000", None),
+            ("020", Some(0)),
+            ("103", Some(0)),
+            ("204", Some(0)),
+            ("305", Some(0)),
+            ("400", Some(0)),
+            ("410", Some(10)),
+            ("505", Some(105)),
+            ("999", None),
+            ("", None),
+            ("41", None),
+        ] {
+            assert_eq!(decode_sim_age(code), years, "{code}");
+        }
+    }
+
+    #[test]
+    fn test_unknown_values_become_null() {
+        let text = |values: Vec<Option<&str>>| {
+            RecordBatch::try_new(
+                Arc::new(Schema::new(vec![Field::new("C", DataType::Utf8, true)])),
+                vec![Arc::new(StringArray::from(values))],
+            )
+            .unwrap()
+        };
+        let batch = text(vec![
+            Some("999999"),
+            Some("000000"),
+            Some("120000"),
+            Some("120040"),
+            None,
+        ]);
+        let col = build_ibge_opt_col(&batch, "C", 5);
+        let expected = StringArray::from(vec![None, None, Some("1200000"), Some("1200401"), None]);
+        assert_eq!(col.as_ref(), &expected as &dyn Array);
+
+        let batch = text(vec![Some("1"), Some("F"), Some("0"), Some("I"), None]);
+        let col = build_sex_col(&batch, "C", 5);
+        let expected = StringArray::from(vec![Some("M"), Some("F"), None, None, None]);
+        assert_eq!(col.as_ref(), &expected as &dyn Array);
+
+        let batch = text(vec![Some("0000"), Some("J181")]);
+        let col = build_csap_col(&batch, "C", 2);
+        let expected = BooleanArray::from(vec![None, Some(true)]);
+        assert_eq!(col.as_ref(), &expected as &dyn Array);
     }
 
     #[test]

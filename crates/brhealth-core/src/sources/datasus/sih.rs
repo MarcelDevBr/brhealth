@@ -6,12 +6,17 @@
 
 use std::sync::Arc;
 
+use arrow::array::{ArrayRef, StringArray};
+use arrow::compute::concat_batches;
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
-use super::mapper::DatasusBatchHarmonizer;
-use crate::decoders::dbf::DbfDecoder;
+use super::helpers::{
+    build_code_opt_col, build_computed_bool_col, build_csap_col, build_date32_opt_col,
+    build_f64_opt_col, build_ibge_opt_col, build_u16_opt_col, canonical_batch,
+    ensure_supported_year, fetch_table, get_code, require_columns, required_month, required_uf,
+};
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -19,11 +24,28 @@ use crate::domain::source_spi::{
     SourceMaturity, SourceMetadata,
 };
 
+const COLUMNS: [&str; 13] = [
+    "N_AIH",
+    "MUNIC_RES",
+    "MUNIC_MOV",
+    "DT_INTER",
+    "DT_SAIDA",
+    "DIAS_PERM",
+    "DIAG_PRINC",
+    "DIAG_SECUN",
+    "DIAGSEC1", // substitui DIAG_SECUN, que passou a vir zerado
+    "PROC_REA",
+    "VAL_TOT",
+    "UTI_MES_TO",
+    "MORTE",
+];
+
 /// Adaptador SPI para o SIHSUS (AIH Reduzida - RD) do DATASUS.
+///
+/// Cada arquivo é uma UF em uma competência (mês de processamento, não de internação). Sem mês,
+/// lê as 12 competências do ano. Cobre a partir de 1998, quando o diagnóstico passou à CID-10.
 #[derive(Debug, Default, Clone)]
 pub struct SihDataSource;
-
-use crate::domain::schema::default_values::PREFIX_AIH;
 
 impl SihDataSource {
     /// Cria uma nova instância de `SihDataSource`.
@@ -32,25 +54,103 @@ impl SihDataSource {
         Self
     }
 
-    /// Harmoniza o `RecordBatch` extraído do DBF bruto para o schema canônico de morbidade hospitalar.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let target_schema = CanonicalSchemas::canonical_hospital_morbidity_schema();
-        let harmonizer = DatasusBatchHarmonizer::new(target_schema)
-            .with_record_id("N_AIH", PREFIX_AIH)
-            .with_harmonized_ibge("MUNIC_RES")
-            .with_harmonized_ibge("MUNIC_MOV")
-            .with_date32_opt("DT_INTER")
-            .with_date32_opt("DT_SAIDA")
-            .with_u16("DIAS_PERM", 0)
-            .with_str("DIAG_PRINC", "Z00")
-            .with_str_opt("DIAG_SECUN", 5)
-            .with_str("PROC_REA", "0000000000")
-            .with_f64("VAL_TOT", 0.0)
-            .with_u16("UTI_MES_TO", 0)
-            .with_computed_bool("MORTE", "1")
-            .with_csap("DIAG_PRINC");
+    fn locator(params: &DataQueryParams, month: u8) -> Result<String, PortError> {
+        let folder = if params.year < 2008 {
+            "199201_200712"
+        } else {
+            "200801_"
+        };
+        Ok(format!(
+            "ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/{folder}/Dados/RD{}{:02}{month:02}.dbc",
+            required_uf(params, "SIH")?,
+            params.year % 100
+        ))
+    }
 
-        harmonizer.harmonize(raw_batch)
+    /// Harmoniza o `RecordBatch` extraído do DBF bruto para o schema canônico de morbidade hospitalar.
+    pub fn harmonize_batch(&self, raw: &RecordBatch) -> Result<RecordBatch, PortError> {
+        require_columns(
+            raw,
+            "SIH",
+            &[
+                "N_AIH",
+                "MUNIC_RES",
+                "DT_INTER",
+                "DIAG_PRINC",
+                "VAL_TOT",
+                "MORTE",
+            ],
+        )?;
+        let n = raw.num_rows();
+        // Até 2007 a tabela de procedimentos era outra, com 8 dígitos
+        let procedure: ArrayRef =
+            Arc::new(StringArray::from_iter((0..n).map(|i| {
+                get_code(raw, "PROC_REA", i).filter(|code| code.len() == 10)
+            })));
+        canonical_batch(
+            self.target_schema(),
+            vec![
+                build_code_opt_col(raw, &["N_AIH"], n),
+                build_ibge_opt_col(raw, "MUNIC_RES", n),
+                build_ibge_opt_col(raw, "MUNIC_MOV", n),
+                build_date32_opt_col(raw, "DT_INTER", n),
+                build_date32_opt_col(raw, "DT_SAIDA", n),
+                build_u16_opt_col(raw, "DIAS_PERM", n),
+                build_code_opt_col(raw, &["DIAG_PRINC"], n),
+                build_code_opt_col(raw, &["DIAG_SECUN", "DIAGSEC1"], n),
+                procedure,
+                build_f64_opt_col(raw, "VAL_TOT", n),
+                build_u16_opt_col(raw, "UTI_MES_TO", n),
+                build_computed_bool_col(raw, "MORTE", "1", n),
+                build_csap_col(raw, "DIAG_PRINC", n),
+            ],
+        )
+    }
+
+    async fn fetch_month(
+        &self,
+        params: &DataQueryParams,
+        month: u8,
+        context: &SourceExecutionContext,
+    ) -> Result<RecordBatch, PortError> {
+        let raw = fetch_table(context, &Self::locator(params, month)?, &COLUMNS).await?;
+        self.harmonize_batch(&raw)
+    }
+
+    /// Lê as competências do ano. Os meses finais ainda não publicados são avisados; uma falha no
+    /// meio do ano é erro, pois o total pareceria completo sem estar.
+    async fn fetch_year(
+        &self,
+        params: &DataQueryParams,
+        context: &SourceExecutionContext,
+    ) -> Result<RecordBatch, PortError> {
+        let mut batches = Vec::with_capacity(12);
+        let mut missing = None;
+        for month in 1..=12 {
+            match (self.fetch_month(params, month, context).await, missing) {
+                (Ok(batch), None) => batches.push(batch),
+                (Ok(_), Some(gap)) => {
+                    return Err(PortError::ResourceNotFound(format!(
+                        "SIH: falta a competência {gap:02}/{} no DATASUS, mas há meses posteriores. Peça os meses um a um",
+                        params.year
+                    )));
+                }
+                (Err(e @ PortError::ResourceNotFound(_)), _) if batches.is_empty() => {
+                    return Err(e);
+                }
+                (Err(PortError::ResourceNotFound(_)), _) => missing = missing.or(Some(month)),
+                (Err(e), _) => return Err(e),
+            }
+        }
+        if let Some(month) = missing {
+            eprintln!(
+                "⚠ [BRHealth Aviso] SIH {}: ano incompleto, publicado só até a competência {:02}.",
+                params.year,
+                month - 1
+            );
+        }
+        concat_batches(&self.target_schema(), &batches)
+            .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
 
@@ -67,7 +167,7 @@ impl HealthDataSourceSPI for SihDataSource {
             category: SourceCategory::ClinicalMorbidity,
             temporal_resolution: "Mensal / Competência",
             spatial_resolution: "Municipal (IBGE 7 dígitos)",
-            supported_years: 1998..=2024,
+            supported_years: 1998..=2026,
             requires_authentication: false,
         }
     }
@@ -80,27 +180,9 @@ impl HealthDataSourceSPI for SihDataSource {
         CanonicalSchemas::canonical_hospital_morbidity_schema()
     }
 
+    /// Endereço da competência pedida ou, sem mês, da primeira do ano.
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let year_2digits = params.year % 100;
-        let month = params.month.unwrap_or(1);
-        Ok(format!(
-            "ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RD{uf}{year_2digits:02}{month:02}.dbc"
-        ))
-    }
-
-    fn mirror_uris(&self, params: &DataQueryParams) -> Vec<String> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let year_2digits = params.year % 100;
-        let month = params.month.unwrap_or(1);
-        vec![
-            format!(
-                "https://datasus.saude.gov.br/transferencia-download-de-arquivos/dissemin/publicos/SIHSUS/200801_/Dados/RD{uf}{year_2digits:02}{month:02}.dbc"
-            ),
-            format!(
-                "ftp://ftp2.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RD{uf}{year_2digits:02}{month:02}.dbc"
-            ),
-        ]
+        Self::locator(params, params.month.unwrap_or(1))
     }
 
     async fn fetch_and_decode(
@@ -108,16 +190,14 @@ impl HealthDataSourceSPI for SihDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
-
-        let decompressed_dbf = context.decompressor.decompress(&raw_bytes)?;
-
-        let dbf_decoder = DbfDecoder::new();
-        let raw_batch = dbf_decoder.decode_to_record_batch(&decompressed_dbf)?;
-
-        let canonical_batch = self.harmonize_batch(&raw_batch)?;
-
-        Ok(vec![canonical_batch])
+        ensure_supported_year(&self.metadata(), params.year)?;
+        let batch = match params.month {
+            Some(_) => {
+                let month = required_month(params, "")?;
+                self.fetch_month(params, month, context).await?
+            }
+            None => self.fetch_year(params, context).await?,
+        };
+        Ok(vec![batch])
     }
 }

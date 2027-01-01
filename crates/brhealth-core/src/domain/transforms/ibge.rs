@@ -113,6 +113,11 @@ pub fn calculate_ibge_dv(code_6_digits: &str) -> Result<u8, PortError> {
         return Ok(*dv);
     }
 
+    // `UF0000` é "município ignorado" nas tabelas do DATASUS, que grava o 7º dígito como zero
+    if trimmed.ends_with("0000") && resolve_uf(&trimmed[..2]).is_ok() {
+        return Ok(0);
+    }
+
     let bytes = trimmed.as_bytes();
     let mut sum: u32 = 0;
     for (i, &b) in bytes.iter().enumerate() {

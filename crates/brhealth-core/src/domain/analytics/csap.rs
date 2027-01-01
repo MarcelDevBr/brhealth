@@ -482,7 +482,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
                 group_name_builder.append_null();
             }
         } else {
-            is_csap_builder.append_value(false);
+            is_csap_builder.append_null(); // sem diagnóstico, não há como classificar
             group_id_builder.append_null();
             group_name_builder.append_null();
         }
@@ -503,7 +503,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
     for (idx, field) in schema.fields().iter().enumerate() {
         match field.name().as_str() {
             "is_csap" => {
-                new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, false)));
+                new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, true)));
                 new_columns.push(Arc::clone(&is_csap_arr));
                 has_is_csap = true;
             }
@@ -529,7 +529,7 @@ pub fn enrich_sih_batch_with_csap(batch: &RecordBatch) -> Result<RecordBatch, Po
     }
 
     if !has_is_csap {
-        new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, false)));
+        new_fields.push(Arc::new(Field::new("is_csap", DataType::Boolean, true)));
         new_columns.push(is_csap_arr);
     }
     if !has_group_id {
@@ -875,7 +875,7 @@ mod tests {
             Field::new("main_diagnosis_icd10", DataType::Utf8, false),
             Field::new("total_paid_amount", DataType::Float64, false),
             Field::new("length_of_stay_days", DataType::UInt16, false),
-            Field::new("is_csap", DataType::Boolean, false),
+            Field::new("is_csap", DataType::Boolean, true),
         ]));
 
         let batch = RecordBatch::try_new(schema, vec![cids, costs, days, initial_is_csap]).unwrap();

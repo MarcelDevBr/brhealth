@@ -148,9 +148,8 @@ impl BatchTransformationStep for IbgeHarmonizationStep {
                                 continue;
                             }
                         }
-                        builder.append_value(
-                            crate::domain::schema::default_values::DEFAULT_IBGE_MUNICIPALITY,
-                        );
+                        // Código ausente ou inválido vira nulo, nunca um município fictício
+                        builder.append_null();
                     }
                     new_columns[idx] = Arc::new(builder.finish());
                 }

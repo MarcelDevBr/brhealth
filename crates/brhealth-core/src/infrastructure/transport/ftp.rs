@@ -278,6 +278,11 @@ impl AsyncFtpTransport {
             ctrl_stream.write_all(retr_cmd.as_bytes()).await?;
 
             let (code, resp_retr) = Self::read_ftp_response(&mut ctrl_stream).await?;
+            if code == 550 {
+                return Err(PortError::ResourceNotFound(format!(
+                    "ftp://{effective_host}/{clean_path}"
+                )));
+            }
             if code != 150 && code != 125 {
                 return Err(PortError::TransportError(format!(
                     "Servidor FTP rejeitou comando RETR /{clean_path} (código {code}): {resp_retr}"
@@ -328,6 +333,7 @@ impl TransportPort for AsyncFtpTransport {
             };
             match result {
                 Ok(()) => return Ok(output),
+                Err(e @ PortError::ResourceNotFound(_)) => return Err(e),
                 Err(e) => last_error = Some(e),
             }
         }
@@ -353,6 +359,7 @@ impl TransportPort for AsyncFtpTransport {
                     });
                     return Ok(Box::new(reader));
                 }
+                Err(e @ PortError::ResourceNotFound(_)) => return Err(e),
                 Err(e) => last_error = Some(e),
             }
         }

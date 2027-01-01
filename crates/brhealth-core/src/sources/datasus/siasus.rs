@@ -6,15 +6,17 @@
 
 use std::sync::Arc;
 
-use arrow::datatypes::Schema;
+use arrow::array::{ArrayRef, UInt16Array};
+use arrow::compute::concat_batches;
+use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
 
 use super::helpers::{
-    build_date32_opt_col, build_f64_col, build_harmonized_ibge_col, build_record_id_col,
-    build_str_col, build_str_opt_col, build_u16_opt_col, build_u32_col,
+    build_code_opt_col, build_date32_opt_col, build_f64_opt_col, build_ibge_opt_col,
+    build_null_col, build_sex_col, build_u32_opt_col, canonical_batch, ensure_supported_year,
+    fetch_table, get_str_value, get_u16_value, require_columns, required_month, required_uf,
 };
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -22,9 +24,25 @@ use crate::domain::source_spi::{
     SourceMaturity, SourceMetadata,
 };
 
-use crate::domain::schema::default_values::{DEFAULT_CNES, DEFAULT_PROCEDURE_SIGTAP, PREFIX_AMB};
+const COLUMNS: [&str; 11] = [
+    "PA_MUNPCN",
+    "PA_CODUNI",
+    "PA_UFMUN",
+    "PA_PROC_ID",
+    "PA_CMP",
+    "PA_CIDPRI",
+    "PA_QTDPRO",
+    "PA_VALAPR",
+    "PA_SEXO",
+    "PA_IDADE",
+    "PA_FLIDADE",
+];
 
 /// Adaptador SPI para o SIASUS (Produção Ambulatorial) do DATASUS.
+///
+/// Cada arquivo é uma UF em um mês de processamento. O mês é obrigatório: um único mês de uma UF
+/// grande passa de 20 milhões de linhas. Cobre a partir de 2008, quando os procedimentos
+/// passaram à tabela SIGTAP; antes, o layout e os códigos eram outros.
 #[derive(Debug, Default, Clone)]
 pub struct SiasusDataSource;
 
@@ -35,40 +53,62 @@ impl SiasusDataSource {
         Self
     }
 
+    /// Endereço do arquivo único do mês ou, com `part` (`a`, `b`…), de uma das partes em que o
+    /// DATASUS divide os meses grandes.
+    fn locator(params: &DataQueryParams, part: &str) -> Result<String, PortError> {
+        if let Some(other) = params.extra_filters.get("sub_system")
+            && !other.eq_ignore_ascii_case("PA")
+        {
+            return Err(PortError::ValidationError(format!(
+                "SIA: o subsistema '{other}' tem outro layout e ainda não é lido. Use 'PA'"
+            )));
+        }
+        Ok(format!(
+            "ftp://ftp.datasus.gov.br/dissemin/publicos/SIASUS/200801_/Dados/PA{}{:02}{:02}{part}.dbc",
+            required_uf(params, "SIA")?,
+            params.year % 100,
+            required_month(
+                params,
+                "O SIA é lido um mês por vez, pelo volume dos arquivos"
+            )?
+        ))
+    }
+
     /// Harmoniza o `RecordBatch` extraído do DBF bruto para o schema canônico ambulatorial.
-    pub fn harmonize_batch(&self, raw_batch: &RecordBatch) -> Result<RecordBatch, PortError> {
-        let num_rows = raw_batch.num_rows();
-        let target_schema = CanonicalSchemas::canonical_ambulatory_schema();
-
-        let record_id_col = build_record_id_col(raw_batch, "PA_DOC_ID", PREFIX_AMB, num_rows);
-        let patient_mun_col = build_harmonized_ibge_col(raw_batch, "PA_MUNPCN", num_rows);
-        let cnes_col = build_str_col(raw_batch, "PA_CODUNI", DEFAULT_CNES, num_rows);
-        let fac_mun_col = build_harmonized_ibge_col(raw_batch, "PA_UFMUN", num_rows);
-        let proc_col = build_str_col(raw_batch, "PA_PROC_ID", DEFAULT_PROCEDURE_SIGTAP, num_rows);
-        let date_col = build_date32_opt_col(raw_batch, "PA_CMP", num_rows);
-        let cid_col = build_str_opt_col(raw_batch, "PA_CIDPRI", 5, num_rows);
-        let qty_col = build_u32_col(raw_batch, "PA_QTDPRO", 1, num_rows);
-        let cost_col = build_f64_col(raw_batch, "PA_VALPRO", 0.0, num_rows);
-        let sex_col = build_str_opt_col(raw_batch, "PA_SEXO", 2, num_rows);
-        let age_col = build_u16_opt_col(raw_batch, "PA_IDADE", num_rows);
-
-        RecordBatch::try_new(
-            target_schema,
+    ///
+    /// O SIA não traz identificador de registro. `total_paid_amount` é o valor **aprovado**
+    /// (`PA_VALAPR`); o apresentado pelo prestador (`PA_VALPRO`) inclui glosas.
+    pub fn harmonize_batch(&self, raw: &RecordBatch) -> Result<RecordBatch, PortError> {
+        require_columns(
+            raw,
+            "SIA",
+            &["PA_PROC_ID", "PA_CMP", "PA_QTDPRO", "PA_VALAPR"],
+        )?;
+        let n = raw.num_rows();
+        // PA_FLIDADE: 0 = idade não exigida, 3 = inexistente, 4 = em branco
+        let age: ArrayRef =
+            Arc::new(UInt16Array::from_iter((0..n).map(
+                |i| match get_str_value(raw, "PA_FLIDADE", i) {
+                    Some("1" | "2") => get_u16_value(raw, "PA_IDADE", i).filter(|age| *age <= 130),
+                    _ => None,
+                },
+            )));
+        canonical_batch(
+            self.target_schema(),
             vec![
-                record_id_col,
-                patient_mun_col,
-                cnes_col,
-                fac_mun_col,
-                proc_col,
-                date_col,
-                cid_col,
-                qty_col,
-                cost_col,
-                sex_col,
-                age_col,
+                build_null_col(&DataType::Utf8, n),
+                build_ibge_opt_col(raw, "PA_MUNPCN", n),
+                build_code_opt_col(raw, &["PA_CODUNI"], n),
+                build_ibge_opt_col(raw, "PA_UFMUN", n),
+                build_code_opt_col(raw, &["PA_PROC_ID"], n),
+                build_date32_opt_col(raw, "PA_CMP", n),
+                build_code_opt_col(raw, &["PA_CIDPRI"], n),
+                build_u32_opt_col(raw, "PA_QTDPRO", n),
+                build_f64_opt_col(raw, "PA_VALAPR", n),
+                build_sex_col(raw, "PA_SEXO", n),
+                age,
             ],
         )
-        .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
 
@@ -85,7 +125,7 @@ impl HealthDataSourceSPI for SiasusDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município / Estabelecimento (CNES)",
-            supported_years: 1994..=2026,
+            supported_years: 2008..=2026,
             requires_authentication: false,
         }
     }
@@ -98,26 +138,10 @@ impl HealthDataSourceSPI for SiasusDataSource {
         CanonicalSchemas::canonical_ambulatory_schema()
     }
 
+    /// Endereço do arquivo único do mês. Nas UFs grandes ele não existe e `fetch_and_decode`
+    /// busca as partes `a`, `b`, `c`…
     fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError> {
-        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let sub_system = params
-            .extra_filters
-            .get("sub_system")
-            .map(|s| s.as_str())
-            .unwrap_or("PA"); // PA = Produção Ambulatorial, APAC = Alta Complexidade
-        let year_short = params.year % 100;
-        let month = params.month.unwrap_or(1);
-        let filename = format!(
-            "{}{}{:02}{:02}.dbc",
-            sub_system.to_uppercase(),
-            uf.to_uppercase(),
-            year_short,
-            month
-        );
-
-        Ok(format!(
-            "ftp://ftp.datasus.gov.br/dissemin/publicos/SIASUS/200801_/Dados/{filename}"
-        ))
+        Self::locator(params, "")
     }
 
     async fn fetch_and_decode(
@@ -125,14 +149,31 @@ impl HealthDataSourceSPI for SiasusDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let locator = self.resolve_locator(params)?;
-        let raw_bytes = context.transport.fetch_bytes(&locator).await?;
-        let dbf_bytes = context.decompressor.decompress(&raw_bytes)?;
-
-        let decoder = DbfDecoder::new();
-        let raw_batch = decoder.decode_to_record_batch(&dbf_bytes)?;
-        let harmonized = self.harmonize_batch(&raw_batch)?;
-
-        Ok(vec![harmonized])
+        ensure_supported_year(&self.metadata(), params.year)?;
+        let not_found = match fetch_table(context, &self.resolve_locator(params)?, &COLUMNS).await {
+            Ok(raw) => return Ok(vec![self.harmonize_batch(&raw)?]),
+            Err(e @ PortError::ResourceNotFound(_)) => e,
+            Err(e) => return Err(e),
+        };
+        let mut batches = Vec::new();
+        for part in 'a'..='z' {
+            match fetch_table(
+                context,
+                &Self::locator(params, &part.to_string())?,
+                &COLUMNS,
+            )
+            .await
+            {
+                Ok(raw) => batches.push(self.harmonize_batch(&raw)?),
+                Err(PortError::ResourceNotFound(_)) => break,
+                Err(e) => return Err(e),
+            }
+        }
+        if batches.is_empty() {
+            return Err(not_found);
+        }
+        concat_batches(&self.target_schema(), &batches)
+            .map(|batch| vec![batch])
+            .map_err(|e| PortError::TransformationError(e.to_string()))
     }
 }
