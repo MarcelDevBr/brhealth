@@ -21,7 +21,7 @@
 | :--- | :--- | :--- |
 | 🏥 **[Portal de Documentação (com Menus)](docs/README.md)** | **Todos** | **Portal central com menus interativos por tópicos, mapa de leitura e catálogo unificado.** |
 | ⚡ **[Guia Rápido de Python (Quickstart)](docs/PYTHON_QUICKSTART.md)** | Cientistas de Dados | Receitas práticas "como faço para...", cookbook e **Cheat Sheet de Bolso** com todas as funções. |
-| 📖 **[Guia de Instalação Modular](docs/INSTALLATION.md)** | Pesquisadores, Devs | Instalação desacoplada: Core (Rust puro), Python (Polars/PyTorch), R (Tidyverse/Arrow), C++20 e Java 21+. |
+| 📖 **[Guia de Instalação Modular](docs/INSTALLATION.md)** | Pesquisadores, Devs | Instalação desacoplada: Core (Rust puro), Python (Polars/PyTorch), R (Tidyverse/Arrow), C++20 e Java 22+. |
 | 🚀 **[Manual de Utilização Geral](docs/USAGE_GUIDE.md)** | Bioestatísticos, Gestores | Manual prático completo: CLI, Python, R (Arrow Zero-Copy), Rust e formulações científicas em LaTeX. |
 | 🧩 **[Guia de Extensão e SPI](docs/EXTENDING_BRHEALTH.md)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
 | 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
@@ -34,7 +34,7 @@
 
 O **BRHealth** é um motor analítico colunar de alta performance desenvolvido em Rust para ingestão, harmonização, análise bioestatística e modelagem econômica de dados do Sistema Único de Saúde (SUS) e determinantes sociais brasileiros.
 
-O projeto é **modular por design**: o núcleo colunar em Rust opera de forma puramente independente, oferecendo interfaces de primeira classe para **Python** e **R** (para epidemiologia e ciência de dados), além de bindings nativos para **C++20** e **Java 21+/Kotlin (Project Panama FFM)** para microsserviços e sistemas hospitalares.
+O projeto é **modular por design**: o núcleo colunar em Rust opera de forma puramente independente, oferecendo interfaces de primeira classe para **Python** e **R** (para epidemiologia e ciência de dados), além de bindings nativos para **C++20** e **Java 22+/Kotlin (Project Panama FFM)** para microsserviços e sistemas hospitalares.
 
 ---
 
@@ -43,7 +43,7 @@ O projeto é **modular por design**: o núcleo colunar em Rust opera de forma pu
 ```text
                +-------------------------------------------------------------+
                |                       INBOUND PORTS                         |
-               |     (CLI / Python PyO3 / Arrow C-API / Java 21+ Panama)     |
+               |     (CLI / Python PyO3 / Arrow C-API / Java 22+ Panama)     |
                +------------------------------+------------------------------+
                                               |
                                               v
@@ -85,7 +85,7 @@ O projeto é **modular por design**: o núcleo colunar em Rust opera de forma pu
 |                                                                                          |
 |   +----------------------------------------------------------------------------------+   |
 |   |                       Zero-Copy Arrow C Data Interface                           |   |
-|   |              (Ponteiros FFI diretos para Python / C++20 / Java 21+)              |   |
+|   |              (Ponteiros FFI diretos para Python / C++20 / Java 22+)              |   |
 |   +----------------------------------------------------------------------------------+   |
 +------------------------------------------------------------------------------------------+
 ```
@@ -323,13 +323,14 @@ brhealth/
 │   └── architecture/                  # SDD e backlog arquitetural
 ├── bindings/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
-│   └── jvm/BRHealthEngine.java        # Interface Java 21 Panama FFM
+│   └── jvm/BRHealthEngine.java        # Interface Java 22+ (Foreign Function & Memory API)
 └── crates/
     ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes
     ├── brhealth-cli/                  # CLI nativo de alta performance
-    ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
+    ├── brhealth-ffi/                  # Interface C para C, C++20 e Java 22+ (Arrow C Data Interface)
+    ├── brhealth-mcp/                  # Servidor MCP para agentes de IA
     ├── brhealth-python/               # Bindings PyO3 com DLPack e Acessores Semânticos
-    └── brhealth-jni/                  # Bindings Panama FFM para JVM
+    └── brhealth-r/                    # Pacote R (fora do workspace Cargo)
 ```
 
 ---

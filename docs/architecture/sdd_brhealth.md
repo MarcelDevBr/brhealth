@@ -41,7 +41,7 @@ O **BRHealth** é um motor analítico colunar de alta performance desenvolvido e
 ### 1.1 Objetivos de Engenharia
 - **Throughput Máximo:** Processamento de coortes populacionais nacionais (centenas de milhões de registros) em segundos, através de memória contígua Apache Arrow, vetorização SIMD (AVX-512, ARM Neon) e paralelismo de dados Rayon.
 - **Independência de Binários Legados:** Eliminação total de wrappers C externos para arquivos `.dbc` do DATASUS através de um descompressor PKWARE DCL puro em Rust.
-- **Zero-Copy Cross-Language:** Exportação direta para ecossistemas analíticos (Polars, PyTorch, DuckDB, C++20, Java 21+ Project Panama) via Arrow C Data Interface e DLPack.
+- **Zero-Copy Cross-Language:** Exportação direta para ecossistemas analíticos (Polars, PyTorch, DuckDB, C++20, Java 22+ Project Panama) via Arrow C Data Interface e DLPack.
 - **Rigor FAIR e Reprodutibilidade:** Emissão automática de grafos de linhagem W3C PROV-O com hash criptográfico SHA-256 no voo.
 
 ---
@@ -84,14 +84,14 @@ C4Container
     Container(core, "brhealth-core (Rust)", "Rust 2024", "Domínio puro, schemas canônicos Arrow, decodificadores nativos e SPI")
     Container(py_lib, "brhealth-python", "PyO3 / Maturin", "Bindings idiomáticos Python com suporte nativo a Polars e PyTorch")
     Container(ffi_lib, "brhealth-ffi", "C-ABI / C++20", "Exportação plana C-ABI e headers para C++ moderno")
-    Container(jvm_lib, "brhealth-jni", "Java 21+ Panama FFM", "Bindings nativos para Kotlin e ecossistema JVM sem JNI lento")
+    Container(jvm_lib, "BRHealthEngine.java", "Java 22+ FFM", "Classe Java que chama a biblioteca brhealth-ffi")
 
     ContainerDb(cache_hive, "Local Storage Cache", "Apache Parquet / Hive", "Armazenamento particionado em disco com leitura via Mmap")
     ContainerDb(disk_sync, "Sync & Provenance Store", "JSON Atômico (DiskSyncState)", "Controle de versões de snapshots, hashes SHA-256 e grafo PROV-O")
 
     Rel(py_lib, core, "Invoca funções internas e recebe ponteiros Arrow via", "In-Process FFI Zero-Copy")
     Rel(ffi_lib, core, "Expõe C-ABI a partir de", "Static / Shared Lib")
-    Rel(jvm_lib, core, "Mapeia memória com Project Panama via", "Foreign Function & Memory API")
+    Rel(jvm_lib, ffi_lib, "Chama funções nativas via", "Foreign Function & Memory API")
 
     Rel(core, cache_hive, "Lê e grava snapshots particionados via", "Arrow Parquet Writer / Reader")
     Rel(core, disk_sync, "Persiste metadados de auditoria e time-travel via", "JSON atômico com locking")
@@ -284,7 +284,7 @@ brhealth/
 ├── docs/architecture/                 # Especificações arquiteturais e SDD
 ├── bindings/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
-│   └── jvm/BRHealthEngine.java        # Interface Java 21 Panama FFM
+│   └── jvm/BRHealthEngine.java        # Interface Java 22+ (FFM)
 ├── crates/
 │   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes Oficiais
 │   │   ├── Cargo.toml
@@ -322,7 +322,8 @@ brhealth/
 │   ├── brhealth-cli/                  # CLI Nativo de Alta Performance (Subcomandos analíticos)
 │   ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
 │   ├── brhealth-python/               # Bindings PyO3 com DLPack e Acessores Semânticos
-│   └── brhealth-jni/                  # Bindings Java 21+ Project Panama FFM
+│   ├── brhealth-mcp/                  # Servidor MCP
+│   └── brhealth-r/                    # Pacote R
 └── .agents/
     ├── rules/
     └── skills/

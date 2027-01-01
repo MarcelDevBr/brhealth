@@ -12,7 +12,7 @@ O **BRHealth** é um motor analítico colunar de alta performance para dados do 
 2. [Guia para Ciência de Dados em Python (Polars / PyArrow / PyTorch)](#2-guia-para-ciência-de-dados-em-python)
 3. [Guia para Bioestatística e Epidemiologia em R](#3-guia-para-bioestatística-e-epidemiologia-em-r)
 4. [Desenvolvimento em Rust (Biblioteca `brhealth-core`)](#4-desenvolvimento-em-rust-biblioteca-brhealth-core)
-5. [Interoperabilidade C++20 e Java 21+ Project Panama](#5-interoperabilidade-c20-e-java-21-project-panama)
+5. [Interoperabilidade C++20 e Java 22+ Project Panama](#5-interoperabilidade-c20-e-java-22-project-panama)
 6. [Fundamentação Científica e Formulações Matemáticas](#6-fundamentação-científica-e-formulações-matemáticas)
 
 ---
@@ -190,7 +190,7 @@ h3_idx = brhealth.latlng_to_h3(-23.55052, -46.633308, resolution=7)
 lat, lon = brhealth.h3_to_latlng(h3_idx)
 
 # 6. Verificação de Procedimentos SIGTAP
-if brhealth.is_amputation_procedure("0407040011"):
+if brhealth.is_amputation_procedure("0408050012"):
     print("Alerta: Procedimento de amputação de membro detectado.")
 ```
 
@@ -425,7 +425,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ---
 
-## 5. Interoperabilidade C++20 e Java 21+ Project Panama
+## 5. Interoperabilidade C++20 e Java 22+ Project Panama
 
 ### 5.1 C++20 Moderno com RAII (`bindings/cpp/include/brhealth.hpp`)
 
@@ -457,22 +457,26 @@ int main() {
     brhealth::ArrowRecordBatch batch = client.fetch_mortality("SP", 2022);
     std::cout << "Linhas carregadas via C Data Interface: " << batch.num_rows() << std::endl;
 
+    // SIA e CNES exigem o mês, no quarto argumento
+    brhealth::ArrowRecordBatch cnes = client.fetch_source("datasus.cnes", "AC", 2022, 1);
+    std::cout << "Estabelecimentos no Acre: " << cnes.num_rows() << std::endl;
+
     return 0;
 }
 ```
 
 ---
 
-### 5.2 Java 21+ Project Panama FFM (`bindings/jvm/BRHealthEngine.java`)
+### 5.2 Java 22+ Project Panama FFM (`bindings/jvm/BRHealthEngine.java`)
 
-A nova API de Memória e Funções Estrangeiras do Java 21 (*Foreign Function & Memory API*) elimina o overhead de JNI, permitindo passagens diretas de memória nativa:
+Usa a *Foreign Function & Memory API*, definitiva desde o Java 22 ([JEP 454](https://openjdk.org/jeps/454)), e a mesma biblioteca do C++ (`brhealth-ffi`):
 
 ```java
 import br.health.BRHealthEngine;
 
 public class Main {
     public static void main(String[] args) throws Throwable {
-        String libPath = "target/release/libbrhealth_jni.so"; // ou .dylib / .dll
+        String libPath = "target/release/libbrhealth_ffi.so"; // ou .dylib / .dll
 
         try (BRHealthEngine engine = new BRHealthEngine(libPath)) {
             // 1. Cálculo de DV do IBGE

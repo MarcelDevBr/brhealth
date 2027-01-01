@@ -80,7 +80,7 @@ fn test_python_extended_features() {
         assert_eq!(icd10, Some("E14".to_string()));
 
         // SIGTAP
-        assert!(brhealth::is_amputation_procedure("0407040101"));
+        assert!(brhealth::is_amputation_procedure("0408050012"));
         assert!(brhealth::is_dialysis_procedure("0305010107"));
 
         // ATC

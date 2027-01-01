@@ -36,7 +36,7 @@ function Run-Step($Title, [scriptblock]$Command) {
 
 Run-Step "Verificação Estática de Tipos (cargo check)" { cargo check --workspace --all-targets }
 Run-Step "Linter de Alta Rigidez (cargo clippy)" { cargo clippy --workspace --all-targets -- -D warnings }
-Run-Step "Testes Unitários e de Integração" { cargo test -p brhealth-core -p brhealth-ffi -p brhealth-jni -p brhealth-cli }
+Run-Step "Testes Unitários e de Integração" { cargo test -p brhealth-core -p brhealth-ffi -p brhealth-cli }
 Run-Step "Testes do Módulo Python" { cargo test -p brhealth-python }
 Run-Step "Doc-tests da Documentação Formal (LaTeX)" { cargo test --doc }
 Run-Step "Validação Granular das 27 Fontes Oficiais" { cargo test -p brhealth-core --test test_each_source --test test_real_excerpts }

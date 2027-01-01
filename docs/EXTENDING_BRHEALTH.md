@@ -33,7 +33,7 @@ O BRHealth opera sob a arquitetura **Hexagonal Orientada a Dados (Hexagonal DOD)
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │                       INBOUND PORTS                         │
-│       (CLI / Python PyO3 / C-ABI FFI / Panama JNI)          │
+│       (CLI / Python PyO3 / C-ABI FFI / Java FFM)            │
 └──────────────────────────────┬──────────────────────────────┘
                                │
                                ▼

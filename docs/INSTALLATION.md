@@ -14,7 +14,7 @@ As dependências de linguagens externas (**Python**, **R**, **Java/Kotlin** e **
 
 ## 🎯 Escolha sua Trilha de Instalação
 
-O BRHealth tem como foco principal de análise as linguagens **Python** e **R**. Para sistemas integrados e serviços legados, oferece também suporte a **Java 21+/Kotlin** e **C++20**:
+O BRHealth tem como foco principal de análise as linguagens **Python** e **R**. Para sistemas integrados e serviços legados, oferece também suporte a **Java 22+/Kotlin** e **C++20**:
 
 ```text
                                +-----------------------------+
@@ -30,7 +30,7 @@ O BRHealth tem como foco principal de análise as linguagens **Python** e **R**.
 |   🐍 Python   |      |      📊 R     |             |    ☕ Java    |      |    ⚡ C++20   |
 | (Data Science)|      | (Bioestatíst.)|             |   & Kotlin    |      |  (Sistemas)   |
 +---------------+      +---------------+             +---------------+      +---------------+
-| Python 3.10+  |      | R 4.2+        |             | JDK 21+       |      | Clang 15+ ou  |
+| Python 3.10+  |      | R 4.2+        |             | JDK 22+       |      | Clang 15+ ou  |
 | Maturin / Pip |      | Pacote arrow  |             | Project Panama|      | GCC 12+       |
 +---------------+      +---------------+             +---------------+      +---------------+
 ```
@@ -43,7 +43,7 @@ O BRHealth tem como foco principal de análise as linguagens **Python** e **R**.
 2. [Trilha 1: Python (Ciência de Dados / Polars / PyTorch)](#2-trilha-1-python-ciência-de-dados--polars--pytorch)
 3. [Trilha 2: R (Bioestatística e Epidemiologia)](#3-trilha-2-r-bioestatística-e-epidemiologia)
 4. [Trilha 3: C++20 (Aplicações de Alta Performance)](#4-trilha-3-c20-aplicações-de-alta-performance)
-5. [Trilha 4: Java 21+ e Kotlin (Project Panama FFM)](#5-trilha-4-java-21-e-kotlin-project-panama-ffm)
+5. [Trilha 4: Java 22+ e Kotlin (Project Panama FFM)](#5-trilha-4-java-22-e-kotlin-project-panama-ffm)
 6. [Instalação de Pré-requisitos do Sistema por SO](#6-instalação-de-pré-requisitos-do-sistema-por-so)
 7. [Validação da Instalação](#7-validação-da-instalação)
 8. [Solução de Problemas Comuns (Troubleshooting)](#8-solução-de-problemas-comuns-troubleshooting)
@@ -250,29 +250,29 @@ g++ -std=c++20 seu_programa.cpp \
 
 ---
 
-## 5. Trilha 4: Java 21+ e Kotlin (Project Panama FFM)
+## 5. Trilha 4: Java 22+ e Kotlin (Project Panama FFM)
 
-Recomendada para microsserviços empresariais em Java/Kotlin (Spring Boot, Quarkus, Micronaut). Utiliza a moderna **Foreign Function & Memory API (FFM)** do Java 21, eliminando o JNI tradicional e acessando ponteiros nativos sem custo de cópia.
+Recomendada para microsserviços empresariais em Java/Kotlin (Spring Boot, Quarkus, Micronaut). Utiliza a moderna **Foreign Function & Memory API (FFM)** do Java, definitiva desde a versão 22 ([JEP 454](https://openjdk.org/jeps/454)), eliminando o JNI tradicional e acessando ponteiros nativos sem custo de cópia.
 
 ### Pré-requisitos Adicionais:
-- **JDK 21+** (OpenJDK, Temurin ou Oracle).
+- **JDK 22+** (OpenJDK, Temurin ou Oracle).
 
 ### Passo a Passo:
 
 ```bash
 # 1. Compilar a biblioteca dinâmica para JVM
-cargo build --release -p brhealth-jni
+cargo build --release -p brhealth-ffi
 
-# 2. A classe de interface Java 21 está em:
+# 2. A classe de interface está em:
 # bindings/jvm/BRHealthEngine.java
 
-# 3. Compilar e executar com flags de preview nativo do Java 21:
-javac --release 21 bindings/jvm/BRHealthEngine.java
+# 3. Compilar a classe na pasta classes/:
+javac -d classes bindings/jvm/BRHealthEngine.java
 ```
 
 Execução em Java:
 ```bash
-java --enable-native-access=ALL-UNNAMED -cp bindings/jvm SeuAppJava
+java --enable-native-access=ALL-UNNAMED -cp classes SeuAppJava
 ```
 
 ---
@@ -290,8 +290,8 @@ sudo apt install -y python3 python3-pip python3-venv python3-dev
 # Opcional (se for usar R):
 sudo apt install -y r-base r-base-dev
 
-# Opcional (se for usar Java 21):
-sudo apt install -y openjdk-21-jdk
+# Opcional (se for usar Java; o Ubuntu 22.04 não traz o JDK 25: use https://adoptium.net):
+sudo apt install -y openjdk-25-jdk
 
 # Opcional (se for usar C++20):
 sudo apt install -y clang llvm libclang-dev cmake
@@ -304,7 +304,7 @@ sudo dnf groupinstall -y "Development Tools" && sudo dnf install -y git
 
 # Trilha Python: sudo dnf install -y python3-devel
 # Trilha R:      sudo dnf install -y R R-devel
-# Trilha Java:   sudo dnf install -y java-21-openjdk-devel
+# Trilha Java:   sudo dnf install -y java-latest-openjdk-devel
 # Trilha C++:    sudo dnf install -y clang clang-devel cmake
 ```
 
@@ -315,7 +315,7 @@ xcode-select --install
 
 # Trilha Python: brew install python@3.12
 # Trilha R:      brew install r
-# Trilha Java:   brew install openjdk@21
+# Trilha Java:   brew install openjdk
 # Trilha C++:    brew install llvm cmake
 ```
 
@@ -363,6 +363,6 @@ cargo clippy --workspace --all-targets -- -D warnings
   install.packages("arrow", repos = c("https://apache.r-universe.dev", "https://cloud.r-project.org"))
   ```
 
-### D. "UnsatisfiedLinkError no Java ao carregar libbrhealth_jni"
+### D. "UnsatisfiedLinkError no Java ao carregar libbrhealth_ffi"
 - **Causa**: O caminho da biblioteca compartilhada (`.so`/`.dylib`/`.dll`) não foi encontrado.
 - **Solução**: Passe o caminho absoluto ao instanciar `BRHealthEngine(libPath)` ou adicione o diretório `target/release` à variável de ambiente `LD_LIBRARY_PATH` (Linux) ou `DYLD_LIBRARY_PATH` (macOS).

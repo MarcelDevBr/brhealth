@@ -215,7 +215,7 @@ impl RecordBatchWrapper {
             }
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             if let Ok(res) = df.call_method1("__dlpack__", (stream,)) {
                 return Ok(res);
             }
@@ -234,7 +234,7 @@ impl RecordBatchWrapper {
     /// Converte diretamente o RecordBatch para um DataFrame Polars via Arrow PyCapsule.
     pub fn to_polars<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let polars = py.import("polars")?;
-        polars.call_method1("from_arrow", (slf.into_pyobject(py)?,))
+        polars.call_method1("DataFrame", (slf.into_pyobject(py)?,))
     }
 
     /// Converte o RecordBatch para um DataFrame do Pandas.
@@ -247,7 +247,7 @@ impl RecordBatchWrapper {
             }
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             if let Ok(pandas_df) = df.call_method0("to_pandas") {
                 return Ok(pandas_df);
             }
@@ -267,7 +267,7 @@ impl RecordBatchWrapper {
             }
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             if let Ok(dict) = df.call_method0("to_dict") {
                 return Ok(dict);
             }
@@ -294,7 +294,7 @@ impl RecordBatchWrapper {
             return batch.call_method1("__getitem__", (key,));
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             return df.call_method1("__getitem__", (key,));
         }
         Err(PyValueError::new_err(

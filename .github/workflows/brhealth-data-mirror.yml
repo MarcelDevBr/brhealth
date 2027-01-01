@@ -50,6 +50,7 @@ jobs:
   mirror-parquet:
     name: Fetch, Export Parquet & Generate FAIR SHA-256 Manifest
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       # `secrets` não é aceito em `if:` de passo; por isso a checagem é feita aqui
       HAS_R2: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
@@ -191,7 +192,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --upgrade huggingface_hub
-          huggingface-cli upload \
+          hf upload \
             "${HF_DATASET_REPO}" \
             mirror-out/ \
             "data/${YEAR}/${BASENAME}" \

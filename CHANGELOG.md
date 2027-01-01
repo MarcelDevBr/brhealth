@@ -21,14 +21,17 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **FHIR:** `Condition` e `Procedure` exigem o CNS do paciente para gerar o JSON; saem as constantes `RNDS_*_PROFILE`.
 - **R:** `fetch_source()` devolve um `data.frame`.
 - **Rust:** `domain::application` virou `application`; saem `ResilientTransport`, `LocalCachePort` e `MemoryCache`; `sha256_raw_payload` é opcional; Arrow 60 e PyO3 0.30.
+- **Java:** requer Java 22 ou mais novo e usa `libbrhealth_ffi`; o crate `brhealth-jni` foi unido ao `brhealth-ffi`. ROI com entrada inválida é `NaN`, não 0.
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
 - `brhealth status` e `scripts/check_sources.py`, que baixam e leem uma amostra real de cada fonte.
 - Leitura real de SINAN, SI-PNI, SISAB, SISCAN, SISVAN, BPS, Censo, PNAD, PeNSE, POF, MUNIC, CadÚnico, INMET, BDQueimadas, PRODES, SISAGUA, ERA5, WorldPop, PLISA e OpenAQ. O IHME lê o arquivo exportado pelo usuário.
+- `scripts/check_docs.py`, que executa os exemplos em Python da documentação.
 - Filtros na linha de comando: `brhealth fetch -f NOME=VALOR`.
 - Validade do cache (30 dias), ajustável por `max_cache_days` no Python.
 - Exportação do manifesto em PROV-O (`.jsonld`).
+- Interface C e C++: `brhealth_fetch_source_month`, para as fontes que exigem o mês.
 - Pacote R com `fetch_source()` e `provenance()`, testado no CI.
 
 ### Corrigido
@@ -50,7 +53,12 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Proveniência:** o manifesto cita todos os arquivos, com o hash dos bytes recebidos.
 - **Python:** `engine.ambulatory.fetch()` sempre falhava para o SIA.
 - **Cache:** a segunda leitura trazia só 1.024 linhas; `clean-cache` só apaga o que o BRHealth gravou.
+- **Amputações (SIGTAP):** `is_amputation_procedure` marcava hernioplastias (`0407…`) e ignorava as amputações (`0408…`). `is_dialysis_procedure` agora cobre as sessões de hemodiálise e de diálise peritoneal. Saem as constantes `PROCEDIMENTO_*`.
+- **Python:** `to_polars()` funciona no Polars 2, em que devolvia uma coluna única.
+- **C e C++:** a consulta devolvia só o primeiro lote de linhas.
 - Textos acentuados no lugar de códigos não derrubam mais o programa.
+
+- **Documentação:** o caso de Campinas trazia números e projeções sem fonte. Agora usa dados reais do SIH, conferidos com o TabNet, e é refeito por `examples/csap_campinas_sih.py`.
 
 ### Segurança
 - Dependências atualizadas: de 23 vulnerabilidades conhecidas para nenhuma (`cargo audit`).

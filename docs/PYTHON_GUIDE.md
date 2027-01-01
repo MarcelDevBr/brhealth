@@ -349,11 +349,11 @@ rxnorm = brhealth.map_atc_to_rxnorm("A10BA02")
 print(f"RxNorm Concept: {rxnorm}") # '6809'
 
 # Procedimentos especiais SIGTAP do SUS
-assert brhealth.is_amputation_procedure("0407040101") == True
+assert brhealth.is_amputation_procedure("0408050012") == True
 assert brhealth.is_dialysis_procedure("0305010107") == True
 
 # Decomposição estrutural do código SIGTAP de 10 dígitos (Grupo, Subgrupo, Forma, Seq, DV)
-grupo, subgrupo, forma, seq, dv = brhealth.parse_sigtap_code("0407040101")
+grupo, subgrupo, forma, seq, dv = brhealth.parse_sigtap_code("0408050012")
 print(f"SIGTAP: Grupo={grupo}, Subgrupo={subgrupo}, Sequencial={seq}, DV={dv}")
 ```
 

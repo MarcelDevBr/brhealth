@@ -55,8 +55,8 @@ run_step "Análise Estática de Qualidade (cargo clippy --workspace --all-target
     cargo clippy --workspace --all-targets -- -D warnings
 
 # 3. Testes Unitários e de Integração dos Cratas Principais
-run_step "Testes de Core, FFI, JNI e CLI" \
-    cargo test -p brhealth-core -p brhealth-ffi -p brhealth-jni -p brhealth-cli
+run_step "Testes de Core, FFI e CLI" \
+    cargo test -p brhealth-core -p brhealth-ffi -p brhealth-cli
 
 # 4. Testes do Módulo de Bindings Python
 run_step "Testes de Integração Python (PyO3 & Arrow PyCapsule)" \

@@ -46,6 +46,16 @@ G & c \in \{\text{B20–B24}, \text{D39.2}, \text{E23.0}\} \\
 
 O96 (morte materna tardia) e O97 (sequela) ficam fora.
 
+**Conferência com o TabNet** ([óbitos maternos por UF de residência](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sim/cnv/mat10uf.def), consulta em 2027-01-01):
+
+| Ano | BRHealth | TabNet | UFs iguais |
+|---|---:|---:|---:|
+| 2019 | 1.576 | 1.576 | 27 de 27 |
+| 2021 | 3.029 | 3.030 | 26 de 27 |
+| 2022 | 1.370 | 1.370 | 27 de 27 |
+
+A diferença de 2021 é um óbito do Paraná por F53.0, registrado como ocorrido fora da gravidez e do puerpério. A [nota técnica do TabNet](http://tabnet.datasus.gov.br/cgi/sim/Ob_Mu_Id_Fertil_Mat_1996_2012.pdf) diz que, havendo inconsistência, prioriza a causa; isso explica a contagem. O BRHealth segue o critério escrito nas duas notas, que só admite F53 até 42 dias ou sem informação do período.
+
 Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao/notas_tecnicas/NT-8-VIG-MORT-MATERNA.pdf); [Portaria GM/MS 1.119/2008](https://www.saude.mg.gov.br/wp-content/uploads/2025/01/Portaria1119de05062008.pdf); [Protocolos de codificações especiais em mortalidade (MS)](https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/svsa/doencas-cronicas-nao-transmissiveis-dcnt/protocolos-de-codificacoes-especiais-em-mortalidade.pdf); dicionário `SIM/CID10/DOCS/Estrutura_do_SIM_2025.pdf`.
 
 ### 3.2 SIH — internações
@@ -126,6 +136,8 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 | CID-10 → CID-11 | Código-tronco (antes do ponto) do mapa oficial, para 27 categorias. Serve para tabulação, não para recodificar casos. | [OMS, mapas 2026-01](https://icdcdn.who.int/static/releasefiles/2026-01/mapping.zip) |
 | Causas restritas por sexo | Listas 7.8.1 e 7.8.2. | [CID-10, Volume 2 (OMS, 2019)](https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf) |
 | TUSS | O primeiro dígito indica a tabela: 6 diárias e taxas, 7 materiais e OPME, 9 medicamentos; 1 a 5 e 8, procedimentos. A tabela 19 também tem códigos de 9 dígitos. | [ANS, dados abertos PDA-049](https://dadosabertos.ans.gov.br/FTP/PDA/terminologia_unificada_saude_suplementar_TUSS-049/) |
+| Amputação (SIGTAP) | Membro inferior, fora da oncologia: `0408040106`, `0408040114`, `0408050012`, `0408050020` e `0408060042`. O último é "dedo": a tabela não separa mão de pé. Só o procedimento principal da AIH é lido; amputações dentro de cirurgias múltiplas não aparecem. | [SIGTAP, competência 12/2024](ftp://ftp2.datasus.gov.br/public/sistemas/tup/downloads/) |
+| Diálise (SIGTAP) | Hemodiálise e diálise peritoneal do subgrupo `030501`, sem hemofiltração, ultrafiltração, treinamento e acompanhamento domiciliar. | [SIGTAP, competência 12/2024](ftp://ftp2.datasus.gov.br/public/sistemas/tup/downloads/) |
 | RxNorm | 12 medicamentos, pelo ingrediente. | [RxNav (NLM)](https://rxnav.nlm.nih.gov/REST/) |
 | FHIR | Recursos HL7 FHIR R4 base, **sem** declarar conformidade com a RNDS, cujos perfis exigem dados que o DATASUS não publica. | [FHIR R4](https://hl7.org/fhir/R4/), [guia da RNDS](https://rnds-fhir.saude.gov.br/), [RNDS no Simplifier](https://simplifier.net/redenacionaldedadosemsaude) |
 
@@ -145,7 +157,6 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 
 ## 9. O que ainda não foi conferido
 
-- Óbitos maternos do SIM contra os totais do TabNet.
 - Meses do SIA divididos em partes, com dados reais (só com simulação).
 - Conversão CID-9 ↔ CID-10: tabela resumida e aproximada. Não use em séries históricas.
 - Os nove códigos SNOMED CT, que dependem de edição licenciada.
@@ -155,4 +166,4 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 
 ## 10. Resultados que precisam ser refeitos
 
-Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; e a classificação TUSS. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; amputações e diálises identificadas pela SIGTAP; e a classificação TUSS. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
