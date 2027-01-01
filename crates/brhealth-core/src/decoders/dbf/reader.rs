@@ -16,7 +16,7 @@ use arrow::datatypes::{DataType, Field, Schema};
 use arrow::record_batch::RecordBatch;
 use chrono::NaiveDate;
 
-use crate::decoders::dbf::header::{DbfFieldDescriptor, DbfFieldType, DbfHeader};
+use crate::decoders::dbf::header::{DbfEncoding, DbfFieldDescriptor, DbfFieldType, DbfHeader};
 use crate::domain::ports::outbound::PortError;
 
 enum ColumnBuilder {
@@ -46,10 +46,10 @@ impl ColumnBuilder {
         }
     }
 
-    fn append_value(&mut self, raw_bytes: &[u8]) {
+    fn append_value(&mut self, raw_bytes: &[u8], encoding: DbfEncoding) {
         match self {
             Self::Utf8(builder) => {
-                let (text, _, _) = encoding_rs::WINDOWS_1252.decode(raw_bytes);
+                let text = encoding.decode(raw_bytes);
                 let trimmed = text.trim_end_matches('\0').trim_end();
                 if trimmed.is_empty() {
                     builder.append_null();
@@ -264,9 +264,9 @@ impl DbfDecoder {
                 let start = 1 + field.offset;
                 let end = start + field.length;
                 if end <= record_data.len() {
-                    builders[col_idx].append_value(&record_data[start..end]);
+                    builders[col_idx].append_value(&record_data[start..end], header.encoding);
                 } else {
-                    builders[col_idx].append_value(&[]);
+                    builders[col_idx].append_value(&[], header.encoding);
                 }
             }
         }
@@ -337,6 +337,29 @@ mod tests {
         }
 
         buf
+    }
+
+    #[test]
+    fn test_declared_code_page_is_respected() {
+        // Bytes do campo AUD_JUST do SIH de Santa Catarina (RDSC2501.dbc), que declara CP850.
+        let mut dbf = build_single_char_field_dbf("AUD_JUST", 12, &[b"CIR\xA3RGICA"]);
+        let read = |dbf: &[u8]| {
+            let batch = DbfDecoder::new().decode_to_record_batch(dbf).unwrap();
+            let col = batch.column(0).as_any().downcast_ref::<StringArray>();
+            col.unwrap().value(0).to_string()
+        };
+        dbf[29] = 0x02;
+        assert_eq!(read(&dbf), "CIRúRGICA");
+        dbf[29] = 0x03;
+        assert_eq!(read(&dbf), "CIR£RGICA");
+    }
+
+    #[test]
+    fn test_cp850_covers_the_whole_upper_half() {
+        let bytes: Vec<u8> = (0x80..=0xFF).collect();
+        let text = DbfEncoding::Cp850.decode(&bytes);
+        assert_eq!(text.chars().count(), 128);
+        assert!(text.starts_with("Çüéâ") && text.ends_with("■\u{a0}"));
     }
 
     #[test]
