@@ -131,7 +131,7 @@ pub fn validate_cns(code: &str) -> Result<CnsType, PortError> {
                 )))
             }
         }
-        b'7' | b'8' | b'9' => {
+        b'7'..=b'9' => {
             let mut sum: u32 = 0;
             for (i, &b) in bytes.iter().enumerate() {
                 let digit = u32::from(b - b'0');

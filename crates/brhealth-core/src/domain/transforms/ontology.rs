@@ -123,7 +123,7 @@ impl Icd10Chapter {
             b'Q' => Some(Self::CongenitalMalformations),
             b'R' => Some(Self::SymptomsAndAbnormalFindings),
             b'S' | b'T' => Some(Self::InjuryPoisoningExternalCauses),
-            b'V' | b'W' | b'X' | b'Y' => Some(Self::ExternalCausesMorbidityMortality),
+            b'V'..=b'Y' => Some(Self::ExternalCausesMorbidityMortality),
             b'Z' => Some(Self::HealthStatusFactors),
             b'U' => Some(Self::SpecialPurposes),
             _ => None,
