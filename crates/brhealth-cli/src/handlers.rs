@@ -8,11 +8,11 @@ use std::fs::File;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::analytics::csap::{
     classify_cid10, compute_csap_metrics, compute_primary_care_roi,
 };
 use brhealth_core::domain::analytics::mortality::{compute_apvp, compute_apvp_rate};
-use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::spatial::s2::{coord_to_s2_cell, s2_cell_to_coord};
 use brhealth_core::domain::transforms::ibge::{calculate_ibge_dv, harmonize_ibge_code};
@@ -33,6 +33,7 @@ struct FetchRequest {
     enrich_csap: bool,
     cache_dir: Option<PathBuf>,
     persist_cache: bool,
+    max_cache_days: Option<u32>,
     out_parquet: Option<PathBuf>,
 }
 
@@ -68,6 +69,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
             enrich_csap,
             cache_dir,
             persist_cache,
+            max_cache_days,
             out_parquet,
         } => {
             handle_fetch(FetchRequest {
@@ -81,6 +83,7 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
                 enrich_csap,
                 cache_dir,
                 persist_cache,
+                max_cache_days,
                 out_parquet,
             })
             .await?
@@ -326,6 +329,7 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         enrich_csap: req.enrich_csap,
         reference_population: None,
         persist_to_cache: req.persist_cache,
+        max_cache_days: req.max_cache_days,
         cache_base_path: Some(resolved_cache_path),
         custom_steps: Vec::new(),
     };
@@ -428,13 +432,23 @@ async fn handle_fetch(req: FetchRequest) -> Result<(), Box<dyn std::error::Error
         "  ├─ Timestamp UTC:     {}",
         result.manifest.execution_metadata.timestamp_utc
     );
+    println!("  ├─ Situação do dado:  {}", result.data_freshness);
     for src in &result.manifest.sources {
         println!(
             "  ├─ Fonte Oficial:     {} ({})",
             src.source_name, src.scope
         );
         println!("  │   URI:              {}", src.uri);
-        println!("  │   SHA-256 Bruto:    {}", src.sha256_raw_payload);
+        println!(
+            "  │   SHA-256 Bruto:    {}",
+            src.sha256_raw_payload
+                .as_deref()
+                .unwrap_or("não calculado (só o começo do arquivo foi lido)")
+        );
+        println!(
+            "  │   Baixado em:       {}",
+            src.retrieved_at.format("%Y-%m-%d %H:%M UTC")
+        );
     }
     println!(
         "  └─ Etapas Auditadas:  {} etapas registradas no manifesto",

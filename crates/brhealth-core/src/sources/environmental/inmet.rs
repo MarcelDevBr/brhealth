@@ -22,7 +22,6 @@ use std::io::{Cursor, Read};
 
 use chrono::{NaiveDate, NaiveTime};
 
-use crate::domain::source_spi::with_source_uri;
 use crate::domain::spatial::h3::coord_to_h3_index;
 use crate::sources::tabular::{
     BatchWriter, Cell, TextEncoding, month_filter, parse_number, row_limit, run_blocking, uf_filter,
@@ -221,7 +220,7 @@ impl HealthDataSourceSPI for InmetDataSource {
         let bytes = context.transport.fetch_bytes(&uri).await?;
         let batch =
             run_blocking(move || Self::decode(bytes, uf, month.as_deref(), limit, writer)).await?;
-        Ok(vec![with_source_uri(batch, &uri)?])
+        Ok(vec![batch])
     }
 }
 

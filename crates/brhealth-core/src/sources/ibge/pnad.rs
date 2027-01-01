@@ -14,7 +14,6 @@ use async_trait::async_trait;
 
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
-use crate::domain::source_spi::with_source_uri;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
     SourceMetadata,
@@ -274,7 +273,7 @@ impl HealthDataSourceSPI for IbgePnadDataSource {
                 .map_err(|e| PortError::TransformationError(e.to_string()))
         })
         .await?;
-        Ok(vec![with_source_uri(joined, &sources.join(" "))?])
+        Ok(vec![joined])
     }
 }
 

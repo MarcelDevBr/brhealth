@@ -18,22 +18,16 @@ use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext, SourceMaturity,
 };
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::sources::*;
 
 fn create_test_context() -> (SourceExecutionContext, Arc<MockTransport>) {
     let transport = Arc::new(MockTransport::new());
     let decompressor = Arc::new(DbcDecompressor::new().expect("Decompressor"));
-    let cache = Arc::new(MemoryCache::new());
-    let state = Arc::new(MemorySyncState::new());
 
     let ctx = SourceExecutionContext {
         transport: transport.clone(),
         decompressor,
-        cache,
-        state,
     };
     (ctx, transport)
 }
@@ -204,15 +198,7 @@ async fn test_source_datasus_sinan_real_file() {
     // Só em PRELIM: usa o preliminar e registra de onde veio
     let (ctx, transport) = create_test_context();
     transport.register_response(PRELIM, FILE.to_vec());
-    let batch = source
-        .fetch_and_decode(&params, &ctx)
-        .await
-        .unwrap()
-        .remove(0);
-    assert_eq!(
-        batch.schema().metadata().get("brhealth.source_uri"),
-        Some(&PRELIM.to_string())
-    );
+    assert!(source.fetch_and_decode(&params, &ctx).await.is_ok());
 }
 
 /// SIH, SIM, SINASC e SIA trazem a data como texto; o óbito do SIH vem como número.

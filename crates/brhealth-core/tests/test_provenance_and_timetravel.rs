@@ -45,7 +45,8 @@ fn test_fair_provenance_and_timetravel_integration() {
         source_name: "datasus.sim".into(),
         scope: "AC".into(),
         uri: format!("lakehouse://datasus.sim/{}", snapshot.file_path),
-        sha256_raw_payload: snapshot.sha256_parquet.clone(),
+        sha256_raw_payload: Some(snapshot.sha256_parquet.clone()),
+        size_bytes: 0,
         retrieved_at: snapshot.created_at,
     };
 
@@ -67,7 +68,7 @@ fn test_fair_provenance_and_timetravel_integration() {
         .and_then(|g| g.as_array())
         .unwrap();
     assert!(graph.iter().any(|node| {
-        node.get("prov:version")
+        node.get("brhealth:version")
             .and_then(|v| v.as_str())
             .map(|s| s == env!("CARGO_PKG_VERSION"))
             .unwrap_or(false)

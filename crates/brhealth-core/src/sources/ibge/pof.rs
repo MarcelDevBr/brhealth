@@ -20,7 +20,6 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 use std::ops::Range;
 
-use crate::domain::source_spi::with_source_uri;
 use crate::sources::tabular::{
     BatchWriter, Cell, check_year, for_each_line, row_limit, run_blocking, uf_filter,
 };
@@ -254,6 +253,6 @@ impl HealthDataSourceSPI for IbgePofDataSource {
         let writer = BatchWriter::new(self.target_schema())?;
         let bytes = context.transport.fetch_bytes(&uri).await?;
         let batch = run_blocking(move || Self::decode(bytes, uf, limit, writer)).await?;
-        Ok(vec![with_source_uri(batch, &uri)?])
+        Ok(vec![batch])
     }
 }

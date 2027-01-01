@@ -15,6 +15,7 @@ use arrow::ffi::{FFI_ArrowArray, FFI_ArrowSchema};
 use arrow::record_batch::RecordBatch;
 
 use brhealth_core::domain::analytics::csap::{classify_cid10, compute_primary_care_roi};
+use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::spatial::coord_to_h3_index;
 use brhealth_core::domain::transforms::ibge::calculate_ibge_dv;
 pub mod c_data;
@@ -178,7 +179,7 @@ pub unsafe extern "C" fn brhealth_export_arrow_batch(
 
 /// Handle opaco para o cliente do motor analítico BRHealth.
 pub struct BRHealthClientHandle {
-    pub app_service: std::sync::Arc<brhealth_core::domain::application::BRHealthApplicationService>,
+    pub app_service: std::sync::Arc<brhealth_core::application::BRHealthApplicationService>,
     pub rt: tokio::runtime::Runtime,
 }
 
@@ -187,7 +188,7 @@ pub struct BRHealthClientHandle {
 /// Retorna ponteiro opaco para `BRHealthClientHandle` ou nulo em caso de falha de alocação de runtime.
 #[unsafe(no_mangle)]
 pub extern "C" fn brhealth_client_create() -> *mut BRHealthClientHandle {
-    use brhealth_core::domain::application::BRHealthApplicationService;
+    use brhealth_core::application::BRHealthApplicationService;
     use std::sync::Arc;
 
     let rt = match tokio::runtime::Builder::new_multi_thread()
@@ -255,7 +256,7 @@ pub unsafe extern "C" fn brhealth_fetch_source(
     out_array: *mut FFI_ArrowArray,
     out_schema: *mut FFI_ArrowSchema,
 ) -> i32 {
-    use brhealth_core::domain::application::PipelineExecutionOptions;
+    use brhealth_core::application::PipelineExecutionOptions;
     use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
     use std::collections::HashMap;
 
@@ -295,6 +296,7 @@ pub unsafe extern "C" fn brhealth_fetch_source(
         enrich_csap: false,
         reference_population: None,
         persist_to_cache: false,
+        max_cache_days: None,
         cache_base_path: None,
         custom_steps: Vec::new(),
     };
@@ -313,6 +315,12 @@ pub unsafe extern "C" fn brhealth_fetch_source(
 
     match res {
         Ok(pipeline_result) => {
+            if let DataFreshness::Stale { .. } = pipeline_result.data_freshness {
+                eprintln!(
+                    "[brhealth] {source_id_str}: dado {}",
+                    pipeline_result.data_freshness
+                );
+            }
             let batch = if pipeline_result.batches.is_empty() {
                 match app.registry().get(&source_id_str) {
                     Ok(s) => RecordBatch::new_empty(s.target_schema()),

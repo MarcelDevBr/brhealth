@@ -18,8 +18,6 @@ use brhealth_core::domain::ports::outbound::{DecompressorPort, PortError};
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::sources::*;
 
@@ -73,8 +71,6 @@ async fn fetch(
     let context = SourceExecutionContext {
         transport,
         decompressor: Arc::new(DbcDecompressor::new()?),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     };
     let mut batches = source.fetch_and_decode(params, &context).await?;
     assert_eq!(
@@ -584,8 +580,6 @@ async fn test_vital_statistics_fall_back_to_preliminary_only_when_final_is_missi
     let context = SourceExecutionContext {
         transport: transport.clone(),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     };
     transport.register_response(
         "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/PRELIM/DORES/DOAC2026.dbc",
@@ -705,8 +699,6 @@ async fn test_siasus_reads_every_part_of_a_split_month() {
     let context = SourceExecutionContext {
         transport: transport.clone(),
         decompressor: Arc::new(AlreadyDecompressed),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     };
     assert!(source.fetch_and_decode(&params, &context).await.is_err());
     for part in ["a", "b"] {

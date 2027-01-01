@@ -20,7 +20,6 @@ use std::io::{Cursor, Read};
 
 use calamine::{Data, Reader, Xlsx};
 
-use crate::domain::source_spi::with_source_uri;
 use crate::sources::tabular::{BatchWriter, Cell, check_year, row_limit, run_blocking, uf_filter};
 
 const EDITIONS: [(u16, &str); 2] = [
@@ -206,6 +205,6 @@ impl HealthDataSourceSPI for IbgeMunicDataSource {
             Self::decode(Self::workbook(bytes, &name)?, year, uf, limit, writer)
         })
         .await?;
-        Ok(vec![with_source_uri(batch, &uri)?])
+        Ok(vec![batch])
     }
 }

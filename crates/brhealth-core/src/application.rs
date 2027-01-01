@@ -20,9 +20,12 @@ use crate::domain::ports::inbound::{
     ProvenanceExtractionPort, SnapshotTimeTravelPort, SpatialJoinEnginePort,
 };
 use crate::domain::ports::outbound::{PortError, SyncStatePort};
-use crate::domain::provenance::{FairManifest, PipelineStep, SourceProvenance, compute_sha256};
+use crate::domain::provenance::{
+    DataFreshness, FairManifest, PipelineStep, SOURCE_FILES_METADATA_KEY, SourceFile,
+    SourceProvenance,
+};
 use crate::domain::registry::SourceRegistry;
-use crate::domain::source_spi::{DataQueryParams, SOURCE_URI_METADATA_KEY, SourceExecutionContext};
+use crate::domain::source_spi::{DataQueryParams, SourceExecutionContext};
 use crate::domain::spatial::h3::append_h3_column;
 use crate::domain::transforms::ibge::harmonize_ibge_code;
 use crate::domain::transforms::ontology::MedicalOntologyHarmonizer;
@@ -31,13 +34,13 @@ use crate::domain::transforms::pipeline::{
     TransformationPipeline,
 };
 
-use crate::infrastructure::storage::hive_parquet::HiveParquetStore;
-use crate::infrastructure::transport::resilience::DataFreshness;
+use crate::infrastructure::storage::hive_parquet::{HiveParquetStore, SnapshotRecord};
+use crate::infrastructure::transport::RecordingTransport;
 
 /// Subpasta do cache. Muda quando o conteúdo gravado por versões anteriores deixa de ser confiável.
 ///
-/// Os dados sem esta subpasta têm datas, óbitos e CSAP errados e não são mais lidos.
-const CACHE_FORMAT: &str = "v2";
+/// Até a v2, os dados tinham valores inventados no lugar dos ausentes e não traziam a procedência.
+const CACHE_FORMAT: &str = "v3";
 
 /// Opções de configuração para o pipeline analítico de ponta a ponta.
 #[derive(Debug, Clone, Default)]
@@ -54,6 +57,9 @@ pub struct PipelineExecutionOptions {
     pub reference_population: Option<u64>,
     /// Se verdadeiro, grava os lotes no cache local Hive-Parquet com time-travel determinístico.
     pub persist_to_cache: bool,
+    /// Idade máxima do cache, em dias; além dela o dado é baixado de novo. O padrão é
+    /// [`DEFAULT_CACHE_DAYS`], e `0` sempre baixa. Não vale para consultas com `as_of_snapshot`.
+    pub max_cache_days: Option<u32>,
     /// Caminho do diretório raiz para persistência do cache Hive-Parquet.
     pub cache_base_path: Option<std::path::PathBuf>,
     /// Passos customizados adicionais de transformação colunar (Chain of Responsibility).
@@ -93,12 +99,36 @@ pub struct BRHealthApplicationService {
     ontology_harmonizer: Arc<MedicalOntologyHarmonizer>,
 }
 
-/// URI de onde os dados vieram: a anotada no lote pela fonte ou, na falta dela, a padrão.
-fn effective_source_uri(batches: &[RecordBatch], default: &str) -> String {
-    batches
-        .first()
-        .and_then(|b| b.schema().metadata().get(SOURCE_URI_METADATA_KEY).cloned())
-        .unwrap_or_else(|| default.to_string())
+/// Validade padrão do cache. Os órgãos republicam arquivos com correções sem mudar o nome.
+pub const DEFAULT_CACHE_DAYS: u32 = 30;
+
+/// Dados lidos e a procedência deles.
+struct Ingested {
+    batches: Vec<RecordBatch>,
+    files: Vec<SourceFile>,
+    freshness: DataFreshness,
+    from_cache: bool,
+}
+
+/// Procedência gravada no lote quando ele foi baixado.
+fn source_files_of(batch: &RecordBatch) -> Result<Vec<SourceFile>, PortError> {
+    match batch.schema().metadata().get(SOURCE_FILES_METADATA_KEY) {
+        Some(json) => serde_json::from_str(json)
+            .map_err(|e| PortError::CacheError(format!("Procedência ilegível no cache: {e}"))),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn with_source_files(batch: RecordBatch, files: &[SourceFile]) -> Result<RecordBatch, PortError> {
+    let json =
+        serde_json::to_string(files).map_err(|e| PortError::TransformationError(e.to_string()))?;
+    let mut schema = batch.schema().as_ref().clone();
+    schema
+        .metadata
+        .insert(SOURCE_FILES_METADATA_KEY.to_string(), json);
+    batch
+        .with_schema(Arc::new(schema))
+        .map_err(|e| PortError::TransformationError(e.to_string()))
 }
 
 impl BRHealthApplicationService {
@@ -117,7 +147,7 @@ impl BRHealthApplicationService {
     }
 
     /// Constrói uma instância padrão pronta para produção com pacotes oficiais (Brasil e Global),
-    /// transporte multiprotocolo (FTP/HTTP/HTTPS/file), descompressor nativo DBC, cache em memória
+    /// transporte multiprotocolo (FTP/HTTP/HTTPS/file), descompressor nativo DBC
     /// e controle de estado persistente em disco (com fallback seguro para memória).
     pub fn standard_in_memory() -> Result<Self, PortError> {
         let registry = Arc::new(SourceRegistry::standard());
@@ -130,13 +160,10 @@ impl BRHealthApplicationService {
                 Ok(disk_state) => Arc::new(disk_state),
                 Err(_) => Arc::new(crate::infrastructure::state::MemorySyncState::new()),
             };
-        let cache = Arc::new(crate::infrastructure::cache::MemoryCache::new());
 
         let context = Arc::new(SourceExecutionContext {
             transport,
             decompressor,
-            cache,
-            state: sync_state.clone(),
         });
 
         Ok(Self::new(registry, context, sync_state))
@@ -182,142 +209,129 @@ impl BRHealthApplicationService {
         store.status(source_id)
     }
 
-    /// Executa o pipeline analítico de ponta a ponta:
-    /// Cache Check (Hit prioritário) $\to$ Ingestão $\to$ Descompressão $\to$ Harmonização IBGE $\to$ Indexação H3 $\to$ Enriquecimento CSAP $\to$ Cache Hive-Parquet $\to$ Manifesto FAIR W3C PROV-O.
+    /// Obtém os dados do cache, se ainda valerem, ou da fonte.
     ///
-    /// Se o dado já residir no cache local Hive-Parquet, ele é retornado instantaneamente sem tráfego de rede.
-    /// Em caso de ausência no cache, busca na fonte primária (ou espelhos mirrors), decodifica e grava no cache local.
+    /// Se a fonte falhar e houver um cache vencido, ele é devolvido como [`DataFreshness::Stale`],
+    /// com a data real do download.
+    async fn ingest(
+        &self,
+        source_id: &str,
+        params: &DataQueryParams,
+        options: &PipelineExecutionOptions,
+        store: Option<&HiveParquetStore>,
+    ) -> Result<Ingested, PortError> {
+        let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
+        let cached = match store {
+            None => None,
+            Some(store) => store
+                .find_as_of(
+                    source_id,
+                    uf,
+                    i32::from(params.year),
+                    params.month,
+                    Some(&params.extra_filters),
+                    params.as_of_snapshot.unwrap_or_else(Utc::now),
+                )?
+                .map(|record| (store, record)),
+        };
+        let read = |store: &HiveParquetStore, record: &SnapshotRecord, freshness| {
+            let batch = store.read_snapshot(source_id, record.snapshot_id)?;
+            Ok::<_, PortError>(Ingested {
+                files: source_files_of(&batch)?,
+                batches: vec![batch],
+                freshness,
+                from_cache: true,
+            })
+        };
+
+        if let Some(as_of) = params.as_of_snapshot {
+            return match cached {
+                Some((store, record)) => read(store, &record, DataFreshness::Fresh),
+                // Baixar agora entregaria o dado de hoje como se fosse o daquela data
+                None => Err(PortError::ResourceNotFound(format!(
+                    "'{source_id}': não há cópia local salva até {}",
+                    as_of.format("%Y-%m-%d %H:%M UTC")
+                ))),
+            };
+        }
+        let max_age =
+            chrono::Duration::days(options.max_cache_days.unwrap_or(DEFAULT_CACHE_DAYS).into());
+        if let Some((store, record)) = &cached
+            && Utc::now() - record.created_at < max_age
+        {
+            return read(store, record, DataFreshness::Fresh);
+        }
+
+        let recorder = Arc::new(RecordingTransport::new(self.context.transport.clone()));
+        let context = SourceExecutionContext {
+            transport: recorder.clone(),
+            decompressor: self.context.decompressor.clone(),
+        };
+        let source = self.registry.get(source_id)?;
+        match source.fetch_and_decode(params, &context).await {
+            Ok(batches) => {
+                let files = recorder.files();
+                let batches = batches
+                    .into_iter()
+                    .map(|batch| with_source_files(batch, &files))
+                    .collect::<Result<_, _>>()?;
+                Ok(Ingested {
+                    batches,
+                    files,
+                    freshness: DataFreshness::Fresh,
+                    from_cache: false,
+                })
+            }
+            Err(failure) => match &cached {
+                Some((store, record)) => {
+                    eprintln!(
+                        "⚠ [BRHealth Aviso] '{source_id}' falhou ({failure}). Usando a cópia local de {}.",
+                        record.created_at.format("%Y-%m-%d")
+                    );
+                    let freshness = DataFreshness::Stale {
+                        cached_at: record.created_at,
+                        reason: failure.to_string(),
+                    };
+                    read(store, record, freshness)
+                }
+                None => Err(match failure {
+                    PortError::TransportError(_) | PortError::IoError(_) => {
+                        PortError::DegradedSource(format!(
+                            "A fonte '{source_id}' está inacessível e não há cópia local: {failure}"
+                        ))
+                    }
+                    other => other,
+                }),
+            },
+        }
+    }
+
+    /// Executa o pipeline de ponta a ponta: cache ou download, transformações, gravação no cache e
+    /// manifesto FAIR (W3C PROV-O) com o hash de cada arquivo baixado.
     pub async fn execute_full_pipeline(
         &self,
         source_id: &str,
         params: &DataQueryParams,
         options: &PipelineExecutionOptions,
     ) -> Result<PipelineExecutionResult, PortError> {
-        let source = self.registry.get(source_id)?;
-        let locator = source.resolve_locator(params)?;
-        let mirror_uris = source.mirror_uris(params);
-
         let cache_dir = options
             .cache_base_path
             .clone()
             .unwrap_or_else(crate::infrastructure::cache::default_cache_dir)
             .join(CACHE_FORMAT);
         let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let as_of = params.as_of_snapshot.unwrap_or_else(Utc::now);
+        let store = HiveParquetStore::new(&cache_dir)
+            .inspect_err(|e| eprintln!("⚠ [BRHealth Aviso] Cache indisponível: {e}"))
+            .ok();
 
-        // 1. Verificação prioritária de Cache Local Hive-Parquet particionado (uf, year, month, extra_filters)
-        let (raw_batches, data_freshness, effective_locator, raw_payload_sha256, from_cache) =
-            if let Ok(store) = HiveParquetStore::new(&cache_dir)
-                && let Ok(Some(cached_batch)) = store.read_as_of_partitioned(
-                    source_id,
-                    uf,
-                    params.year as i32,
-                    params.month,
-                    Some(&params.extra_filters),
-                    as_of,
-                )
-            {
-                let uri = effective_source_uri(std::slice::from_ref(&cached_batch), &locator);
-                (vec![cached_batch], DataFreshness::Fresh, uri, None, true)
-            } else {
-                // 2. Cache miss: Ingestão remota com fallback resiliente em espelhos (mirrors)
-                match self.execute_query(source_id, params).await {
-                    Ok(batches) => {
-                        let uri = effective_source_uri(&batches, &locator);
-                        (batches, DataFreshness::Fresh, uri, None, false)
-                    }
-                    Err(primary_err) => {
-                        let mut mirror_result: Option<(Vec<RecordBatch>, String, String)> = None;
-                        for (idx, mirror_uri) in mirror_uris.iter().enumerate() {
-                            eprintln!(
-                                "ℹ [BRHealth] Tentando espelho de contingência #{}/{} para '{}': {}",
-                                idx + 1,
-                                mirror_uris.len(),
-                                source_id,
-                                mirror_uri
-                            );
-                            if let Ok(bytes) = self.context.transport.fetch_bytes(mirror_uri).await
-                            {
-                                eprintln!(
-                                    "✓ [BRHealth] Espelho conectado com sucesso. Descomprimindo e decodificando payload..."
-                                );
-                                let mirror_sha256 = compute_sha256(&bytes);
-                                let dbf_decoder = crate::decoders::dbf::DbfDecoder::new();
-                                let decoded_batch =
-                                    match self.context.decompressor.decompress(&bytes) {
-                                        Ok(decompressed) => {
-                                            dbf_decoder.decode_to_record_batch(&decompressed)
-                                        }
-                                        Err(_) => dbf_decoder.decode_to_record_batch(&bytes),
-                                    };
-
-                                if let Ok(raw_batch) = decoded_batch {
-                                    mirror_result =
-                                        Some((vec![raw_batch], mirror_uri.clone(), mirror_sha256));
-                                    break;
-                                }
-                            }
-                        }
-
-                        if let Some((batches, mirror_uri, mirror_sha256)) = mirror_result {
-                            (
-                                batches,
-                                DataFreshness::Stale {
-                                    cached_at: Utc::now(),
-                                    reason: format!(
-                                        "Obtido via mirror após falha primária: {primary_err}"
-                                    ),
-                                },
-                                mirror_uri,
-                                Some(mirror_sha256),
-                                false,
-                            )
-                        } else if let Ok(store) = HiveParquetStore::new(&cache_dir)
-                            && let Ok(Some(cached_batch)) = store.read_as_of_partitioned(
-                                source_id,
-                                uf,
-                                params.year as i32,
-                                params.month,
-                                Some(&params.extra_filters),
-                                Utc::now(),
-                            )
-                        {
-                            eprintln!(
-                                "⚠ [BRHealth] Rede indisponível. Servindo snapshot local em cache para '{}'.",
-                                source_id
-                            );
-                            (
-                                vec![cached_batch],
-                                DataFreshness::Stale {
-                                    cached_at: Utc::now(),
-                                    reason: format!(
-                                        "Cache stale após falha de todas as fontes: {primary_err}"
-                                    ),
-                                },
-                                locator.clone(),
-                                None,
-                                true,
-                            )
-                        } else {
-                            return Err(PortError::DegradedSource(format!(
-                                "A fonte oficial '{}' está temporariamente inacessível e não há dados em cache local.\nDetalhes técnicos: {}\nSugestão: Verifique sua conexão à internet ou execute a limpeza do cache se aplicável.",
-                                source_id, primary_err
-                            )));
-                        }
-                    }
-                }
-            };
-
-        // 3. Resolver hash criptográfico real SHA-256 sobre os bytes do conteúdo (nunca sobre a URL)
-        let raw_bytes_sha256 = if let Some(hash) = raw_payload_sha256 {
-            hash
-        } else if let Some(state_ver) = self.sync_state.get_snapshot_version(source_id)
-            && is_valid_sha256_hex(&state_ver)
-        {
-            state_ver
-        } else {
-            compute_batches_sha256(&raw_batches)?
-        };
+        let Ingested {
+            batches: raw_batches,
+            files,
+            freshness: data_freshness,
+            from_cache,
+        } = self
+            .ingest(source_id, params, options, store.as_ref())
+            .await?;
 
         // 4. Processamento de transformações colunares via Chain of Responsibility + registro de auditoria FAIR
         let mut pipeline = TransformationPipeline::new();
@@ -329,7 +343,7 @@ impl BRHealthApplicationService {
             operator: "ingestion".into(),
             details: serde_json::json!({
                 "source_id": source_id,
-                "uri": effective_locator,
+                "files": files.len(),
                 "from_cache": from_cache,
                 "year": params.year,
                 "month": params.month,
@@ -416,11 +430,11 @@ impl BRHealthApplicationService {
         let mut persisted_snapshot_id = None;
         if !from_cache
             && options.persist_to_cache
-            && let Ok(store) = HiveParquetStore::new(&cache_dir)
+            && let Some(store) = &store
         {
             // Sem as transformações: elas dependem das opções de cada consulta e são refeitas na leitura
             for batch in &raw_batches {
-                if let Ok(snap_record) = store.save_batch_partitioned(
+                match store.save_batch_partitioned(
                     source_id,
                     uf,
                     params.year as i32,
@@ -428,7 +442,8 @@ impl BRHealthApplicationService {
                     Some(&params.extra_filters),
                     batch,
                 ) {
-                    persisted_snapshot_id = Some(snap_record.snapshot_id.to_string());
+                    Ok(record) => persisted_snapshot_id = Some(record.snapshot_id.to_string()),
+                    Err(e) => eprintln!("⚠ [BRHealth Aviso] Não foi possível gravar o cache: {e}"),
                 }
             }
             if let Some(ref snap_id) = persisted_snapshot_id {
@@ -441,13 +456,17 @@ impl BRHealthApplicationService {
         }
 
         // 7. Emissão do manifesto criptográfico FAIR W3C PROV-O completo com passos executados
-        let sources = vec![SourceProvenance {
-            source_name: source_id.to_string(),
-            scope: uf.to_string(),
-            uri: effective_locator,
-            sha256_raw_payload: raw_bytes_sha256,
-            retrieved_at: Utc::now(),
-        }];
+        let sources = files
+            .into_iter()
+            .map(|file| SourceProvenance {
+                source_name: source_id.to_string(),
+                scope: uf.to_string(),
+                uri: file.uri,
+                sha256_raw_payload: file.sha256,
+                size_bytes: file.size_bytes,
+                retrieved_at: file.retrieved_at,
+            })
+            .collect();
         let manifest = FairManifest::new(sources, pipeline_steps);
 
         Ok(PipelineExecutionResult {
@@ -498,7 +517,8 @@ impl ProvenanceExtractionPort for BRHealthApplicationService {
                 source_name: "RawHealthDataPayload".into(),
                 scope: "IngestionPayload".into(),
                 uri: u.clone(),
-                sha256_raw_payload: h.clone(),
+                sha256_raw_payload: Some(h.clone()),
+                size_bytes: 0,
                 retrieved_at: Utc::now(),
             })
             .collect();
@@ -573,39 +593,4 @@ impl GlobalHarmonizationPort for BRHealthApplicationService {
     fn map_icd10_to_icd11(&self, icd10_code: &str) -> Option<String> {
         self.ontology_harmonizer.map_icd10_to_icd11(icd10_code)
     }
-}
-
-/// Verifica se uma string possui o formato exato de um hash SHA-256 em hexadecimal (64 dígitos hex).
-fn is_valid_sha256_hex(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
-}
-
-/// Calcula o hash criptográfico SHA-256 determinístico sobre a serialização Arrow IPC de uma coleção de `RecordBatch`.
-fn compute_batches_sha256(batches: &[RecordBatch]) -> Result<String, PortError> {
-    use arrow::ipc::writer::StreamWriter;
-    use sha2::{Digest, Sha256};
-
-    let mut hasher = Sha256::new();
-    for batch in batches {
-        let mut buffer = Vec::new();
-        {
-            let mut writer = StreamWriter::try_new(&mut buffer, &batch.schema()).map_err(|e| {
-                PortError::TabularDecodeError(format!(
-                    "Falha ao inicializar stream Arrow IPC para SHA-256: {e}"
-                ))
-            })?;
-            writer.write(batch).map_err(|e| {
-                PortError::TabularDecodeError(format!(
-                    "Falha ao gravar lote Arrow IPC para SHA-256: {e}"
-                ))
-            })?;
-            writer.finish().map_err(|e| {
-                PortError::TabularDecodeError(format!(
-                    "Falha ao finalizar stream Arrow IPC para SHA-256: {e}"
-                ))
-            })?;
-        }
-        hasher.update(&buffer);
-    }
-    Ok(format!("{:x}", hasher.finalize()))
 }

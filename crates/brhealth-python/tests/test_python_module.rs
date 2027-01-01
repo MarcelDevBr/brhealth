@@ -248,6 +248,7 @@ fn test_python_engine_new_accessors_and_top_level_fetch() {
             None,
             false,
             None,
+            None,
         );
         assert!(res_err.is_err());
     });

@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
-use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::catalog::{
     source_dictionary as core_source_dictionary, source_info as core_source_info,
     source_variables as core_source_variables,
@@ -169,6 +169,7 @@ fn fetch_source_json(
         enrich_csap,
         reference_population: None,
         persist_to_cache: false,
+        max_cache_days: None,
         cache_base_path: None,
         custom_steps: Vec::new(),
     };

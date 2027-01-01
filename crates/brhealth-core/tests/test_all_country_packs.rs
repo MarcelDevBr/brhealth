@@ -12,8 +12,6 @@ use brhealth_core::domain::registry::SourceRegistry;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::{create_pack_brasil, create_pack_global};
 
@@ -205,14 +203,10 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
 
     let transport = Arc::new(MockTransport::new());
     let decompressor = Arc::new(DbcDecompressor::new().unwrap());
-    let cache = Arc::new(MemoryCache::new());
-    let state = Arc::new(MemorySyncState::new());
 
     let context = SourceExecutionContext {
         transport: transport.clone(),
         decompressor: decompressor.clone(),
-        cache: cache.clone(),
-        state: state.clone(),
     };
 
     let params = DataQueryParams {
@@ -249,7 +243,7 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
 
 #[test]
 fn test_source_registry_standard_traits_and_application_service_factory() {
-    use brhealth_core::domain::application::BRHealthApplicationService;
+    use brhealth_core::application::BRHealthApplicationService;
 
     // 1. Construtor standard()
     let registry = SourceRegistry::standard();

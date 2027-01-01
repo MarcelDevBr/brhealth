@@ -20,7 +20,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata, with_source_uri,
+    SourceMaturity, SourceMetadata,
 };
 use crate::domain::transforms::ibge::resolve_uf;
 
@@ -151,7 +151,7 @@ impl HealthDataSourceSPI for SinanDataSource {
         };
         let uf_filter = uf.as_ref().map(|values| ("SG_UF_NOT", values.as_slice()));
 
-        let (uri, bytes) = fetch_final_or_preliminary(
+        let (_, bytes) = fetch_final_or_preliminary(
             context,
             self.resolve_locator(params)?,
             Self::locator(params, "PRELIM"),
@@ -160,6 +160,6 @@ impl HealthDataSourceSPI for SinanDataSource {
 
         let dbf = context.decompressor.decompress(&bytes)?;
         let raw = DbfDecoder::new().decode_columns(&dbf, &COLUMNS, uf_filter)?;
-        Ok(vec![with_source_uri(self.harmonize_batch(&raw)?, &uri)?])
+        Ok(vec![self.harmonize_batch(&raw)?])
     }
 }

@@ -24,7 +24,6 @@ use chrono::DateTime;
 use flate2::read::MultiGzDecoder;
 use tokio::task::JoinSet;
 
-use crate::domain::source_spi::with_source_uri;
 use crate::domain::spatial::h3::coord_to_h3_index;
 use crate::sources::tabular::{BatchWriter, Cell, CsvTable, TextEncoding, row_limit, uf_filter};
 
@@ -209,7 +208,6 @@ impl HealthDataSourceSPI for OpenAqDataSource {
         params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError> {
-        let uri = self.resolve_locator(params)?;
         let month = params.month.unwrap_or(1);
         let limit = row_limit(params)?;
         let listings = Self::stations(params)?
@@ -237,6 +235,6 @@ impl HealthDataSourceSPI for OpenAqDataSource {
                 Self::read_day(&day, limit, &mut writer)?;
             }
         }
-        Ok(vec![with_source_uri(writer.finish()?, &uri)?])
+        Ok(vec![writer.finish()?])
     }
 }

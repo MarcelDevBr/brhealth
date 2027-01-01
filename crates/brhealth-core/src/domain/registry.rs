@@ -18,15 +18,6 @@ impl SourceRegistry {
         Self::default()
     }
 
-    /// Cria uma instância pré-populada com todos os pacotes oficiais (Brasil e Global).
-    #[must_use]
-    pub fn standard() -> Self {
-        let mut reg = Self::default();
-        reg.extend(crate::sources::create_pack_brasil());
-        reg.extend(crate::sources::create_pack_global());
-        reg
-    }
-
     /// Quantidade de fontes registradas.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -248,19 +239,5 @@ schema_columns:
         assert!(reg.get("test_dynamic_source").is_ok());
         // Suporte a alias underscore/dot
         assert!(reg.contains("test.dynamic.source"));
-    }
-
-    #[test]
-    fn test_fuzzy_matching_suggestion_on_not_found() {
-        let mut reg = SourceRegistry::new();
-        reg.extend(crate::sources::create_pack_brasil());
-
-        let err = match reg.get("datasus.sih_inexistente") {
-            Err(e) => e,
-            Ok(_) => panic!("Deveria retornar erro para fonte inexistente"),
-        };
-        let msg = err.to_string();
-        assert!(msg.contains("datasus.sih"));
-        assert!(msg.contains("Fontes disponíveis"));
     }
 }

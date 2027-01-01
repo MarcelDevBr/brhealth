@@ -222,8 +222,33 @@ impl HiveParquetStore {
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))
     }
 
-    /// Lê a versão mais recente dos dados para uma partição específica (`uf`, `year`, `month`, `extra_filters`)
-    /// que existia até o momento temporal `as_of` (Time-Travel sem colisão de chaves).
+    /// Registro da cópia mais recente da partição criada até `as_of`, sem ler os dados.
+    pub fn find_as_of(
+        &self,
+        dataset_id: &str,
+        uf: &str,
+        year: i32,
+        month: Option<u8>,
+        extra_filters: Option<&HashMap<String, String>>,
+        as_of: DateTime<Utc>,
+    ) -> Result<Option<SnapshotRecord>, PortError> {
+        let uf = uf.to_uppercase();
+        let filter_hash = compute_filters_hash(extra_filters);
+        Ok(self
+            .load_catalog(dataset_id)?
+            .snapshots
+            .into_iter()
+            .filter(|s| {
+                s.uf == uf
+                    && s.year == year
+                    && s.month == month
+                    && s.filter_hash == filter_hash
+                    && s.created_at <= as_of
+            })
+            .max_by_key(|s| s.created_at))
+    }
+
+    /// Lê a cópia mais recente da partição (`uf`, `year`, `month`, `extra_filters`) até `as_of`.
     pub fn read_as_of_partitioned(
         &self,
         dataset_id: &str,
@@ -233,30 +258,9 @@ impl HiveParquetStore {
         extra_filters: Option<&HashMap<String, String>>,
         as_of: DateTime<Utc>,
     ) -> Result<Option<RecordBatch>, PortError> {
-        let catalog = self.load_catalog(dataset_id)?;
-        let upper_uf = uf.to_uppercase();
-        let target_filter_hash = compute_filters_hash(extra_filters);
-
-        // Encontrar o snapshot mais recente da mesma partição criado antes ou exatamente em `as_of`
-        let matching_snapshot = catalog
-            .snapshots
-            .iter()
-            .filter(|s| {
-                s.uf == upper_uf
-                    && s.year == year
-                    && s.month == month
-                    && s.filter_hash == target_filter_hash
-                    && s.created_at <= as_of
-            })
-            .max_by_key(|s| s.created_at);
-
-        match matching_snapshot {
-            Some(record) => {
-                let batch = self.read_snapshot(dataset_id, record.snapshot_id)?;
-                Ok(Some(batch))
-            }
-            None => Ok(None),
-        }
+        self.find_as_of(dataset_id, uf, year, month, extra_filters, as_of)?
+            .map(|record| self.read_snapshot(dataset_id, record.snapshot_id))
+            .transpose()
     }
 
     /// Lê a versão mais recente dos dados anuais sem filtros extras até o momento temporal `as_of` (atalho de conveniência).

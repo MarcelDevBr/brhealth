@@ -12,7 +12,7 @@ use brhealth_core::domain::schema::CanonicalSchemas;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
-use brhealth_core::infrastructure::{MemoryCache, MemorySyncState, MockTransport};
+use brhealth_core::infrastructure::MockTransport;
 use brhealth_core::sources::{SihDataSource, SimDataSource, SinascDataSource};
 
 #[tokio::test]
@@ -52,8 +52,6 @@ async fn test_sim_end_to_end_ingestion_with_fixture() {
     let context = SourceExecutionContext {
         transport: mock_transport,
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     };
 
     let batches = sim_source

@@ -20,7 +20,7 @@ use flate2::Crc;
 use flate2::bufread::DeflateDecoder;
 
 use crate::domain::ports::outbound::{PortError, TransportPort};
-use crate::domain::source_spi::{DataQueryParams, with_source_uri};
+use crate::domain::source_spi::DataQueryParams;
 use crate::domain::transforms::ibge::resolve_uf;
 
 /// Filtro extra que limita a leitura às primeiras linhas aproveitadas, útil para amostras.
@@ -454,14 +454,14 @@ pub fn for_each_line(
     Ok(())
 }
 
-/// Baixa `uri` e processa o conteúdo em uma thread própria, registrando a origem no resultado.
+/// Baixa `uri` e processa o conteúdo em uma thread própria.
 pub async fn read_remote(
     transport: &dyn TransportPort,
     uri: &str,
     decode: impl FnOnce(Box<dyn Read + Send>) -> Result<RecordBatch, PortError> + Send + 'static,
 ) -> Result<RecordBatch, PortError> {
     let reader = transport.fetch_stream(uri).await?;
-    with_source_uri(run_blocking(move || decode(reader)).await?, uri)
+    run_blocking(move || decode(reader)).await
 }
 
 /// Executa um processamento demorado sem travar as demais tarefas assíncronas.

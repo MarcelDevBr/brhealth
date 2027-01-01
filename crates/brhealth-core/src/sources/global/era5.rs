@@ -21,7 +21,6 @@ use crate::domain::source_spi::{
 use chrono::{Days, Months, NaiveDate};
 use serde::Deserialize;
 
-use crate::domain::source_spi::with_source_uri;
 use crate::domain::spatial::h3::coord_to_h3_index;
 use crate::sources::datasus::helpers::parse_iso_date;
 use crate::sources::tabular::{BatchWriter, Cell, row_limit, uf_filter};
@@ -227,7 +226,7 @@ impl HealthDataSourceSPI for Era5DataSource {
         let payload = context.transport.fetch_bytes(&uri).await?;
         let writer = BatchWriter::new(self.target_schema())?;
         let batch = Self::decode(&payload, row_limit(params)?, writer)?;
-        Ok(vec![with_source_uri(batch, &uri)?])
+        Ok(vec![batch])
     }
 }
 

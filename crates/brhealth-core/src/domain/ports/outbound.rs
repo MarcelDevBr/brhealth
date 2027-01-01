@@ -56,12 +56,6 @@ pub trait TransportPort: Send + Sync {
     }
 }
 
-pub trait LocalCachePort: Send + Sync {
-    fn exists(&self, key: &str) -> bool;
-    fn read(&self, key: &str) -> Result<Vec<u8>, PortError>;
-    fn write(&self, key: &str, data: &[u8]) -> Result<(), PortError>;
-}
-
 pub trait SyncStatePort: Send + Sync {
     fn get_snapshot_version(&self, source_id: &str) -> Option<String>;
     fn record_snapshot(

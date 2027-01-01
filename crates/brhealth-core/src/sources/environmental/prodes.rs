@@ -15,7 +15,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata, with_source_uri,
+    SourceMetadata,
 };
 use crate::domain::spatial::h3::coord_to_h3_index;
 use crate::sources::datasus::helpers::parse_iso_date;
@@ -169,7 +169,7 @@ impl HealthDataSourceSPI for ProdesDataSource {
         }
         let batch = concat_batches(&schema, &pages)
             .map_err(|e| PortError::TransformationError(e.to_string()))?;
-        Ok(vec![with_source_uri(batch, &uri)?])
+        Ok(vec![batch])
     }
 }
 

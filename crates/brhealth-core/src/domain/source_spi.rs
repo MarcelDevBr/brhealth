@@ -11,23 +11,7 @@ use std::collections::HashMap;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
-use super::ports::outbound::{
-    DecompressorPort, LocalCachePort, PortError, SyncStatePort, TransportPort,
-};
-
-/// Chave, nos metadados do schema Arrow, com a URI de onde o lote foi de fato baixado.
-pub const SOURCE_URI_METADATA_KEY: &str = "brhealth.source_uri";
-
-/// Anota no lote a URI usada, quando ela pode diferir da devolvida por `resolve_locator`.
-pub fn with_source_uri(batch: RecordBatch, uri: &str) -> Result<RecordBatch, PortError> {
-    let mut schema = batch.schema().as_ref().clone();
-    schema
-        .metadata
-        .insert(SOURCE_URI_METADATA_KEY.to_string(), uri.to_string());
-    batch
-        .with_schema(Arc::new(schema))
-        .map_err(|e| PortError::TransformationError(e.to_string()))
-}
+use super::ports::outbound::{DecompressorPort, PortError, TransportPort};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub enum GeographicScope {
@@ -84,8 +68,6 @@ pub struct DataQueryParams {
 pub struct SourceExecutionContext {
     pub transport: Arc<dyn TransportPort>,
     pub decompressor: Arc<dyn DecompressorPort>,
-    pub cache: Arc<dyn LocalCachePort>,
-    pub state: Arc<dyn SyncStatePort>,
 }
 
 #[async_trait]
@@ -107,14 +89,5 @@ pub trait HealthDataSourceSPI: Send + Sync + 'static {
     /// externas sobrescrevem para [`SourceMaturity::RequiresApiKey`].
     fn maturity(&self) -> SourceMaturity {
         SourceMaturity::Beta
-    }
-
-    /// Retorna URIs alternativas (mirrors) para a mesma consulta.
-    ///
-    /// Implementação padrão retorna lista vazia. Fontes individuais
-    /// podem sobrescrever para declarar mirrors HTTP, FTP alternativos
-    /// ou endpoints regionais de redundância.
-    fn mirror_uris(&self, _params: &DataQueryParams) -> Vec<String> {
-        Vec::new()
     }
 }

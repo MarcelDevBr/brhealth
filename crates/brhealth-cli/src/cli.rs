@@ -114,6 +114,10 @@ pub enum Commands {
         #[arg(long, default_value_t = false)]
         persist_cache: bool,
 
+        /// Idade máxima do cache em dias; além dela, baixa de novo. 0 sempre baixa (padrão: 30).
+        #[arg(long, value_name = "DIAS")]
+        max_cache_days: Option<u32>,
+
         /// Caminho para exportação do resultado colunar em formato Apache Parquet.
         #[arg(short, long)]
         out_parquet: Option<PathBuf>,

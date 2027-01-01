@@ -7,13 +7,13 @@
 pub mod ftp;
 pub mod health_check;
 pub mod http;
-pub mod resilience;
+pub mod recording;
 mod stream;
 
 pub use ftp::{AsyncFtpTransport, FtpClientConfig};
 pub use health_check::{HealthReport, SourceHealthChecker, SourceHealthEntry, SourceStatus};
 pub use http::{AsyncHttpTransport, HttpClientConfig};
-pub use resilience::{DataFreshness, FetchOutcome, ResiliencePolicy, ResilientTransport};
+pub use recording::RecordingTransport;
 
 use std::collections::HashMap;
 use std::io::Read;

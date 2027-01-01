@@ -17,8 +17,6 @@ use brhealth_core::decoders::DbcDecompressor;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext, SourceMaturity,
 };
-use brhealth_core::infrastructure::cache::MemoryCache;
-use brhealth_core::infrastructure::state::MemorySyncState;
 use brhealth_core::infrastructure::transport::MultiProtocolTransport;
 use brhealth_core::sources::{create_pack_brasil, create_pack_global};
 
@@ -153,8 +151,6 @@ pub async fn handle_status(
     let context = Arc::new(SourceExecutionContext {
         transport: Arc::new(MultiProtocolTransport::new_standard()?),
         decompressor: Arc::new(DbcDecompressor::new()?),
-        cache: Arc::new(MemoryCache::new()),
-        state: Arc::new(MemorySyncState::new()),
     });
     let slots = Arc::new(Semaphore::new(MAX_PARALLEL));
     let limit = Duration::from_secs(timeout_secs);

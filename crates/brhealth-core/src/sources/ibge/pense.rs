@@ -18,7 +18,6 @@ use crate::domain::source_spi::{
 };
 use std::io::Cursor;
 
-use crate::domain::source_spi::with_source_uri;
 use crate::sources::tabular::{
     BatchWriter, Cell, CsvTable, TextEncoding, check_year, row_limit, run_blocking, uf_filter,
 };
@@ -242,7 +241,7 @@ impl HealthDataSourceSPI for IbgePenseDataSource {
         let writer = BatchWriter::new(self.target_schema())?;
         let bytes = context.transport.fetch_bytes(edition.uri).await?;
         let batch = run_blocking(move || Self::decode(bytes, edition, uf, limit, writer)).await?;
-        Ok(vec![with_source_uri(batch, edition.uri)?])
+        Ok(vec![batch])
     }
 }
 

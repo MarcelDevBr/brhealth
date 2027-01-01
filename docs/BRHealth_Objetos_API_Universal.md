@@ -171,7 +171,7 @@ tensor_torch = batch_sp.to_torch()
 
 ```rust
 use chrono::Utc;
-use brhealth_core::domain::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 
 #[tokio::main]
