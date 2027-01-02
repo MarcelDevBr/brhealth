@@ -132,6 +132,7 @@ or a commercial license agreement directly with the author.
     - [🔄 CI/CD e Automação](CICD_AND_WORKFLOWS.md): Pipelines de testes automatizados e empacotamento.
     - [🏎️ Benchmarks](BENCHMARKS.md): tempos medidos e comparação com PySUS, healthbR e microdatasus.
     - [📚 Catálogo Técnico das 27 Bases](CATALOGO_BASES.md): Fichas técnicas completas (maturidade, cobertura, dicionários do SUS e exemplos em Python, R e linha de comando).
+    - [Quando usar outra ferramenta](ALTERNATIVAS.md) e [o que vem a seguir](ROADMAP.md).
 
 ???+ note "🤖 7. Assistentes de IA (MCP)"
     - [🔌 Servidor MCP](ai/BRHEALTH_MCP_SPEC.md): como ligar o BRHealth a um assistente, as cinco funções e o que ele não faz.
@@ -141,7 +142,7 @@ or a commercial license agreement directly with the author.
     Guardam como o projeto foi planejado e feito. Não descrevem o estado atual.
 
     - [Visão inicial](architecture/ideia.md)
-    - [Plano de melhorias](ROADMAP_MELHORIAS.md)
+    - [Plano de melhorias de 2026](ROADMAP_MELHORIAS.md)
     - [Análise técnica da versão 0.1.0](BRHealth_Analise_Tecnica.md)
     - [Painel de status](STATUS_BOARD.md)
     - [Lacunas de implementação](architecture/backlog_pendencias_implementacao.md)

@@ -14,7 +14,7 @@ use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 use chrono::{Datelike, NaiveDate, TimeDelta};
 
-use crate::decoders::dbf::DbfDecoder;
+use crate::decoders::dbf::reader::DbfStreamReader;
 use crate::domain::analytics::csap::is_csap;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::source_spi::{DataQueryParams, SourceExecutionContext, SourceMetadata};
@@ -463,8 +463,21 @@ pub async fn fetch_table(
     columns: &[&str],
 ) -> Result<RecordBatch, PortError> {
     let bytes = context.transport.fetch_bytes(uri).await?;
-    let dbf = context.decompressor.decompress(&bytes)?;
-    DbfDecoder::new().decode_columns(&dbf, columns, None)
+    decode_table(context, &bytes, columns, None)
+}
+
+/// Lê um `.dbc` já baixado, em blocos: a tabela descompactada nunca fica inteira na memória.
+pub fn decode_table(
+    context: &SourceExecutionContext,
+    bytes: &[u8],
+    columns: &[&str],
+    row_filter: Option<(&str, &[&str])>,
+) -> Result<RecordBatch, PortError> {
+    let mut reader = DbfStreamReader::new(Some(columns), row_filter);
+    context
+        .decompressor
+        .decompress_chunks(bytes, &mut |chunk| reader.push(chunk))?;
+    reader.finish()
 }
 
 /// Baixa o dado final ou, se ele ainda não foi publicado, o preliminar. Devolve a URI usada.

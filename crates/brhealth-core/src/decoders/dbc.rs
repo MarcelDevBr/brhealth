@@ -55,6 +55,25 @@ impl DbcDecompressor {
     /// Retorna `PortError::DecompressionError` caso o arquivo seja truncado, possua tamanho de cabeçalho
     /// inválido, ocorra falha na decodificação do fluxo DCL ou o CRC-32 não confira.
     pub fn decompress_dbc(&self, input: &[u8]) -> Result<Vec<u8>, PortError> {
+        let mut dbf = Vec::with_capacity(input.len().saturating_mul(4));
+        self.decompress_dbc_chunks(input, &mut |chunk| {
+            dbf.extend_from_slice(chunk);
+            Ok(())
+        })?;
+        Ok(dbf)
+    }
+
+    /// Como [`Self::decompress_dbc`], mas entrega a tabela em blocos: primeiro o cabeçalho, depois
+    /// o corpo. O CRC-32 só é conferido no fim; se houver erro, descarte o que já foi lido.
+    ///
+    /// # Erros
+    ///
+    /// Os de [`Self::decompress_dbc`] e os que `sink` devolver.
+    pub fn decompress_dbc_chunks(
+        &self,
+        input: &[u8],
+        sink: &mut dyn FnMut(&[u8]) -> Result<(), PortError>,
+    ) -> Result<(), PortError> {
         if input.len() < 14 {
             return Err(PortError::DecompressionError(format!(
                 "Arquivo .dbc inválido ou truncado: possui apenas {} bytes (mínimo exigido: 14)",
@@ -77,14 +96,19 @@ impl DbcDecompressor {
         }
 
         // Cabeçalho da tabela DBF reconstruído com o terminador canônico 0x0D
-        let mut decompressed = Vec::with_capacity(header_size + (input.len() - header_size) * 4);
-        decompressed.extend_from_slice(&input[..header_size - 1]);
-        decompressed.push(0x0D);
+        let mut header = input[..header_size].to_vec();
+        header[header_size - 1] = 0x0D;
+        sink(&header)?;
 
         // Descompressão Blast do corpo tabular
         let compressed_body = &input[header_size + 4..];
-        let decompressed_body = self.blast.decompress(compressed_body)?;
-        decompressed.extend_from_slice(&decompressed_body);
+        let mut crc = flate2::Crc::new();
+        crc.update(&input[..header_size]);
+        self.blast
+            .decompress_chunks(compressed_body, &mut |chunk| {
+                crc.update(chunk);
+                sink(chunk)
+            })?;
 
         let stored = u32::from_le_bytes([
             input[header_size],
@@ -96,25 +120,27 @@ impl DbcDecompressor {
             eprintln!(
                 "⚠ [BRHealth Aviso] Arquivo .dbc sem CRC-32: a integridade não pôde ser conferida."
             );
-        } else {
-            let mut crc = flate2::Crc::new();
-            crc.update(&input[..header_size]);
-            crc.update(&decompressed_body);
-            if crc.sum() != stored {
-                return Err(PortError::DecompressionError(format!(
-                    "Arquivo .dbc corrompido: CRC-32 calculado {:08x}, gravado {stored:08x}. Baixe o arquivo de novo",
-                    crc.sum()
-                )));
-            }
+        } else if crc.sum() != stored {
+            return Err(PortError::DecompressionError(format!(
+                "Arquivo .dbc corrompido: CRC-32 calculado {:08x}, gravado {stored:08x}. Baixe o arquivo de novo",
+                crc.sum()
+            )));
         }
-
-        Ok(decompressed)
+        Ok(())
     }
 }
 
 impl DecompressorPort for DbcDecompressor {
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, PortError> {
         self.decompress_dbc(input)
+    }
+
+    fn decompress_chunks(
+        &self,
+        input: &[u8],
+        sink: &mut dyn FnMut(&[u8]) -> Result<(), PortError>,
+    ) -> Result<(), PortError> {
+        self.decompress_dbc_chunks(input, sink)
     }
 }
 

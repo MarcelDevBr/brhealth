@@ -6,6 +6,7 @@ useDynLib(brhealth, .registration = TRUE)
 
 importFrom(nanoarrow, as_nanoarrow_array)
 
+export(cached_files)
 export(fetch_source)
 export(is_csap)
 export(provenance)

@@ -175,7 +175,7 @@ impl DbfDecoder {
     /// Retorna `PortError::TabularDecodeError` caso o cabeçalho DBF seja corrompido,
     /// os dados estejam truncados ou ocorra falha na montagem do `RecordBatch`.
     pub fn decode_to_record_batch(&self, input: &[u8]) -> Result<RecordBatch, PortError> {
-        Self::decode(input, DbfHeader::parse(input)?, None)
+        Self::decode(input, None, None)
     }
 
     /// Lê só as colunas pedidas e, se houver filtro, só as linhas em que a coluna tem um dos valores dados.
@@ -192,10 +192,84 @@ impl DbfDecoder {
         columns: &[&str],
         row_filter: Option<(&str, &[&str])>,
     ) -> Result<RecordBatch, PortError> {
-        let mut header = DbfHeader::parse(input)?;
-        let filter = match row_filter {
+        Self::decode(input, Some(columns), row_filter)
+    }
+
+    fn decode(
+        input: &[u8],
+        columns: Option<&[&str]>,
+        row_filter: Option<RowFilter<'_>>,
+    ) -> Result<RecordBatch, PortError> {
+        let mut reader = DbfStreamReader::new(columns, row_filter);
+        reader.push(input)?;
+        reader.finish()
+    }
+}
+
+/// Coluna e valores aceitos nela.
+type RowFilter<'a> = (&'a str, &'a [&'a str]);
+
+/// Reserva inicial quando ainda não se sabe o tamanho da tabela.
+const INITIAL_CAPACITY: usize = 4096;
+
+struct OpenTable {
+    header: DbfHeader,
+    filter_range: Option<std::ops::Range<usize>>,
+    builders: Vec<ColumnBuilder>,
+    remaining: usize,
+}
+
+/// Leitor de DBF por blocos: guarda só as colunas pedidas, e não o arquivo inteiro.
+pub struct DbfStreamReader<'a> {
+    columns: Option<&'a [&'a str]>,
+    row_filter: Option<RowFilter<'a>>,
+    /// Cabeçalho ou registro que ainda não chegou inteiro
+    pending: Vec<u8>,
+    table: Option<OpenTable>,
+}
+
+impl<'a> DbfStreamReader<'a> {
+    /// Prepara a leitura. Sem `columns`, lê todas; as regras são as de [`DbfDecoder::decode_columns`].
+    #[must_use]
+    pub fn new(columns: Option<&'a [&'a str]>, row_filter: Option<RowFilter<'a>>) -> Self {
+        Self {
+            columns,
+            row_filter,
+            pending: Vec::new(),
+            table: None,
+        }
+    }
+
+    /// Recebe o próximo bloco do arquivo, de qualquer tamanho.
+    ///
+    /// # Erros
+    ///
+    /// Retorna `PortError::TabularDecodeError` se o cabeçalho for inválido ou faltar a coluna do filtro.
+    pub fn push(&mut self, chunk: &[u8]) -> Result<(), PortError> {
+        if let Some(table) = &mut self.table {
+            table.read(&mut self.pending, chunk, self.row_filter);
+            return Ok(());
+        }
+        self.pending.extend_from_slice(chunk);
+        let complete = match self.pending.get(8..10) {
+            Some(size) => self.pending.len() >= usize::from(u16::from_le_bytes([size[0], size[1]])),
+            None => false,
+        };
+        if complete && self.pending.len() >= 32 {
+            let start = std::mem::take(&mut self.pending);
+            let mut table = self.open(&start)?;
+            let body = &start[table.header.header_size..];
+            table.read(&mut self.pending, body, self.row_filter);
+            self.table = Some(table);
+        }
+        Ok(())
+    }
+
+    fn open(&self, start: &[u8]) -> Result<OpenTable, PortError> {
+        let mut header = DbfHeader::parse(start)?;
+        let filter_range = match self.row_filter {
             None => None,
-            Some((name, values)) => {
+            Some((name, _)) => {
                 let field = header
                     .fields
                     .iter()
@@ -206,78 +280,97 @@ impl DbfDecoder {
                         ))
                     })?;
                 let start = 1 + field.offset;
-                Some((start..start + field.length, values))
+                Some(start..start + field.length)
             }
         };
-        header.fields.retain(|f| columns.contains(&f.name.as_str()));
-        Self::decode(input, header, filter)
+        if let Some(columns) = self.columns {
+            header.fields.retain(|f| columns.contains(&f.name.as_str()));
+        }
+        // O contador do cabeçalho não é confiável: um arquivo que não é DBF pode declarar
+        // bilhões de registros. A reserva de memória se limita ao que já chegou.
+        let available = (start.len() - header.header_size) / header.record_size;
+        let capacity = header.records_count.min(available.max(INITIAL_CAPACITY));
+        Ok(OpenTable {
+            builders: header
+                .fields
+                .iter()
+                .map(|f| ColumnBuilder::new(f, capacity))
+                .collect(),
+            remaining: header.records_count,
+            filter_range,
+            header,
+        })
     }
 
-    fn decode(
-        input: &[u8],
-        header: DbfHeader,
-        row_filter: Option<(std::ops::Range<usize>, &[&str])>,
-    ) -> Result<RecordBatch, PortError> {
-        let schema = Self::build_arrow_schema(&header);
-
-        // O contador do cabeçalho não é confiável: um arquivo que não é DBF pode declarar
-        // bilhões de registros. A reserva de memória se limita ao que cabe no arquivo.
-        let capacity = if row_filter.is_some() {
-            0
-        } else {
-            let available = input.len().saturating_sub(header.header_size);
-            header
-                .records_count
-                .min(available / header.record_size.max(1))
+    /// Monta o lote com o que foi lido. Um registro final incompleto é ignorado.
+    ///
+    /// # Erros
+    ///
+    /// Retorna `PortError::TabularDecodeError` se o cabeçalho não chegou inteiro.
+    pub fn finish(self) -> Result<RecordBatch, PortError> {
+        let table = match self.table {
+            Some(table) => table,
+            None => self.open(&self.pending)?,
         };
-        let mut builders: Vec<ColumnBuilder> = header
-            .fields
-            .iter()
-            .map(|f| ColumnBuilder::new(f, capacity))
+        let schema = DbfDecoder::build_arrow_schema(&table.header);
+        let columns: Vec<ArrayRef> = table
+            .builders
+            .into_iter()
+            .map(ColumnBuilder::finish)
             .collect();
-
-        for i in 0..header.records_count {
-            let record_start = header.header_size + i * header.record_size;
-            if record_start + header.record_size > input.len() {
-                // Registros terminaram antes do contador declarado no cabeçalho
-                break;
-            }
-
-            let record_data = &input[record_start..record_start + header.record_size];
-
-            // Byte 0 indica status de exclusão: 0x20 (' ') = válido, 0x2A ('*') = excluído
-            if record_data[0] == b'*' {
-                // Registro marcado como deletado no DBF é ignorado
-                continue;
-            }
-
-            if let Some((range, accepted)) = &row_filter {
-                let value = record_data
-                    .get(range.clone())
-                    .map_or(&[][..], <[u8]>::trim_ascii);
-                if !accepted.iter().any(|a| a.as_bytes() == value) {
-                    continue;
-                }
-            }
-
-            for (col_idx, field) in header.fields.iter().enumerate() {
-                let start = 1 + field.offset;
-                let end = start + field.length;
-                if end <= record_data.len() {
-                    builders[col_idx].append_value(&record_data[start..end], header.encoding);
-                } else {
-                    builders[col_idx].append_value(&[], header.encoding);
-                }
-            }
-        }
-
-        let columns: Vec<ArrayRef> = builders.into_iter().map(ColumnBuilder::finish).collect();
-
         RecordBatch::try_new(schema, columns).map_err(|e| {
             PortError::TabularDecodeError(format!(
                 "Falha na criação do RecordBatch Apache Arrow a partir do DBF: {e}"
             ))
         })
+    }
+}
+
+impl OpenTable {
+    fn read(&mut self, pending: &mut Vec<u8>, mut data: &[u8], filter: Option<RowFilter<'_>>) {
+        let size = self.header.record_size;
+        if !pending.is_empty() {
+            let (head, rest) = data.split_at(data.len().min(size - pending.len()));
+            pending.extend_from_slice(head);
+            data = rest;
+            if pending.len() < size {
+                return;
+            }
+            self.append(pending, filter);
+            pending.clear();
+        }
+        let records = data.chunks_exact(size);
+        let tail = records.remainder();
+        for record in records {
+            self.append(record, filter);
+        }
+        pending.extend_from_slice(tail);
+    }
+
+    fn append(&mut self, record: &[u8], filter: Option<RowFilter<'_>>) {
+        // Depois do último registro declarado, só há o marcador de fim do arquivo
+        if self.remaining == 0 {
+            return;
+        }
+        self.remaining -= 1;
+
+        // Byte 0 indica o status: 0x20 (' ') = válido, 0x2A ('*') = excluído
+        if record[0] == b'*' {
+            return;
+        }
+        if let (Some(range), Some((_, accepted))) = (&self.filter_range, filter) {
+            let value = record
+                .get(range.clone())
+                .map_or(&[][..], <[u8]>::trim_ascii);
+            if !accepted.iter().any(|a| a.as_bytes() == value) {
+                return;
+            }
+        }
+        for (builder, field) in self.builders.iter_mut().zip(&self.header.fields) {
+            let start = 1 + field.offset;
+            let raw = record.get(start..start + field.length).unwrap_or(&[]);
+            builder.append_value(raw, self.header.encoding);
+        }
     }
 }
 

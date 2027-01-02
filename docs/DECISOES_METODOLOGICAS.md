@@ -154,6 +154,7 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 
 - O manifesto lista cada arquivo baixado, com endereço, data e **SHA-256 dos bytes recebidos**, e pode ser exportado em [W3C PROV-O](https://www.w3.org/TR/prov-o/) (`.jsonld`).
 - O cache vale **30 dias**. No Python, `max_cache_days` muda o prazo, e `0` baixa de novo. Se a fonte falhar, a cópia vencida é devolvida com aviso e com a data real do download.
+- A cópia local só é usada se o SHA-256 dela conferir; caso contrário, o dado é baixado de novo.
 - O DATASUS republica arquivos. Para reproduzir um resultado, guarde o manifesto e confira os hashes.
 
 ## 8. Privacidade no MCP remoto
@@ -172,6 +173,8 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 | :--- | :--- | :--- | :--- |
 | SIA, mês em duas partes | São Paulo, 12/2011 | 4.555.085 linhas; 80.931.940 apresentadas; 79.395.731 aprovadas; R$ 369.030.406,71 | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qauf.def) |
 | SIH | Moradores de Campinas, 2024 | 60.552 AIH; 60.452 sem as 100 de tipo 5 | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def): 60.550 AIH aprovadas e 60.450 internações. Veja 9.2 |
+| CSAP, classificação | 28.600 códigos, de A00 a Z99.9, com e sem subcategoria | 19 grupos | **Igual** ao [csapAIH 0.0.5.1](https://github.com/fulvionedel/csapAIH), código a código |
+| CSAP, contagem | Moradores de Campinas internados em 2024 | 60.039 internações, 9.200 por CSAP | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp): 60.039 e 9.190. Veja 9.2 |
 | MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |
 | PNAD Contínua | 1º trimestre de 2022 | 166.570 domicílios; pesos somam 72.492,24 mil | **Igual** ao arquivo bruto, cuja população (209.783 mil) é a da [tabela 5917 do SIDRA](https://sidra.ibge.gov.br/tabela/5917) |
 | INMET | Acre, 2022 | 7 estações, 61.320 horas; 3.167,4 mm de chuva | **Igual** ao arquivo bruto |
@@ -183,13 +186,15 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 ### 9.2 Diferenças conhecidas
 
 - **Campinas, 2 AIH a mais.** São duas internações por insuficiência renal do hospital CNES 2081490, nas competências 08 e 10/2024. Estão completas e sem repetição no arquivo do DATASUS, mas não aparecem no TabNet. O motivo não foi identificado.
+- **CSAP, 10 a mais que o sih-br-mcp.** São registros com código de 3 caracteres (`A15`, `A16`, `E10` e `E14`). Todas as subcategorias dessas categorias estão na Portaria, e por isso o BRHealth e o csapAIH os contam. Os outros 17 grupos são iguais.
+- **Universo da CSAP.** O BRHealth calcula a proporção sobre todas as AIH lidas. O csapAIH, por padrão, exclui partos, procedimentos obstétricos e longa permanência, o que aumenta a proporção. Ao comparar estudos, confira qual universo foi usado.
 - **WorldPop acima da ONU.** A soma é 4,1% maior que os 208,7 milhões estimados pela [ONU para 2020](https://population.un.org/wpp/). O arquivo usado é o **não ajustado** aos totais da ONU. Para taxas, prefira a população do IBGE.
 
 ### 9.3 O que continua sem conferência externa
 
 - **CadÚnico:** em 12/2022, a leitura dá 41.293.865 famílias e 93.626.078 pessoas. Não achamos total oficial em formato aberto para comparar.
 - **INMET e OpenAQ:** não há total oficial publicado. A igualdade com o arquivo bruto mostra que a leitura está certa, não que os sensores estejam.
-- **Pacote R no macOS:** o teste automático foi configurado, mas ainda não rodou. No Windows, o pacote não é suportado.
+- **Pacote R no Windows:** não é suportado. No Linux e no macOS, é testado a cada mudança.
 
 ## 10. Resultados que precisam ser refeitos
 

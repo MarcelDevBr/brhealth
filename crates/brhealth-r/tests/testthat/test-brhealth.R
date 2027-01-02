@@ -10,6 +10,7 @@ test_that("validators follow the official lists", {
 test_that("unknown sources are an R error", {
   expect_error(fetch_source("datasus.nada", "AC", 2022), "datasus.nada")
   expect_error(source_info("datasus.nada"))
+  expect_error(cached_files("datasus.nada"), "datasus.nada")
 })
 
 test_that("SIH returns rows, missing values and provenance", {
@@ -21,4 +22,5 @@ test_that("SIH returns rows, missing values and provenance", {
   expect_equal(nrow(sih), 3977)
   expect_equal(sum(sih$is_csap), 574)
   expect_match(provenance(sih)$sources$uri, "RDAC2201.dbc")
+  expect_true(all(file.exists(cached_files("datasus.sih")$path)))
 })

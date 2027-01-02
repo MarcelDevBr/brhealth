@@ -146,7 +146,7 @@ python3 -c "import brhealth; print('Versão BRHealth:', brhealth.__version__); p
 
 ## 3. Trilha 2: R (Bioestatística e Epidemiologia)
 
-O pacote nativo devolve `data.frame` e não depende de Python. Exige **R 4.2+** e **Rust**. Foi testado no Linux; no macOS ainda não, e no Windows não funciona.
+O pacote nativo devolve `data.frame` e não depende de Python. Exige **R 4.2+** e **Rust**. É testado no Linux e no macOS; no Windows não funciona.
 
 ```r
 install.packages(c("jsonlite", "nanoarrow"))

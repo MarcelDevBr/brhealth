@@ -442,6 +442,34 @@ impl CacheManager {
             .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
+    /// Arquivos Parquet de uma fonte no cache, só a cópia mais recente de cada consulta.
+    ///
+    /// Permite abrir o cache sem carregá-lo inteiro, por exemplo com `polars.scan_parquet` ou DuckDB.
+    /// Cada item traz `path`, `uf`, `year`, `month`, `num_rows`, `created_at` e `filters`, um
+    /// identificador curto dos filtros da consulta (ou `None`).
+    pub fn files<'py>(
+        &self,
+        py: Python<'py>,
+        source_id: &str,
+    ) -> PyResult<Vec<Bound<'py, PyDict>>> {
+        self.app_service
+            .cached_files(source_id)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?
+            .into_iter()
+            .map(|(record, path)| {
+                let item = PyDict::new(py);
+                item.set_item("path", path.to_string_lossy().into_owned())?;
+                item.set_item("uf", record.uf)?;
+                item.set_item("year", record.year)?;
+                item.set_item("month", record.month)?;
+                item.set_item("num_rows", record.num_rows)?;
+                item.set_item("created_at", record.created_at.to_rfc3339())?;
+                item.set_item("filters", record.filter_hash)?;
+                Ok(item)
+            })
+            .collect()
+    }
+
     /// Limpa dados de snapshots mais antigos que uma quantidade de dias ou data ISO.
     ///
     /// Retorna a contagem de snapshots removidos.

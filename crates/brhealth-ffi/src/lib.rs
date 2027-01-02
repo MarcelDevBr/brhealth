@@ -322,7 +322,7 @@ pub unsafe extern "C" fn brhealth_fetch_source_month(
         h3_coord_columns: None,
         enrich_csap: false,
         reference_population: None,
-        persist_to_cache: false,
+        persist_to_cache: true,
         max_cache_days: None,
         cache_base_path: None,
         custom_steps: Vec::new(),

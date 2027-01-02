@@ -13,9 +13,9 @@ use async_trait::async_trait;
 
 use super::helpers::{
     build_date32_opt_col, build_ibge_opt_col, build_null_col, build_sex_col, build_str_opt_col,
-    decode_sinan_age, fetch_final_or_preliminary, get_str_value, get_u32_value, require_columns,
+    decode_sinan_age, decode_table, fetch_final_or_preliminary, get_str_value, get_u32_value,
+    require_columns,
 };
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -158,8 +158,7 @@ impl HealthDataSourceSPI for SinanDataSource {
         )
         .await?;
 
-        let dbf = context.decompressor.decompress(&bytes)?;
-        let raw = DbfDecoder::new().decode_columns(&dbf, &COLUMNS, uf_filter)?;
+        let raw = decode_table(context, &bytes, &COLUMNS, uf_filter)?;
         Ok(vec![self.harmonize_batch(&raw)?])
     }
 }

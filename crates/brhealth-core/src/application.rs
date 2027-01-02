@@ -197,6 +197,19 @@ impl BRHealthApplicationService {
         .collect()
     }
 
+    /// Arquivos Parquet do cache local de uma fonte, só a cópia mais recente de cada consulta.
+    pub fn cached_files(
+        &self,
+        source_id: &str,
+    ) -> Result<Vec<(SnapshotRecord, std::path::PathBuf)>, PortError> {
+        self.registry.get(source_id)?; // nome errado é erro, e não lista vazia
+        let dir = crate::infrastructure::cache::default_cache_dir().join(CACHE_FORMAT);
+        if !dir.is_dir() {
+            return Ok(Vec::new());
+        }
+        HiveParquetStore::new(dir)?.latest_files(source_id)
+    }
+
     /// Remove do cache local os dados de `source_id` ou, sem ele, os de todas as fontes.
     ///
     /// Só apaga o que o BRHealth gravou; outros arquivos na mesma pasta são preservados.
@@ -289,7 +302,10 @@ impl BRHealthApplicationService {
         if let Some((store, record)) = &cached
             && Utc::now() - record.created_at < max_age
         {
-            return read(store, record, DataFreshness::Fresh);
+            match read(store, record, DataFreshness::Fresh) {
+                Ok(copy) => return Ok(copy),
+                Err(e) => eprintln!("⚠ [BRHealth Aviso] {e}. Baixando de novo."),
+            }
         }
 
         let recorder = Arc::new(RecordingTransport::new(self.context.transport.clone()));
@@ -301,12 +317,19 @@ impl BRHealthApplicationService {
         match source.fetch_and_decode(params, &context).await {
             Ok(batches) => {
                 let files = recorder.files();
-                let batches = batches
-                    .into_iter()
-                    .map(|batch| with_source_files(batch, &files))
-                    .collect::<Result<_, _>>()?;
+                // Um lote só: as interfaces e o cache tratam cada consulta como uma tabela
+                let batch = match <[RecordBatch; 1]>::try_from(batches) {
+                    Ok([batch]) => batch,
+                    Err(batches) => {
+                        let schema = batches
+                            .first()
+                            .map_or_else(|| source.target_schema(), RecordBatch::schema);
+                        arrow::compute::concat_batches(&schema, &batches)
+                            .map_err(|e| PortError::TransformationError(e.to_string()))?
+                    }
+                };
                 Ok(Ingested {
-                    batches,
+                    batches: vec![with_source_files(batch, &files)?],
                     files,
                     freshness: DataFreshness::Fresh,
                     from_cache: false,
@@ -350,9 +373,14 @@ impl BRHealthApplicationService {
             .unwrap_or_else(crate::infrastructure::cache::default_cache_dir)
             .join(CACHE_FORMAT);
         let uf = params.jurisdiction_code.as_deref().unwrap_or("BR");
-        let store = HiveParquetStore::new(&cache_dir)
-            .inspect_err(|e| eprintln!("⚠ [BRHealth Aviso] Cache indisponível: {e}"))
-            .ok();
+        // Um arquivo do usuário pode mudar sem mudar de nome, e já está no disco
+        let store = if params.extra_filters.contains_key("local_file") {
+            None
+        } else {
+            HiveParquetStore::new(&cache_dir)
+                .inspect_err(|e| eprintln!("⚠ [BRHealth Aviso] Cache indisponível: {e}"))
+                .ok()
+        };
 
         let Ingested {
             batches: raw_batches,

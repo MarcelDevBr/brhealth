@@ -297,10 +297,30 @@ async fn test_cache_expiry_stale_fallback_and_provenance() {
     assert!(fetch(Some(1), Some(chrono::Utc::now()), None).await.is_ok());
     assert_eq!(downloads(), 2);
 
+    // Cópia alterada no disco: não é usada, e o dado é baixado de novo
+    let store = brhealth_core::infrastructure::storage::hive_parquet::HiveParquetStore::new(
+        cache_root(&tmp.path().join("cache")),
+    )
+    .unwrap();
+    let (_, path) = store.latest_files("datasus.sih").unwrap().remove(0);
+    let mut bytes = std::fs::read(&path).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 1;
+    std::fs::write(&path, bytes).unwrap();
+    let again = fetch(Some(1), None, None).await.unwrap();
+    assert_eq!(downloads(), 3);
+    assert_eq!(again.batches[0].num_rows(), 3977);
+
     // O ano inteiro cita os 12 arquivos
     let year = fetch(None, None, None).await.unwrap();
     assert_eq!(year.manifest.sources.len(), 12);
     assert!(year.manifest.sources[11].uri.ends_with("RDAC2212.dbc"));
+}
+
+/// Subpasta do formato atual, a única criada num cache novo.
+fn cache_root(base: &std::path::Path) -> std::path::PathBuf {
+    let mut dirs = std::fs::read_dir(base).unwrap();
+    dirs.next().unwrap().unwrap().path()
 }
 
 /// A CSAP acompanha a consulta atual, e não as opções de quem gravou o cache.
