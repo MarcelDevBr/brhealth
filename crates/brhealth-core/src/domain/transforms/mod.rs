@@ -4,6 +4,7 @@
 
 pub mod fhir;
 pub mod ibge;
+pub mod municipalities;
 pub mod ontology;
 pub mod pharmacy;
 pub mod pipeline;

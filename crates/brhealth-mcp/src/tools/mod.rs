@@ -4,7 +4,7 @@
 
 //! # Ferramentas Determinísticas e Estritamente Tipadas do `brhealth-mcp`
 //!
-//! Implementa 5 ferramentas MCP 100% determinísticas respaldadas pelo [`brhealth_core`],
+//! Implementa 6 ferramentas MCP determinísticas respaldadas pelo [`brhealth_core`],
 //! com suporte trilíngue (`pt-BR`/`en`/`es`), modo didático (`concise`/`didactic`),
 //! política *Fail-Closed* (`DATA_UNAVAILABLE`), $k$-anonimato ($k \ge 5$) em modo remoto
 //! e geração automática de recibo de cálculo com SHA-256.
@@ -13,6 +13,7 @@ mod csap;
 mod definitions;
 mod municipality;
 mod quality;
+mod query;
 mod report;
 mod sources;
 
@@ -26,10 +27,12 @@ use crate::protocol::ToolCallResult;
 use crate::receipt::{ReceiptRecord, ReceiptStore};
 
 pub use definitions::tool_definitions;
+pub use query::DataAccess;
 
 use csap::tool_classify_csap;
 use municipality::tool_resolve_municipality;
 use quality::tool_check_data_quality;
+use query::tool_query_health_data;
 use report::tool_compute_epidemiological_report;
 use sources::tool_list_sources;
 
@@ -74,11 +77,12 @@ pub struct ToolExecutionContext {
     pub remote_mode: bool,
     /// Armazenamento concorrente de Recibos de Auditoria 1-Clique.
     pub receipts: Arc<ReceiptStore>,
+    /// Acesso às fontes, usado só por `query_health_data`.
+    pub data: Arc<DataAccess>,
 }
 
 /// Despacha a chamada de uma ferramenta MCP pelo nome, aplicando política *Fail-Closed*.
-#[must_use]
-pub fn dispatch_tool(name: &str, args: &Value, ctx: &ToolExecutionContext) -> ToolCallResult {
+pub async fn dispatch_tool(name: &str, args: &Value, ctx: &ToolExecutionContext) -> ToolCallResult {
     let locale = parse_locale(args);
     let explain_mode = parse_explain_mode(args);
 
@@ -90,6 +94,7 @@ pub fn dispatch_tool(name: &str, args: &Value, ctx: &ToolExecutionContext) -> To
             tool_compute_epidemiological_report(args, locale, explain_mode, ctx)
         }
         "check_data_quality" => tool_check_data_quality(args, locale, explain_mode, ctx),
+        "query_health_data" => tool_query_health_data(args, locale, explain_mode, ctx).await,
         unknown => fail_closed(
             locale,
             &format!("Unknown tool '{unknown}'."),
@@ -191,6 +196,8 @@ struct FinalizeParams<'a> {
     locale: Locale,
     explain_mode: ExplainMode,
     source_attribution: &'a str,
+    /// `true` quando os dados de entrada foram lidos da fonte, e não informados por quem chamou.
+    inputs_verified: bool,
     result: Value,
     verified_markdown_table: String,
     plain_explanation: String,
@@ -216,7 +223,8 @@ fn finalize_verified_response(
         params.guardrails_summary,
         payload_for_hash,
         ctx.remote_mode,
-    );
+    )
+    .with_verified_inputs(params.inputs_verified);
     let receipt_path = record.receipt_path();
     let sha256 = record.sha256_payload.clone();
     let created_at_utc = record.created_at_utc.clone();
@@ -236,8 +244,8 @@ fn finalize_verified_response(
             "receipt_path": receipt_path,
             "sha256": sha256,
             "created_at_utc": created_at_utc,
-            "scope": "calculation_only",
-            "inputs_verified": false,
+            "scope": if params.inputs_verified { "data_and_calculation" } else { "calculation_only" },
+            "inputs_verified": params.inputs_verified,
             "source_attribution": params.source_attribution,
             "remote_mode": ctx.remote_mode
         }

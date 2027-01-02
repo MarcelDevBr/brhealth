@@ -135,7 +135,7 @@ or a commercial license agreement directly with the author.
     - [Quando usar outra ferramenta](ALTERNATIVAS.md) e [o que vem a seguir](ROADMAP.md).
 
 ???+ note "🤖 7. Assistentes de IA (MCP)"
-    - [🔌 Servidor MCP](ai/BRHEALTH_MCP_SPEC.md): como ligar o BRHealth a um assistente, as cinco funções e o que ele não faz.
+    - [🔌 Servidor MCP](ai/BRHEALTH_MCP_SPEC.md): como ligar o BRHealth a um assistente, as seis funções e o que ele não faz.
     - [🛡️ Segurança dos dados e limites da IA](ai/DATA_SAFETY_AND_GUARDRAILS.md): o que o BRHealth confere, o que não confere e o que revisar antes de publicar.
 
 ??? note "🗂️ 8. Registros Históricos"

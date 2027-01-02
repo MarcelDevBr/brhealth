@@ -20,13 +20,15 @@ use axum::{Json, Router};
 use serde_json::{Value, json};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::Mutex;
+use tokio::task::{JoinError, JoinSet};
 
 use crate::protocol::{
     JSONRPC_INVALID_PARAMS, JSONRPC_INVALID_REQUEST, JSONRPC_METHOD_NOT_FOUND, JSONRPC_PARSE_ERROR,
     JsonRpcRequest, JsonRpcResponse, MCP_PROTOCOL_VERSION, ToolCallParams,
 };
 use crate::receipt::{ReceiptStore, render_receipt_html};
-use crate::tools::{ToolExecutionContext, dispatch_tool, tool_definitions};
+use crate::tools::{DataAccess, ToolExecutionContext, dispatch_tool, tool_definitions};
 
 /// Erros operacionais do servidor MCP.
 #[derive(Debug, Error)]
@@ -46,6 +48,8 @@ pub struct McpServerState {
     pub remote_mode: bool,
     /// Armazenamento limitado em memória de Recibos de Auditoria 1-Clique.
     pub receipts: Arc<ReceiptStore>,
+    /// Acesso às fontes de dados.
+    pub data: Arc<DataAccess>,
 }
 
 impl McpServerState {
@@ -55,6 +59,7 @@ impl McpServerState {
         Self {
             remote_mode,
             receipts: Arc::new(ReceiptStore::default()),
+            data: Arc::new(DataAccess::default()),
         }
     }
 
@@ -64,6 +69,7 @@ impl McpServerState {
         ToolExecutionContext {
             remote_mode: self.remote_mode,
             receipts: Arc::clone(&self.receipts),
+            data: Arc::clone(&self.data),
         }
     }
 }
@@ -71,8 +77,7 @@ impl McpServerState {
 /// Processa uma requisição JSON-RPC 2.0 do protocolo MCP (`2025-03-26`).
 ///
 /// Retorna `None` para notificações JSON-RPC (sem `id`, ex.: `notifications/initialized`).
-#[must_use]
-pub fn handle_jsonrpc_request(
+pub async fn handle_jsonrpc_request(
     state: &McpServerState,
     req: JsonRpcRequest,
 ) -> Option<JsonRpcResponse> {
@@ -124,7 +129,7 @@ pub fn handle_jsonrpc_request(
                 Ok(call_params) => {
                     let ctx = state.tool_context();
                     let call_result =
-                        dispatch_tool(&call_params.name, &call_params.arguments, &ctx);
+                        dispatch_tool(&call_params.name, &call_params.arguments, &ctx).await;
                     match serde_json::to_value(call_result) {
                         Ok(val) => Some(JsonRpcResponse::ok(id, val)),
                         Err(err) => Some(JsonRpcResponse::err(
@@ -152,44 +157,61 @@ pub fn handle_jsonrpc_request(
     }
 }
 
-/// Executa o servidor MCP em modo `stdio` (linha-delimitada JSON-RPC 2.0, local/offline).
+/// Executa o servidor MCP em modo `stdio` (linha-delimitada JSON-RPC 2.0, local).
+///
+/// Cada pedido roda em paralelo: uma consulta que baixa dados não impede o servidor de responder
+/// ao `ping` do cliente. As respostas podem sair fora de ordem, como o JSON-RPC permite.
 pub async fn run_stdio() -> Result<(), McpServerError> {
     let state = McpServerState::new(false);
-    let stdin = tokio::io::stdin();
-    let mut stdout = tokio::io::stdout();
-    let mut reader = BufReader::new(stdin);
-    let mut line = String::new();
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    let stdout = Arc::new(Mutex::new(tokio::io::stdout()));
+    let mut pending = JoinSet::new();
 
-    loop {
-        line.clear();
-        let bytes_read = reader.read_line(&mut line).await?;
-        if bytes_read == 0 {
-            break;
-        }
+    while let Some(line) = lines.next_line().await? {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-
-        let response_opt = match serde_json::from_str::<JsonRpcRequest>(trimmed) {
-            Ok(req) => handle_jsonrpc_request(&state, req),
-            Err(err) => Some(JsonRpcResponse::err(
-                Value::Null,
-                JSONRPC_PARSE_ERROR,
-                format!("Parse error: {err}"),
-                None,
-            )),
-        };
-
-        if let Some(resp) = response_opt {
-            let mut out = serde_json::to_string(&resp)?;
-            out.push('\n');
-            stdout.write_all(out.as_bytes()).await?;
-            stdout.flush().await?;
+        let request = serde_json::from_str::<JsonRpcRequest>(trimmed);
+        let (state, stdout) = (state.clone(), Arc::clone(&stdout));
+        pending.spawn(async move {
+            let response = match request {
+                Ok(req) => handle_jsonrpc_request(&state, req).await,
+                Err(err) => Some(JsonRpcResponse::err(
+                    Value::Null,
+                    JSONRPC_PARSE_ERROR,
+                    format!("Parse error: {err}"),
+                    None,
+                )),
+            };
+            if let Some(response) = response {
+                let mut out = serde_json::to_string(&response)?;
+                out.push('\n');
+                let mut stdout = stdout.lock().await;
+                stdout.write_all(out.as_bytes()).await?;
+                stdout.flush().await?;
+            }
+            Ok::<_, McpServerError>(())
+        });
+        while let Some(done) = pending.try_join_next() {
+            finish(done)?;
         }
     }
-
+    while let Some(done) = pending.join_next().await {
+        finish(done)?;
+    }
     Ok(())
+}
+
+/// Propaga a falha de escrita; um pedido que quebrou não derruba os demais.
+fn finish(done: Result<Result<(), McpServerError>, JoinError>) -> Result<(), McpServerError> {
+    match done {
+        Ok(result) => result,
+        Err(e) => {
+            eprintln!("⚠ [BRHealth Aviso] um pedido MCP falhou: {e}");
+            Ok(())
+        }
+    }
 }
 
 /// Interface Web No-Code `BRHealth Studio` embarcada em tempo de compilação (zero CDN / offline-first).
@@ -211,7 +233,7 @@ async fn http_studio_handler() -> Html<&'static str> {
 
 async fn http_mcp_handler(State(state): State<Arc<McpServerState>>, body: String) -> Response {
     match serde_json::from_str::<JsonRpcRequest>(&body) {
-        Ok(req) => match handle_jsonrpc_request(&state, req) {
+        Ok(req) => match handle_jsonrpc_request(&state, req).await {
             Some(resp) => (StatusCode::OK, Json(resp)).into_response(),
             None => StatusCode::ACCEPTED.into_response(),
         },

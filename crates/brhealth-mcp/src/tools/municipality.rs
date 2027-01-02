@@ -265,6 +265,7 @@ pub(super) fn tool_resolve_municipality(
             locale,
             explain_mode,
             source_attribution: "brhealth_core::domain::transforms::{ibge, validators}",
+            inputs_verified: false,
             result: json!({
                 "ibge": ibge_result,
                 "health_identifiers": Value::Object(health_ids)

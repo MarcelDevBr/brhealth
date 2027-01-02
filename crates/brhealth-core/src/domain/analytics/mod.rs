@@ -4,6 +4,7 @@
 
 //! Submódulo de analítica avançada em saúde coletiva e bioestatística.
 
+pub mod aggregate;
 pub mod csap;
 pub mod epidemiology;
 pub mod guardrails;

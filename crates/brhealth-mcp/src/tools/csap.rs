@@ -183,6 +183,7 @@ pub(super) fn tool_classify_csap(
             locale,
             explain_mode,
             source_attribution: "brhealth_core::domain::{analytics::csap, transforms::ontology}",
+            inputs_verified: false,
             result,
             verified_markdown_table: md,
             plain_explanation,

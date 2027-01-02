@@ -8,10 +8,10 @@ or a commercial license agreement directly with the author.
 
 O MCP (*Model Context Protocol*) permite que um assistente de IA chame funções do BRHealth. O cálculo é feito em Rust e volta pronto: o modelo escolhe a função e os parâmetros, mas não faz a conta.
 
-!!! warning "O servidor não busca dados do DATASUS"
-    Ele classifica códigos e calcula indicadores **com os números que o assistente informar**. Não consulta o SIM, o SIH nem outra base. Para extrair dados, use [Python, R ou a linha de comando](../USAGE_GUIDE.md) e leve os totais ao assistente.
+!!! info "Uma função lê dados; as outras cinco, não"
+    `query_health_data` baixa os arquivos do DATASUS e devolve **só totais**: nenhum registro de paciente vai para o assistente. Hoje cobre internações (SIH), óbitos (SIM) e nascimentos (SINASC).
 
-    O recibo de cada cálculo confirma a conta, não a origem dos números: por isso traz `"inputs_verified": false`.
+    As outras classificam códigos e fazem contas **com os números que o assistente informar**. O recibo mostra a diferença: `"inputs_verified"` é `true` na consulta e `false` nas demais.
 
 ## 1. Como iniciar
 
@@ -43,19 +43,52 @@ O modo HTTP atende nestes endereços:
 | `GET /receipt/{id}` | Recibo de um cálculo, em HTML |
 
 !!! danger "Sem senha e sem limite de uso"
-    O modo HTTP não tem autenticação, HTTPS nem limite de requisições. Use `127.0.0.1` no próprio computador. Para abrir na internet, coloque-o atrás de um proxy com HTTPS, autenticação e limite de acesso. O projeto não mantém um servidor público.
+    O modo HTTP não tem autenticação, HTTPS nem limite de requisições, e qualquer pessoa com acesso pode mandar o servidor baixar arquivos grandes. Ele faz uma consulta por vez. Use `127.0.0.1` no próprio computador. Para abrir na internet, coloque-o atrás de um proxy com HTTPS, autenticação e limite de acesso. O projeto não mantém um servidor público.
 
 Clientes que só aceitam endereços HTTPS, como os assistentes na web, precisam dessa hospedagem. Não testamos a conexão com cada um deles.
 
-## 2. As cinco funções
+## 2. As seis funções
 
 Todas aceitam `lang` (`pt`, `en` ou `es`) e `explain_mode` (`concise` ou `didactic`, que acrescenta o passo a passo e o código equivalente).
+
+### `query_health_data`
+Conta internações, óbitos ou nascidos vivos de uma UF ou município em um ano.
+
+```json
+{ "dataset": "admissions", "municipality": "Campinas", "year": 2024, "cid10": "J45-J46" }
+```
+
+| Campinas/SP (3509502) — 2024 | Internações | CSAP | Óbitos | Dias | Valor pago |
+|---|---:|---:|---:|---:|---:|
+| Total | 533 | 533 | 2 | 2.090 | R$ 646.590,07 |
+
+| Parâmetro | Uso |
+|---|---|
+| `dataset` | `admissions` (SIH), `deaths` (SIM) ou `births` (SINASC). Obrigatório |
+| `year` | Ano do arquivo. Obrigatório |
+| `uf`, `municipality` | Um dos dois. O município de residência aceita nome ou código, conferido na [lista do IBGE](https://servicodados.ibge.gov.br/api/docs/localidades) |
+| `month` | Só internações: um mês de processamento |
+| `cid10` | Códigos ou intervalos: `J45`, `J45-J46`, `I10,I11` |
+| `csap_only` | Só internações: apenas condições sensíveis à atenção primária |
+| `sex`, `age_min`, `age_max` | Óbitos e nascimentos. Nos nascimentos, a idade é a da mãe |
+| `maternal_only` | Só óbitos maternos |
+| `group_by` | `month`, `municipality`, `cause`, `chapter`, `csap_group`, `sex`, `age_band`, `race` ou `delivery_type` |
+| `limit` | Maiores grupos a mostrar, até 100 (padrão: 20). O resto é somado em "Demais" |
+
+Antes de usar o número:
+
+- **Internações são por hospital da UF.** Moradores internados em outro estado não entram. O TabNet por residência os inclui: em Campinas, 2024, são 60.450 lá e 60.242 aqui. A diferença pesa mais em cidades de divisa.
+- **O ano das internações é o do processamento da conta.** Com `group_by: "month"`, aparecem também meses do ano anterior.
+- **Óbitos e nascimentos são por residência**, onde quer que tenham ocorrido.
+- **Ano incompleto, dado preliminar e cópia antiga** aparecem na resposta.
+- **A primeira consulta pode demorar.** Um ano de internações de São Paulo são 12 arquivos e levou cerca de 1 minuto no nosso teste. Se o assistente desistir de esperar, pergunte de novo: o que já foi baixado por completo fica no cache.
+- **Pedido duvidoso é recusado.** Nome de cidade repetido, filtro que a base não tem ou parâmetro desconhecido geram `DATA_UNAVAILABLE`, e não um total sem o filtro.
 
 ### `list_sources`
 Lista as 27 bases do catálogo, com cobertura e órgão. Filtro opcional `category`: `clinical`, `vital`, `socio`, `climate`, `infrastructure`, `financial` ou `global`.
 
 ### `resolve_municipality`
-Confere um código IBGE de 6 ou 7 dígitos, completa o dígito verificador e converte códigos extintos. **Recebe código, não nome de cidade.** Também confere o formato de CNS, CNES, CBO, CRM e COREN; formato válido não prova que o registro existe.
+Confere um código IBGE de 6 ou 7 dígitos, completa o dígito verificador e converte códigos extintos. Recebe código; para consultar pelo nome, use `query_health_data`. Também confere o formato de CNS, CNES, CBO, CRM e COREN; formato válido não prova que o registro existe.
 
 ```json
 { "ibge_code": "350950" }
@@ -105,10 +138,16 @@ Se falta um dado, a resposta é `DATA_UNAVAILABLE`, com a instrução de não es
 
 ## 4. Privacidade
 
-No modo HTTP, contagens de 1 a 4 eventos são ocultadas. No modo local, aparecem. Em qualquer um dos modos, o que você escreve na conversa vai para o fornecedor do assistente: **não cole dados de pacientes**. Veja [Governança e LGPD](../LGPD_GOVERNANCE.md).
+No modo HTTP, contagens de 1 a 4 eventos são ocultadas. Quando o total permitiria descobrir uma delas por subtração, outra linha também é ocultada. Isso vale dentro de cada resposta: quem cruzar várias consultas, ou baixar os arquivos públicos do DATASUS, ainda pode chegar ao número. No modo local, as contagens aparecem.
+
+A consulta grava os microdados no cache do computador que roda o servidor (`~/.brhealth/cache`). Em máquina compartilhada, apague-os ao terminar com `brhealth clean-cache`.
+
+ Em qualquer um dos modos, o que você escreve na conversa vai para o fornecedor do assistente: **não cole dados de pacientes**. Veja [Governança e LGPD](../LGPD_GOVERNANCE.md).
 
 ## 5. O que ainda não existe
 
-- consulta às bases pelo assistente;
-- busca de município por nome e de CID-10 por termo clínico;
+- consulta às outras 24 bases;
+- taxas por habitante na própria consulta e total do país em uma só pergunta;
+- sexo e idade nas internações, que o BRHealth ainda não extrai do SIH;
+- busca de CID-10 por termo clínico;
 - exportação em Excel ou de pacote para artigo.

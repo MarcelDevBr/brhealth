@@ -33,6 +33,8 @@ pub struct ReceiptRecord {
     pub lang: String,
     /// Hash SHA-256 (hex minúsculo) do payload JSON exato calculado pelo Rust.
     pub sha256_payload: String,
+    /// `true` quando os dados de entrada foram lidos da fonte pelo BRHealth.
+    pub inputs_verified: bool,
     /// Atribuição da fonte / módulo determinístico do `brhealth-core`.
     pub source_attribution: String,
     /// Tabela Markdown verificada pré-renderizada pelo Rust.
@@ -65,6 +67,7 @@ impl ReceiptRecord {
         let sha256_payload = compute_sha256_hex(payload_json.as_bytes());
         Self {
             receipt_id: Uuid::new_v4().to_string(),
+            inputs_verified: false,
             created_at_utc: Utc::now().to_rfc3339(),
             tool_name: tool_name.into(),
             lang: lang.into(),
@@ -82,6 +85,13 @@ impl ReceiptRecord {
     #[must_use]
     pub fn receipt_path(&self) -> String {
         format!("/receipt/{}", self.receipt_id)
+    }
+
+    /// Registra se os dados de entrada foram lidos da fonte pelo BRHealth.
+    #[must_use]
+    pub fn with_verified_inputs(mut self, verified: bool) -> Self {
+        self.inputs_verified = verified;
+        self
     }
 }
 
@@ -213,6 +223,12 @@ pub fn render_receipt_html(record: &ReceiptRecord) -> String {
         "Local stdio (Offline / LGPD)"
     };
 
+    let scope = if record.inputs_verified {
+        "BRHealth also read the input data from the official files listed in the payload, each with its SHA-256."
+    } else {
+        "This receipt covers <strong>the calculation only</strong>: the input values were supplied by the caller, and BRHealth did not check where they came from."
+    };
+
     let guardrails_html = if record.guardrails_summary.is_empty() {
         "<p class=\"muted\">No guardrail alerts triggered.</p>".to_string()
     } else {
@@ -248,7 +264,7 @@ pub fn render_receipt_html(record: &ReceiptRecord) -> String {
   <main class="card">
     <span class="badge">BRHealth &bull; calculated in Rust, no LLM</span>
     <h1>Calculation Receipt</h1>
-    <p class="muted"><code>brhealth-core</code> computed the numbers below; compare them with what the assistant told you. This receipt covers <strong>the calculation only</strong>: the input values were supplied by the caller, and BRHealth did not check where they came from.</p>
+    <p class="muted"><code>brhealth-core</code> computed the numbers below; compare them with what the assistant told you. {scope}</p>
 
     <section class="meta">
       <div><strong>Receipt ID:</strong><br/><code>{id}</code></div>

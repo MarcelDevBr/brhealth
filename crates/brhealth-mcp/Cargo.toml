@@ -24,3 +24,5 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 reqwest = { workspace = true }
+tempfile = "3.12"
+async-trait = { workspace = true }
