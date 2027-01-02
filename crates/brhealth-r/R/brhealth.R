@@ -41,7 +41,9 @@ fetch_source <- function(source_id, uf = NULL, year, month = NULL,
 #'
 #' One row per municipality: resident population, SUS admissions, admissions for primary care
 #' sensitive conditions (CSAP) with crude rate per 10,000 and 95% interval, ratio standardized by
-#' sex and age against the state (indirect method), deaths, days, cost and primary care coverage.
+#' sex and age against the state (indirect method), deaths, days, cost, primary care coverage,
+#' hospital and ICU beds (12-month mean, by hospital municipality) and household income per capita
+#' (2022 Census, for 2022 onwards).
 #' The year must have all 12 SIH months published.
 #'
 #' @param uf State abbreviation.

@@ -544,7 +544,7 @@ async fn test_siasus_reads_every_part_of_a_split_month() {
 
 #[test]
 fn test_changed_layout_is_an_error() {
-    let other_table = dbf(excerpt!("cnes_lt_ac_2022_01.dbf"));
+    let other_table = dbc(excerpt!("LTAC2201.dbc"));
     assert!(SimDataSource::new().harmonize_batch(&other_table).is_err());
     assert!(
         SinascDataSource::new()
@@ -572,19 +572,36 @@ fn test_changed_layout_is_an_error() {
 #[test]
 fn test_source_datasus_cnes_real_file() {
     let source = CnesDataSource::new();
-    let facilities = dbf(excerpt!("cnes_st_ac_2022_01.dbf"));
-    let beds = dbf(excerpt!("cnes_lt_ac_2022_01.dbf"));
+    let facilities = dbc(excerpt!("STAC2201.dbc"));
+    let beds = dbc(excerpt!("LTAC2201.dbc"));
     let batch = source.harmonize_batch(&facilities, Some(&beds)).unwrap();
     assert_eq!(batch.num_rows(), 1150);
     assert_eq!(column_sum(&batch, "total_surgical_beds"), 349.0);
     assert_eq!(column_sum(&batch, "total_clinical_beds"), 600.0);
+    // Contados no arquivo original por um leitor à parte, em Python
+    assert_eq!(column_sum(&batch, "total_inpatient_beds"), 1544.0);
+    assert_eq!(column_sum(&batch, "total_inpatient_beds_sus"), 1380.0);
     assert_eq!(column_sum(&batch, "total_icu_beds_sus"), 109.0);
     assert_eq!(column_sum(&batch, "total_icu_beds_non_sus"), 61.0);
     assert_eq!(count(&batch, "has_emergency_care", "true"), 68);
     assert_eq!(count(&batch, "competence_year_month", "202201"), 1150);
 
     let without_beds = source.harmonize_batch(&facilities, None).unwrap();
-    assert_eq!(count(&without_beds, "total_icu_beds_sus", ""), 1150);
+    for column in ["total_icu_beds_sus", "total_inpatient_beds"] {
+        assert_eq!(count(&without_beds, column, ""), 1150);
+    }
+
+    // Hospital que só está na tabela de leitos: nenhum leito pode sumir do total
+    let partial = source
+        .harmonize_batch(&facilities.slice(0, 500), Some(&beds))
+        .unwrap();
+    assert!(partial.num_rows() > 500);
+    assert_eq!(column_sum(&partial, "total_inpatient_beds"), 1544.0);
+    assert_eq!(column_sum(&partial, "total_icu_beds_non_sus"), 61.0);
+    assert_eq!(count(&partial, "jurisdiction_code", ""), 0);
+    let ids = partial["cnes_id"].as_any().downcast_ref::<StringArray>();
+    let ids: std::collections::HashSet<_> = ids.unwrap().iter().collect();
+    assert_eq!(ids.len(), partial.num_rows());
 
     let error = source
         .resolve_locator(&query(2022, Some("AC"), &[]))

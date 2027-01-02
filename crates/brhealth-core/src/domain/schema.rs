@@ -138,6 +138,9 @@ impl CanonicalSchemas {
             Field::new("has_emergency_care", DataType::Boolean, true),
             Field::new("total_surgical_beds", DataType::UInt16, true),
             Field::new("total_clinical_beds", DataType::UInt16, true),
+            // Leitos de internação: sem os complementares (UTI e cuidados intermediários)
+            Field::new("total_inpatient_beds", DataType::UInt16, true),
+            Field::new("total_inpatient_beds_sus", DataType::UInt16, true),
             Field::new("total_icu_beds_sus", DataType::UInt16, true),
             Field::new("total_icu_beds_non_sus", DataType::UInt16, true),
             Field::new("competence_year_month", DataType::Utf8, true),
@@ -229,7 +232,9 @@ impl CanonicalSchemas {
             Field::new("male_population", DataType::UInt32, true),
             Field::new("female_population", DataType::UInt32, true),
             Field::new("total_private_households", DataType::UInt32, true),
-            Field::new("median_household_income_brl", DataType::Float32, true),
+            // Rendimento domiciliar per capita mensal dos moradores, em reais do ano do censo
+            Field::new("mean_income_per_capita_brl", DataType::Float64, true),
+            Field::new("median_income_per_capita_brl", DataType::Float64, true),
         ]))
     }
 
@@ -272,6 +277,16 @@ impl CanonicalSchemas {
             Field::new("esf_coverage_percent", DataType::Float64, true),
             Field::new("aps_coverage_percent", DataType::Float64, true),
             Field::new("coverage_months", DataType::UInt8, false),
+            // Médias dos 12 meses, pelo município do hospital. Internação exclui a UTI
+            Field::new("inpatient_beds", DataType::Float64, true),
+            Field::new("inpatient_beds_sus", DataType::Float64, true),
+            Field::new("icu_beds", DataType::Float64, true),
+            Field::new("icu_beds_sus", DataType::Float64, true),
+            Field::new("inpatient_beds_sus_per_1k", DataType::Float64, true),
+            // Do Censo indicado em income_year, em reais daquele ano
+            Field::new("mean_income_per_capita_brl", DataType::Float64, true),
+            Field::new("median_income_per_capita_brl", DataType::Float64, true),
+            Field::new("income_year", DataType::UInt16, true),
         ]))
     }
 

@@ -23,6 +23,8 @@ CALLS = {
     "empirical_bayes": "`empirical_bayes_rates`",
     "apvp": "`compute_apvp`, só em Python e no terminal",
     "csap_rate": "`Engine().evaluate_csap`, só em Python",
+    "indirect_standardization": "`municipal_table`",
+    "sus_beds_rate": "`municipal_table`",
     "roi": "`compute_roi`, só em Python e no terminal",
 }
 HEADER = """<!--

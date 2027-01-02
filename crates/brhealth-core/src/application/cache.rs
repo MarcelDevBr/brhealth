@@ -18,7 +18,8 @@ use super::BRHealthApplicationService;
 /// - Até a v2, os dados tinham valores inventados no lugar dos ausentes e não traziam a procedência.
 /// - Na v3, faltavam colunas (como `aih_type`) e a temperatura do ERA5 vinha ajustada pela altitude.
 /// - Na v4, o SIH não trazia sexo, idade e raça/cor.
-pub(super) const CACHE_FORMAT: &str = "v5";
+/// - Na v5, o CNES não trazia os leitos de internação, nem o Censo, a renda.
+pub(super) const CACHE_FORMAT: &str = "v6";
 
 /// Validade padrão do cache. Os órgãos republicam arquivos com correções sem mudar o nome.
 pub const DEFAULT_CACHE_DAYS: u32 = 30;
@@ -31,6 +32,8 @@ impl BRHealthApplicationService {
             base.clone(),
             base.join("v2"),
             base.join("v3"),
+            base.join("v4"),
+            base.join("v5"),
             base.join(CACHE_FORMAT),
         ]
         .into_iter()

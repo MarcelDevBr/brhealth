@@ -139,6 +139,20 @@
         "mean": 0.5217
       },
       {
+        "name": "total_inpatient_beds",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 30,
+        "mean": 1.3426
+      },
+      {
+        "name": "total_inpatient_beds_sus",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 29,
+        "mean": 1.2
+      },
+      {
         "name": "total_icu_beds_sus",
         "data_type": "UInt16",
         "filled_percent": 100.0,
@@ -2420,10 +2434,18 @@
         "mean": 11863.6818
       },
       {
-        "name": "median_household_income_brl",
-        "data_type": "Float32",
-        "filled_percent": 0.0,
-        "distinct": 0
+        "name": "mean_income_per_capita_brl",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 778.4895
+      },
+      {
+        "name": "median_income_per_capita_brl",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 17,
+        "mean": 506.9468
       }
     ]
   },

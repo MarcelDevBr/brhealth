@@ -12,6 +12,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Scripts:** saem `clean_cache.*` (use `brhealth clean-cache`), `test_sources.*` (use `cargo test -p brhealth-core --test sources`) e as versões `.sh` e `.ps1` de `run_all_tests`.
 - **Colunas:** o que falta na origem é nulo. Antes havia códigos fictícios (`R99`, `Z00`, `U`, `0000000`).
 - **SIA e CNES:** o mês é obrigatório.
+- **Censo:** `median_household_income_brl`, que era sempre nula, deu lugar a `mean_income_per_capita_brl` e `median_income_per_capita_brl`.
 - **Proporções** de CSAP e de custo evitável: sempre de 0 a 1.
 - **`reconcile_historical_ibge_code`:** sem o parâmetro `reference_year`.
 - **Junção espacial:** devolve todas as correspondências, com sufixo `_right` nas colunas repetidas.
@@ -36,6 +37,10 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Integridade das fontes:** `brhealth status` compara cada amostra com um retrato guardado e mostra `MUDOU` quando uma coluna some, fica vazia ou com um único valor, ou quando faltam linhas. `--save-reference` grava um retrato novo.
 - **Planejamento:** [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) reúne andamento, próximos passos e especificações.
 - **Tabela por município e ano:** `municipal_table()` em Python e R junta população, internações, CSAP e cobertura da atenção primária. Traz a taxa com intervalo e a razão padronizada por sexo e idade, igual à do R nos 295 municípios de Santa Catarina.
+- **Leitos e renda na tabela municipal:** leitos de internação e de UTI (média dos 12 meses), leitos do SUS por mil habitantes, conforme o indicador E.3 da RIPSA, e renda domiciliar per capita do Censo 2022. Leitos de internação iguais aos do TabNet nos 295 municípios de Santa Catarina em 2023.
+- **Limites para o usuário:** a seção 9.5 do Manual reúne o que os números não mostram e o que fazer em cada caso.
+- **CNES:** colunas `total_inpatient_beds` e `total_inpatient_beds_sus`. Hospital que só aparece no arquivo de leitos entra no resultado, para nenhum leito sumir do total.
+- **Censo 2022:** renda domiciliar per capita média e mediana por município.
 - **População por município, sexo e idade:** nova base `datasus.popsvs`, de 2000 em diante. É a 28ª base.
 - **SIH com sexo, idade e raça/cor:** colunas `sex`, `age_years` e `race_ethnicity`, também como filtro e grupo na consulta do MCP. Iguais ao TabNet nas internações por asma de Campinas, 2024.
 - **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.

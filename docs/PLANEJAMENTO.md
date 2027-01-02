@@ -10,17 +10,11 @@ Um só lugar para o que está sendo feito, o que vem depois e por quê. Atualiza
 
 ## 1. Em andamento
 
-### Organização e integridade
+### Leitos e renda na tabela municipal
 
-Especificação: [Integridade das fontes e organização do repositório](planejamento/2027-01-02-integridade-e-organizacao.md).
-
-- [x] Tabela por município e ano
-- [x] Perceber coluna que sumiu, ficou vazia ou com um único valor, e linhas perdidas
-- [x] Retrato de referência das 27 fontes abertas
-- [x] Uma só versão de cada script
-- [x] Testes separados por órgão, com simulador e trechos de arquivos em comum
-- [x] Dividir os arquivos grandes do núcleo
-- [x] Teste que confere a separação entre as camadas
+- [x] Leitos de internação e de UTI, do CNES
+- [x] Renda domiciliar per capita, do Censo 2022
+- [x] Conferência com o TabNet e com os arquivos originais
 
 ## 2. Especificações
 
@@ -28,7 +22,7 @@ Todo trabalho grande tem um arquivo em `docs/planejamento/`, escrito antes do c�
 
 | Especificação | Situação |
 |---|---|
-| [Integridade das fontes e organização do repositório](planejamento/2027-01-02-integridade-e-organizacao.md) | Em andamento |
+| [Integridade das fontes e organização do repositório](planejamento/2027-01-02-integridade-e-organizacao.md) | Concluída |
 
 **Como criar uma:** arquivo `AAAA-MM-DD-assunto.md` com o problema, o que será feito, o que fica de fora e como saber que deu certo. Depois, uma linha nesta tabela. Quando terminar, a situação muda para "Concluída" e o arquivo permanece, como registro da decisão.
 
@@ -37,14 +31,17 @@ Todo trabalho grande tem um arquivo em `docs/planejamento/`, escrito antes do c�
 Em ordem de prioridade.
 
 1. **Publicar a versão 0.2.0.** O PyPI ainda distribui a 0.1.0, que tem erros de datas, óbitos e CSAP já corrigidos aqui.
-2. **Mais colunas na tabela municipal:** leitos, renda e clima.
+2. **Clima na tabela municipal.** Leitos e renda já entraram.
 3. **MCP:** taxas por habitante e mais bases na consulta.
 4. **Variáveis originais no `fetch`.** Hoje ele só traz as harmonizadas; as originais exigem baixar o arquivo e usar `read_dbc`.
 5. **Pacote R no Windows.**
 
 ## 4. Conferências em aberto
 
+Os usuários encontram estes limites no [Manual, seção 9.5](MANUAL.md#95-limites-que-você-precisa-conhecer).
+
 - CID-9 para CID-10: a tabela é parcial. Não use em séries que cruzam 1996.
+- Leitos de UTI: falta comparar com o TabNet.
 - CadÚnico: falta um total oficial aberto para comparar.
 - Campinas, 2024: duas internações estão no arquivo do DATASUS e não aparecem no TabNet.
 - Irineópolis (SC), 2023: a razão padronizada de CSAP é 7,8. A contagem confere com o arquivo; a causa não foi investigada.

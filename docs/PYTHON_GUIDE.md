@@ -501,7 +501,7 @@ Todos herdam de `BRHealthError`:
 | :--- | :--- | :--- |
 | `fetch(source, jurisdiction, year, month)` | Função | Ingestão automática com política Cache-First (Hive-Parquet / DATASUS). |
 | `sim(uf, year)`, `sih(uf, year, month)`, `sisab(uf, year, month)` | Função | Atalhos para óbitos, internações e atenção primária. |
-| `municipal_table(uf, year, hospital_ufs)` | Função | Uma linha por município: população, internações, CSAP, razão padronizada e cobertura. |
+| `municipal_table(uf, year, hospital_ufs)` | Função | Uma linha por município: população, internações, CSAP, razão padronizada, cobertura, leitos e renda. |
 | `read_dbc(path, columns, encoding)` | Função | Abre um `.dbc` ou `.dbf` do computador, com as colunas originais. |
 | `info(source_id, lang)` | Função | Descrição, ressalvas e citação da base. |
 | `variables(source_id, lang)` | Função | Colunas, com o nome original e o do BRHealth. |

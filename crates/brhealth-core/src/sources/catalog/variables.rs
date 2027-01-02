@@ -216,6 +216,30 @@ pub(super) fn describe_variable(
             "Observed or estimated numeric value of the indicator.".to_string(),
             "Valor numérico observado o estimado del indicador.".to_string(),
         ),
+        "total_inpatient_beds" => (
+            "QT_SUS + QT_NSUS".to_string(),
+            "Leitos de internação existentes, sem os complementares (UTI e cuidados intermediários).".to_string(),
+            "Existing inpatient beds, excluding complementary beds (ICU and intermediate care).".to_string(),
+            "Camas de internación existentes, sin las complementarias (UCI y cuidados intermedios).".to_string(),
+        ),
+        "total_inpatient_beds_sus" => (
+            "QT_SUS".to_string(),
+            "Leitos de internação do SUS, sem os complementares (UTI e cuidados intermediários).".to_string(),
+            "SUS inpatient beds, excluding complementary beds (ICU and intermediate care).".to_string(),
+            "Camas de internación del SUS, sin las complementarias (UCI y cuidados intermedios).".to_string(),
+        ),
+        "mean_income_per_capita_brl" => (
+            "13431".to_string(),
+            "Rendimento domiciliar per capita médio mensal dos moradores, em reais de 2022 (SIDRA 10295).".to_string(),
+            "Mean monthly household income per capita of residents, in 2022 reais (SIDRA 10295).".to_string(),
+            "Ingreso domiciliario per cápita medio mensual de los residentes, en reales de 2022 (SIDRA 10295).".to_string(),
+        ),
+        "median_income_per_capita_brl" => (
+            "13534".to_string(),
+            "Rendimento domiciliar per capita mediano mensal dos moradores, em reais de 2022 (SIDRA 10295).".to_string(),
+            "Median monthly household income per capita of residents, in 2022 reais (SIDRA 10295).".to_string(),
+            "Ingreso domiciliario per cápita mediano mensual de los residentes, en reales de 2022 (SIDRA 10295).".to_string(),
+        ),
         _ => {
             let readable = canonical_name.replace('_', " ");
             (

@@ -5,9 +5,10 @@
 //! Adaptador SPI do Censo Demográfico (IBGE), pela API SIDRA.
 
 use std::collections::{BTreeMap, HashMap};
+use std::str::FromStr;
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, StringArray, UInt16Array, UInt32Array};
+use arrow::array::{ArrayRef, Float64Array, StringArray, UInt16Array, UInt32Array};
 use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
@@ -26,11 +27,15 @@ const CENSUS_YEARS: [u16; 6] = [1970, 1980, 1991, 2000, 2010, 2022];
 /// População de um município: total, homens e mulheres.
 type Population = [Option<u32>; 3];
 
+/// Rendimento domiciliar per capita de um município: média e mediana.
+type Income = [Option<f64>; 2];
+
 /// Adaptador SPI para o Censo Demográfico do IBGE, com uma linha por município.
 ///
-/// População da tabela SIDRA 202 (1970 a 2010) ou 9514 (2022). Os domicílios vêm da tabela
-/// 4712 e só existem para 2022. Setor censitário e renda não fazem parte dessas tabelas e
-/// ficam nulos.
+/// População da tabela SIDRA 202 (1970 a 2010) ou 9514 (2022). Só para 2022 há também os
+/// domicílios (tabela 4712) e o rendimento domiciliar per capita dos moradores (tabela 10295), em
+/// reais correntes. A tabela 3563, de 2010, mede a média dos domicílios e não a dos moradores: por
+/// isso não entra, e a renda de 2010 fica nula. O setor censitário não faz parte dessas tabelas.
 #[derive(Debug, Default, Clone)]
 pub struct IbgeCensoDataSource;
 
@@ -50,15 +55,15 @@ impl IbgeCensoDataSource {
         }
     }
 
-    /// Endereço da contagem de domicílios, disponível só para 2022.
-    fn households_locator(params: &DataQueryParams) -> Result<Option<String>, PortError> {
-        if params.year != 2022 {
-            return Ok(None);
-        }
+    /// Endereços dos domicílios e da renda, disponíveis só para 2022.
+    fn locators_2022(params: &DataQueryParams) -> Result<[String; 2], PortError> {
         let territory = Self::territory(params)?;
-        Ok(Some(format!(
-            "https://apisidra.ibge.gov.br/values/t/4712/{territory}/v/381/p/2022"
-        )))
+        Ok([
+            format!("https://apisidra.ibge.gov.br/values/t/4712/{territory}/v/381/p/2022"),
+            format!(
+                "https://apisidra.ibge.gov.br/values/t/10295/{territory}/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253"
+            ),
+        ])
     }
 
     /// Lê a resposta do SIDRA, cuja primeira linha é o cabeçalho.
@@ -81,9 +86,9 @@ impl IbgeCensoDataSource {
     }
 
     /// Valor do SIDRA: `-` é zero; `..`, `...` e `X` são dado não disponível ou sigiloso.
-    fn value(row: &HashMap<String, String>) -> Result<Option<u32>, PortError> {
+    fn value<T: FromStr + Default>(row: &HashMap<String, String>) -> Result<Option<T>, PortError> {
         match Self::field(row, "V")? {
-            "-" => Ok(Some(0)),
+            "-" => Ok(Some(T::default())),
             ".." | "..." | "X" => Ok(None),
             number => number.parse().map(Some).map_err(|_| {
                 PortError::TabularDecodeError(format!("Valor inesperado no SIDRA: '{number}'"))
@@ -97,6 +102,7 @@ impl IbgeCensoDataSource {
         year: u16,
         population: &[HashMap<String, String>],
         households: &[HashMap<String, String>],
+        income: &[HashMap<String, String>],
     ) -> Result<RecordBatch, PortError> {
         let mut by_city: BTreeMap<&str, Population> = BTreeMap::new();
         for row in population {
@@ -119,7 +125,28 @@ impl IbgeCensoDataSource {
             homes.insert(Self::field(row, "D1C")?, Self::value(row)?);
         }
 
+        let mut incomes: HashMap<&str, Income> = HashMap::new();
+        for row in income {
+            let slot = match Self::field(row, "D2C")? {
+                "13431" => 0,
+                "13534" => 1,
+                other => {
+                    return Err(PortError::TabularDecodeError(format!(
+                        "Variável de renda inesperada no SIDRA: '{other}'"
+                    )));
+                }
+            };
+            incomes.entry(Self::field(row, "D1C")?).or_default()[slot] = Self::value(row)?;
+        }
+
         let n = by_city.len();
+        let income_column = |slot: usize| -> ArrayRef {
+            Arc::new(Float64Array::from_iter(
+                by_city
+                    .keys()
+                    .map(|city| incomes.get(city).and_then(|income| income[slot])),
+            ))
+        };
         let column = |slot: usize| -> ArrayRef {
             Arc::new(UInt32Array::from_iter(by_city.values().map(|p| p[slot])))
         };
@@ -138,7 +165,8 @@ impl IbgeCensoDataSource {
                         .keys()
                         .map(|city| homes.get(city).copied().flatten()),
                 )),
-                build_null_col(&DataType::Float32, n),
+                income_column(0),
+                income_column(1),
             ],
         )
         .map_err(|e| PortError::TransformationError(e.to_string()))
@@ -196,14 +224,20 @@ impl HealthDataSourceSPI for IbgeCensoDataSource {
     ) -> Result<Vec<RecordBatch>, PortError> {
         let locator = self.resolve_locator(params)?;
         let population = Self::parse_sidra(&context.transport.fetch_bytes(&locator).await?)?;
-        let households = match Self::households_locator(params)? {
-            Some(uri) => Self::parse_sidra(&context.transport.fetch_bytes(&uri).await?)?,
-            None => Vec::new(),
+        let (households, income) = if params.year == 2022 {
+            let [households, income] = Self::locators_2022(params)?;
+            (
+                Self::parse_sidra(&context.transport.fetch_bytes(&households).await?)?,
+                Self::parse_sidra(&context.transport.fetch_bytes(&income).await?)?,
+            )
+        } else {
+            (Vec::new(), Vec::new())
         };
         Ok(vec![self.build_batch(
             params.year,
             &population,
             &households,
+            &income,
         )?])
     }
 }

@@ -42,6 +42,10 @@ async fn test_source_ibge_censo_sidra() {
         ]),
     );
     transport.register_response(households, sidra(&[("1200013", "", "4461")]));
+    let income = "https://apisidra.ibge.gov.br/values/t/10295/n6/in%20n3%2035/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253";
+    // Valor sigiloso é nulo
+    let hidden = br#"[{"V":"Valor"},{"V":"X","D1C":"1200013","D2C":"13431"}]"#;
+    transport.register_response(income, hidden.to_vec());
 
     let batch = source
         .fetch_and_decode(&params, &ctx)
@@ -62,6 +66,7 @@ async fn test_source_ibge_censo_sidra() {
     assert_eq!(value("male_population"), 7154);
     assert_eq!(value("female_population"), 6867);
     assert_eq!(value("total_private_households"), 4461);
+    assert!(batch["mean_income_per_capita_brl"].is_null(0));
 
     let no_census = DataQueryParams {
         year: 2015,
@@ -69,6 +74,50 @@ async fn test_source_ibge_censo_sidra() {
     };
     assert!(source.resolve_locator(&no_census).is_err());
     assert_rejects_garbage(&source, &params).await;
+}
+
+/// Respostas completas da API para o Acre.
+#[tokio::test]
+async fn test_source_ibge_censo_income() {
+    let source = IbgeCensoDataSource::new();
+    let params = query(2022, Some("AC"), &[]);
+    let (ctx, transport) = create_test_context();
+    let base = "https://apisidra.ibge.gov.br/values/t";
+    let income =
+        format!("{base}/10295/n6/in%20n3%2012/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253");
+    for (uri, payload) in [
+        (
+            source.resolve_locator(&params).unwrap(),
+            excerpt!("censo_populacao_ac_2022.json"),
+        ),
+        (
+            format!("{base}/4712/n6/in%20n3%2012/v/381/p/2022"),
+            excerpt!("censo_domicilios_ac_2022.json"),
+        ),
+        (income.clone(), excerpt!("censo_renda_ac_2022.json")),
+    ] {
+        transport.register_response(&uri, payload.to_vec());
+    }
+    let batch = source
+        .fetch_and_decode(&params, &ctx)
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(batch.num_rows(), 22);
+    assert_eq!(column_sum(&batch, "total_population"), 830_018.0);
+    assert_eq!(
+        row(
+            &batch,
+            0,
+            "municipality_code mean_income_per_capita_brl median_income_per_capita_brl"
+        ),
+        "1200013|880.5|650.0"
+    );
+
+    // Variável que não foi pedida é erro
+    let other = br#"[{"V":"Valor"},{"V":"1","D1C":"1200013","D2C":"999"}]"#;
+    transport.register_response(&income, other.to_vec());
+    assert!(source.fetch_and_decode(&params, &ctx).await.is_err());
 }
 
 #[tokio::test]

@@ -191,13 +191,28 @@ I = \frac{N}{W} \cdot \frac{\sum_i \sum_j w_{ij}(x_i-\bar x)(x_j-\bar x)}{\sum_i
 RP_m = \frac{O_m}{E_m}, \quad E_m = \sum_{s,i} n_{m,s,i} \cdot \frac{\sum_k o_{k,s,i}}{\sum_k n_{k,s,i}}
 ```
 
-- **Função:** `indirect_standardization`. **Código da fórmula:** `indirect_standardization`.
+- **Função:** `municipal_table`. **Código da fórmula:** `indirect_standardization`.
 - **Termos:** `O_m`: internações por CSAP de moradores do município m; `E_m`: internações esperadas pelas taxas da UF; `n`: população; `o`: internações por CSAP; `s`: sexo; `i`: faixa de idade (18 faixas); `k`: municípios da UF.
 - **Supõe:** Internações independentes. Reinternações tornam o intervalo estreito demais; A UF é uma referência adequada; População estimada sem erro.
 - **Quando não usar:** Comparar dois municípios entre si ou fazer ranking. Cada razão compara o município com a UF, pela estrutura etária dele. Em município pequeno, o intervalo é largo.
 - **Conferido com:** R, função ageadjust.indirect do pacote epitools.
 - **Referências:**
     - Breslow NE, Day NE. Statistical Methods in Cancer Research, vol. II. IARC Scientific Publications 82. Lyon: IARC; 1987.
+
+## Leitos de internação do SUS por mil habitantes
+
+```math
+L_m = \frac{\frac{1}{12} \sum_{t=1}^{12} l_{m,t}}{\text{população}_m} \times 1.000
+```
+
+- **Função:** `municipal_table`. **Código da fórmula:** `sus_beds_rate`.
+- **Termos:** `l`: leitos de internação do SUS no município m; `t`: mês do CNES.
+- **Supõe:** O cadastro do CNES está atualizado; População estimada sem erro.
+- **Quando não usar:** Tratar o valor como acesso da população local. O leito é contado no município do hospital, que também atende moradores de outros lugares. Não há padrão oficial de quantidade ideal.
+- **Conferido com:** TabNet (CNES), nos 295 municípios de Santa Catarina em 2023.
+- **Referências:**
+    - RIPSA. Indicadores básicos para a saúde no Brasil, 2. ed. Brasília: OPAS; 2008. Ficha E.3. <http://tabnet.datasus.gov.br/tabdata/LivroIDB/2edrev/e03.pdf>
+    - DATASUS. CNES, Recursos Físicos, Notas Técnicas. <http://tabnet.datasus.gov.br/cgi/cnes/NT_RecursosF%C3%ADsicos.htm>
 
 ## Retorno do investimento em atenção primária
 
