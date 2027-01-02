@@ -48,7 +48,7 @@ const IBGE_DV_EXCEPTIONS: [(&str, u8); 9] = [
 ];
 
 /// Siglas e códigos IBGE das 27 Unidades da Federação.
-const UF_IBGE_CODES: [(&str, &str); 27] = [
+pub const UF_IBGE_CODES: [(&str, &str); 27] = [
     ("RO", "11"),
     ("AC", "12"),
     ("AM", "13"),
@@ -453,8 +453,9 @@ mod tests {
 
     #[test]
     fn test_extinct_codes_match_the_official_successors() {
-        let official =
-            include_str!("../../../tests/fixtures/municipios_sucedidos_datasus_2026_06.csv");
+        let official = include_str!(
+            "../../../tests/fixtures/referencia/municipios_sucedidos_datasus_2026_06.csv"
+        );
         let mut checked = 0;
         for line in official.lines().skip(1) {
             let f: Vec<&str> = line.split(',').collect();

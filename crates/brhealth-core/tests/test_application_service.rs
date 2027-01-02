@@ -3,8 +3,6 @@
 // or a commercial license agreement directly with the author.
 
 use std::collections::HashMap;
-use std::fs;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tempfile::tempdir;
@@ -15,31 +13,23 @@ use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::ports::outbound::{PortError, TransportPort};
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope, SourceExecutionContext};
 use brhealth_core::infrastructure::state::disk::DiskSyncState;
+use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::sources::datasus::SimDataSource;
 
-struct FixtureTransport {
-    data: Vec<u8>,
+/// Rede simulada com um só arquivo, no endereço oficial.
+fn serving(uri: &str, bytes: &[u8]) -> Arc<MockTransport> {
+    let transport = MockTransport::new();
+    transport.register_response(uri, bytes.to_vec());
+    Arc::new(transport)
 }
 
-#[async_trait::async_trait]
-impl TransportPort for FixtureTransport {
-    async fn fetch_bytes(&self, _uri: &str) -> Result<Vec<u8>, PortError> {
-        Ok(self.data.clone())
-    }
-}
+const SIM_URI: &str = "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/CID10/DORES/DOAC2022.dbc";
+const SIM_FILE: &[u8] = include_bytes!("fixtures/fontes/doac2022.dbc");
 
 #[tokio::test]
 async fn test_application_service_full_pipeline_with_sim() {
-    let mut fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    fixture_path.push("tests/fixtures/doac2022.dbc");
-
-    if !fixture_path.exists() {
-        return;
-    }
-
-    let compressed_bytes = fs::read(&fixture_path).expect("Falha ao ler fixture");
-    let expected_sha256 = brhealth_core::domain::provenance::compute_sha256(&compressed_bytes);
-    let expected_size = compressed_bytes.len() as u64;
+    let expected_sha256 = brhealth_core::domain::provenance::compute_sha256(SIM_FILE);
+    let expected_size = SIM_FILE.len() as u64;
 
     let tmp = tempdir().unwrap();
     let state_file = tmp.path().join("state.db");
@@ -49,9 +39,7 @@ async fn test_application_service_full_pipeline_with_sim() {
     registry.register(SimDataSource::new());
 
     let context = Arc::new(SourceExecutionContext {
-        transport: Arc::new(FixtureTransport {
-            data: compressed_bytes,
-        }),
+        transport: serving(SIM_URI, SIM_FILE),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
     });
 
@@ -125,15 +113,6 @@ async fn test_application_service_with_custom_pipeline_step() {
     use brhealth_core::domain::transforms::CustomTransformationStep;
     use std::sync::Arc;
 
-    let mut fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    fixture_path.push("tests/fixtures/doac2022.dbc");
-
-    if !fixture_path.exists() {
-        return;
-    }
-
-    let compressed_bytes = fs::read(&fixture_path).expect("Falha ao ler fixture");
-
     let tmp = tempdir().unwrap();
     let state_file = tmp.path().join("state_custom.db");
     let sync_state = Arc::new(DiskSyncState::open(&state_file).unwrap());
@@ -142,9 +121,7 @@ async fn test_application_service_with_custom_pipeline_step() {
     registry.register(SimDataSource::new());
 
     let context = Arc::new(SourceExecutionContext {
-        transport: Arc::new(FixtureTransport {
-            data: compressed_bytes,
-        }),
+        transport: serving(SIM_URI, SIM_FILE),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
     });
 
@@ -213,7 +190,7 @@ impl TransportPort for FlakyTransport {
             return Err(PortError::TransportError("servidor fora do ar".into()));
         }
         self.downloads.fetch_add(1, Ordering::SeqCst);
-        Ok(include_bytes!("fixtures/RDAC2201.dbc").to_vec())
+        Ok(include_bytes!("fixtures/fontes/RDAC2201.dbc").to_vec())
     }
 }
 
@@ -270,7 +247,9 @@ async fn test_cache_expiry_stale_fallback_and_provenance() {
     let file = &first.manifest.sources[0];
     assert_eq!(
         file.sha256_raw_payload,
-        Some(compute_sha256(include_bytes!("fixtures/RDAC2201.dbc")))
+        Some(compute_sha256(include_bytes!(
+            "fixtures/fontes/RDAC2201.dbc"
+        )))
     );
 
     // Dentro da validade, vem do cache e cita o download original
@@ -335,9 +314,10 @@ async fn test_sih_csap_is_independent_of_cached_options() {
     registry.register(SihDataSource::new());
     let sync_state = Arc::new(DiskSyncState::open(tmp.path().join("state.db")).unwrap());
     let context = Arc::new(SourceExecutionContext {
-        transport: Arc::new(FixtureTransport {
-            data: include_bytes!("fixtures/RDAC2201.dbc").to_vec(),
-        }),
+        transport: serving(
+            "ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDAC2201.dbc",
+            include_bytes!("fixtures/fontes/RDAC2201.dbc"),
+        ),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
     });
     let service = BRHealthApplicationService::new(Arc::new(registry), context, sync_state);

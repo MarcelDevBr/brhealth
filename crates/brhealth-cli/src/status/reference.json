@@ -1,0 +1,2787 @@
+{
+  "datasus.bps": {
+    "rows": 1434,
+    "columns": [
+      {
+        "name": "purchase_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "procurement_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 16
+      },
+      {
+        "name": "buyer_jurisdiction",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 7
+      },
+      {
+        "name": "active_ingredient",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "atc_code",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "dosage_form",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "quantity_purchased",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 44307.5683
+      },
+      {
+        "name": "unit_price_brl",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 11.7117
+      },
+      {
+        "name": "total_price_brl",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 85185.9077
+      },
+      {
+        "name": "catmat_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "supply_unit",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "buyer_name",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 3
+      }
+    ]
+  },
+  "datasus.cnes": {
+    "rows": 1150,
+    "columns": [
+      {
+        "name": "cnes_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "facility_name",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "management_type",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 3
+      },
+      {
+        "name": "facility_type_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 30
+      },
+      {
+        "name": "has_emergency_care",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "total_surgical_beds",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 15,
+        "mean": 0.3035
+      },
+      {
+        "name": "total_clinical_beds",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 21,
+        "mean": 0.5217
+      },
+      {
+        "name": "total_icu_beds_sus",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 5,
+        "mean": 0.0948
+      },
+      {
+        "name": "total_icu_beds_non_sus",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 6,
+        "mean": 0.053
+      },
+      {
+        "name": "competence_year_month",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "LTAC2201.dbc",
+        "records": 263,
+        "columns": [
+          "CNES",
+          "CODUFMUN",
+          "REGSAUDE",
+          "MICR_REG",
+          "DISTRSAN",
+          "DISTRADM",
+          "TPGESTAO",
+          "PF_PJ",
+          "CPF_CNPJ",
+          "NIV_DEP",
+          "CNPJ_MAN",
+          "ESFERA_A",
+          "ATIVIDAD",
+          "RETENCAO",
+          "NATUREZA",
+          "CLIENTEL",
+          "TP_UNID",
+          "TURNO_AT",
+          "NIV_HIER",
+          "TERCEIRO",
+          "TP_LEITO",
+          "CODLEITO",
+          "QT_EXIST",
+          "QT_CONTR",
+          "QT_SUS",
+          "QT_NSUS",
+          "COMPETEN",
+          "NAT_JUR"
+        ]
+      },
+      {
+        "file": "STAC2201.dbc",
+        "records": 1150,
+        "columns": [
+          "CNES",
+          "CODUFMUN",
+          "COD_CEP",
+          "CPF_CNPJ",
+          "PF_PJ",
+          "NIV_DEP",
+          "CNPJ_MAN",
+          "COD_IR",
+          "REGSAUDE",
+          "MICR_REG",
+          "DISTRSAN",
+          "DISTRADM",
+          "VINC_SUS",
+          "TPGESTAO",
+          "ESFERA_A",
+          "RETENCAO",
+          "ATIVIDAD",
+          "NATUREZA",
+          "CLIENTEL",
+          "TP_UNID",
+          "TURNO_AT",
+          "NIV_HIER",
+          "TP_PREST",
+          "CO_BANCO",
+          "CO_AGENC",
+          "C_CORREN",
+          "CONTRATM",
+          "DT_PUBLM",
+          "CONTRATE",
+          "DT_PUBLE",
+          "ALVARA",
+          "DT_EXPED",
+          "ORGEXPED",
+          "AV_ACRED",
+          "CLASAVAL",
+          "DT_ACRED",
+          "AV_PNASS",
+          "DT_PNASS",
+          "GESPRG1E",
+          "GESPRG1M",
+          "GESPRG2E",
+          "GESPRG2M",
+          "GESPRG4E",
+          "GESPRG4M",
+          "NIVATE_A",
+          "GESPRG3E",
+          "GESPRG3M",
+          "GESPRG5E",
+          "GESPRG5M",
+          "GESPRG6E",
+          "GESPRG6M",
+          "NIVATE_H",
+          "QTLEITP1",
+          "QTLEITP2",
+          "QTLEITP3",
+          "LEITHOSP",
+          "QTINST01",
+          "QTINST02",
+          "QTINST03",
+          "QTINST04",
+          "QTINST05",
+          "QTINST06",
+          "QTINST07",
+          "QTINST08",
+          "QTINST09",
+          "QTINST10",
+          "QTINST11",
+          "QTINST12",
+          "QTINST13",
+          "QTINST14",
+          "URGEMERG",
+          "QTINST15",
+          "QTINST16",
+          "QTINST17",
+          "QTINST18",
+          "QTINST19",
+          "QTINST20",
+          "QTINST21",
+          "QTINST22",
+          "QTINST23",
+          "QTINST24",
+          "QTINST25",
+          "QTINST26",
+          "QTINST27",
+          "QTINST28",
+          "QTINST29",
+          "QTINST30",
+          "ATENDAMB",
+          "QTINST31",
+          "QTINST32",
+          "QTINST33",
+          "CENTRCIR",
+          "QTINST34",
+          "QTINST35",
+          "QTINST36",
+          "QTINST37",
+          "CENTROBS",
+          "QTLEIT05",
+          "QTLEIT06",
+          "QTLEIT07",
+          "QTLEIT08",
+          "QTLEIT09",
+          "QTLEIT19",
+          "QTLEIT20",
+          "QTLEIT21",
+          "QTLEIT22",
+          "QTLEIT23",
+          "QTLEIT32",
+          "QTLEIT34",
+          "QTLEIT38",
+          "QTLEIT39",
+          "QTLEIT40",
+          "CENTRNEO",
+          "ATENDHOS",
+          "SERAP01P",
+          "SERAP01T",
+          "SERAP02P",
+          "SERAP02T",
+          "SERAP03P",
+          "SERAP03T",
+          "SERAP04P",
+          "SERAP04T",
+          "SERAP05P",
+          "SERAP05T",
+          "SERAP06P",
+          "SERAP06T",
+          "SERAP07P",
+          "SERAP07T",
+          "SERAP08P",
+          "SERAP08T",
+          "SERAP09P",
+          "SERAP09T",
+          "SERAP10P",
+          "SERAP10T",
+          "SERAP11P",
+          "SERAP11T",
+          "SERAPOIO",
+          "RES_BIOL",
+          "RES_QUIM",
+          "RES_RADI",
+          "RES_COMU",
+          "COLETRES",
+          "COMISS01",
+          "COMISS02",
+          "COMISS03",
+          "COMISS04",
+          "COMISS05",
+          "COMISS06",
+          "COMISS07",
+          "COMISS08",
+          "COMISS09",
+          "COMISS10",
+          "COMISS11",
+          "COMISS12",
+          "COMISSAO",
+          "AP01CV01",
+          "AP01CV02",
+          "AP01CV03",
+          "AP01CV04",
+          "AP01CV05",
+          "AP01CV06",
+          "AP01CV07",
+          "AP02CV01",
+          "AP02CV02",
+          "AP02CV03",
+          "AP02CV04",
+          "AP02CV05",
+          "AP02CV06",
+          "AP02CV07",
+          "AP03CV01",
+          "AP03CV02",
+          "AP03CV03",
+          "AP03CV04",
+          "AP03CV05",
+          "AP03CV06",
+          "AP03CV07",
+          "AP04CV01",
+          "AP04CV02",
+          "AP04CV03",
+          "AP04CV04",
+          "AP04CV05",
+          "AP04CV06",
+          "AP04CV07",
+          "AP05CV01",
+          "AP05CV02",
+          "AP05CV03",
+          "AP05CV04",
+          "AP05CV05",
+          "AP05CV06",
+          "AP05CV07",
+          "AP06CV01",
+          "AP06CV02",
+          "AP06CV03",
+          "AP06CV04",
+          "AP06CV05",
+          "AP06CV06",
+          "AP06CV07",
+          "AP07CV01",
+          "AP07CV02",
+          "AP07CV03",
+          "AP07CV04",
+          "AP07CV05",
+          "AP07CV06",
+          "AP07CV07",
+          "ATEND_PR",
+          "DT_ATUAL",
+          "COMPETEN",
+          "NAT_JUR"
+        ]
+      }
+    ]
+  },
+  "datasus.popsvs": {
+    "rows": 3564,
+    "columns": [
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 40.0
+      },
+      {
+        "name": "population",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 244.8277
+      }
+    ]
+  },
+  "datasus.siasus": {
+    "rows": 55963,
+    "columns": [
+      {
+        "name": "record_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "patient_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 66.4618,
+        "distinct": 50
+      },
+      {
+        "name": "facility_cnes",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "facility_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "procedure_sigtap",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "service_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 4
+      },
+      {
+        "name": "main_diagnosis_icd10",
+        "data_type": "Utf8",
+        "filled_percent": 12.9764,
+        "distinct": 50
+      },
+      {
+        "name": "quantity_produced",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 18.1748
+      },
+      {
+        "name": "total_paid_amount",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 113.2564
+      },
+      {
+        "name": "patient_sex",
+        "data_type": "Utf8",
+        "filled_percent": 66.4618,
+        "distinct": 2
+      },
+      {
+        "name": "patient_age_years",
+        "data_type": "UInt16",
+        "filled_percent": 93.8531,
+        "distinct": 50,
+        "mean": 39.4897
+      },
+      {
+        "name": "quantity_approved",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 18.1519
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "PAAC2201.dbc",
+        "records": 55963,
+        "columns": [
+          "PA_CODUNI",
+          "PA_GESTAO",
+          "PA_CONDIC",
+          "PA_UFMUN",
+          "PA_REGCT",
+          "PA_INCOUT",
+          "PA_INCURG",
+          "PA_TPUPS",
+          "PA_TIPPRE",
+          "PA_MN_IND",
+          "PA_CNPJCPF",
+          "PA_CNPJMNT",
+          "PA_CNPJ_CC",
+          "PA_MVM",
+          "PA_CMP",
+          "PA_PROC_ID",
+          "PA_TPFIN",
+          "PA_SUBFIN",
+          "PA_NIVCPL",
+          "PA_DOCORIG",
+          "PA_AUTORIZ",
+          "PA_CNSMED",
+          "PA_CBOCOD",
+          "PA_MOTSAI",
+          "PA_OBITO",
+          "PA_ENCERR",
+          "PA_PERMAN",
+          "PA_ALTA",
+          "PA_TRANSF",
+          "PA_CIDPRI",
+          "PA_CIDSEC",
+          "PA_CIDCAS",
+          "PA_CATEND",
+          "PA_IDADE",
+          "IDADEMIN",
+          "IDADEMAX",
+          "PA_FLIDADE",
+          "PA_SEXO",
+          "PA_RACACOR",
+          "PA_MUNPCN",
+          "PA_QTDPRO",
+          "PA_QTDAPR",
+          "PA_VALPRO",
+          "PA_VALAPR",
+          "PA_UFDIF",
+          "PA_MNDIF",
+          "PA_DIF_VAL",
+          "NU_VPA_TOT",
+          "NU_PA_TOT",
+          "PA_INDICA",
+          "PA_CODOCO",
+          "PA_FLQT",
+          "PA_FLER",
+          "PA_ETNIA",
+          "PA_VL_CF",
+          "PA_VL_CL",
+          "PA_VL_INC",
+          "PA_SRV_C",
+          "PA_INE",
+          "PA_NAT_JUR"
+        ]
+      }
+    ]
+  },
+  "datasus.sih": {
+    "rows": 3977,
+    "columns": [
+      {
+        "name": "record_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "municipality_residence",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 39
+      },
+      {
+        "name": "municipality_hospital",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 15
+      },
+      {
+        "name": "admission_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "discharge_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "length_of_stay_days",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 5.1323
+      },
+      {
+        "name": "main_diagnosis_icd10",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "secondary_diagnosis_icd10",
+        "data_type": "Utf8",
+        "filled_percent": 9.0018,
+        "distinct": 50
+      },
+      {
+        "name": "procedure_sigtap",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "total_paid_amount",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 891.9693
+      },
+      {
+        "name": "icu_days",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 40,
+        "mean": 0.4056
+      },
+      {
+        "name": "death_outcome",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "is_csap",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "aih_type",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 36.5104
+      },
+      {
+        "name": "race_ethnicity",
+        "data_type": "Utf8",
+        "filled_percent": 72.7936,
+        "distinct": 5
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "RDAC2201.dbc",
+        "records": 3977,
+        "columns": [
+          "UF_ZI",
+          "ANO_CMPT",
+          "MES_CMPT",
+          "ESPEC",
+          "CGC_HOSP",
+          "N_AIH",
+          "IDENT",
+          "CEP",
+          "MUNIC_RES",
+          "NASC",
+          "SEXO",
+          "UTI_MES_IN",
+          "UTI_MES_AN",
+          "UTI_MES_AL",
+          "UTI_MES_TO",
+          "MARCA_UTI",
+          "UTI_INT_IN",
+          "UTI_INT_AN",
+          "UTI_INT_AL",
+          "UTI_INT_TO",
+          "DIAR_ACOM",
+          "QT_DIARIAS",
+          "PROC_SOLIC",
+          "PROC_REA",
+          "VAL_SH",
+          "VAL_SP",
+          "VAL_SADT",
+          "VAL_RN",
+          "VAL_ACOMP",
+          "VAL_ORTP",
+          "VAL_SANGUE",
+          "VAL_SADTSR",
+          "VAL_TRANSP",
+          "VAL_OBSANG",
+          "VAL_PED1AC",
+          "VAL_TOT",
+          "VAL_UTI",
+          "US_TOT",
+          "DT_INTER",
+          "DT_SAIDA",
+          "DIAG_PRINC",
+          "DIAG_SECUN",
+          "COBRANCA",
+          "NATUREZA",
+          "NAT_JUR",
+          "GESTAO",
+          "RUBRICA",
+          "IND_VDRL",
+          "MUNIC_MOV",
+          "COD_IDADE",
+          "IDADE",
+          "DIAS_PERM",
+          "MORTE",
+          "NACIONAL",
+          "NUM_PROC",
+          "CAR_INT",
+          "TOT_PT_SP",
+          "CPF_AUT",
+          "HOMONIMO",
+          "NUM_FILHOS",
+          "INSTRU",
+          "CID_NOTIF",
+          "CONTRACEP1",
+          "CONTRACEP2",
+          "GESTRISCO",
+          "INSC_PN",
+          "SEQ_AIH5",
+          "CBOR",
+          "CNAER",
+          "VINCPREV",
+          "GESTOR_COD",
+          "GESTOR_TP",
+          "GESTOR_CPF",
+          "GESTOR_DT",
+          "CNES",
+          "CNPJ_MANT",
+          "INFEHOSP",
+          "CID_ASSO",
+          "CID_MORTE",
+          "COMPLEX",
+          "FINANC",
+          "FAEC_TP",
+          "REGCT",
+          "RACA_COR",
+          "ETNIA",
+          "SEQUENCIA",
+          "REMESSA",
+          "AUD_JUST",
+          "SIS_JUST",
+          "VAL_SH_FED",
+          "VAL_SP_FED",
+          "VAL_SH_GES",
+          "VAL_SP_GES",
+          "VAL_UCI",
+          "MARCA_UCI",
+          "DIAGSEC1",
+          "DIAGSEC2",
+          "DIAGSEC3",
+          "DIAGSEC4",
+          "DIAGSEC5",
+          "DIAGSEC6",
+          "DIAGSEC7",
+          "DIAGSEC8",
+          "DIAGSEC9",
+          "TPDISEC1",
+          "TPDISEC2",
+          "TPDISEC3",
+          "TPDISEC4",
+          "TPDISEC5",
+          "TPDISEC6",
+          "TPDISEC7",
+          "TPDISEC8",
+          "TPDISEC9"
+        ]
+      }
+    ]
+  },
+  "datasus.sim": {
+    "rows": 4159,
+    "columns": [
+      {
+        "name": "record_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 23
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "event_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "underlying_cause_icd10",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "underlying_cause_icd11",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt16",
+        "filled_percent": 99.7355,
+        "distinct": 50,
+        "mean": 59.4655
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 99.8798,
+        "distinct": 2
+      },
+      {
+        "name": "race_ethnicity",
+        "data_type": "Utf8",
+        "filled_percent": 96.4415,
+        "distinct": 5
+      },
+      {
+        "name": "maternal_death",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 2
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "DOAC2022.dbc",
+        "records": 4159,
+        "columns": [
+          "ORIGEM",
+          "TIPOBITO",
+          "DTOBITO",
+          "HORAOBITO",
+          "NATURAL",
+          "CODMUNNATU",
+          "DTNASC",
+          "IDADE",
+          "SEXO",
+          "RACACOR",
+          "ESTCIV",
+          "ESC",
+          "ESC2010",
+          "SERIESCFAL",
+          "OCUP",
+          "CODMUNRES",
+          "LOCOCOR",
+          "CODESTAB",
+          "ESTABDESCR",
+          "CODMUNOCOR",
+          "IDADEMAE",
+          "ESCMAE",
+          "ESCMAE2010",
+          "SERIESCMAE",
+          "OCUPMAE",
+          "QTDFILVIVO",
+          "QTDFILMORT",
+          "GRAVIDEZ",
+          "SEMAGESTAC",
+          "GESTACAO",
+          "PARTO",
+          "OBITOPARTO",
+          "PESO",
+          "TPMORTEOCO",
+          "OBITOGRAV",
+          "OBITOPUERP",
+          "ASSISTMED",
+          "EXAME",
+          "CIRURGIA",
+          "NECROPSIA",
+          "LINHAA",
+          "LINHAB",
+          "LINHAC",
+          "LINHAD",
+          "LINHAII",
+          "CAUSABAS",
+          "CB_PRE",
+          "COMUNSVOIM",
+          "DTATESTADO",
+          "CIRCOBITO",
+          "ACIDTRAB",
+          "FONTE",
+          "NUMEROLOTE",
+          "TPPOS",
+          "DTINVESTIG",
+          "CAUSABAS_O",
+          "DTCADASTRO",
+          "ATESTANTE",
+          "STCODIFICA",
+          "CODIFICADO",
+          "VERSAOSIST",
+          "VERSAOSCB",
+          "FONTEINV",
+          "DTRECEBIM",
+          "ATESTADO",
+          "DTRECORIGA",
+          "CAUSAMAT",
+          "ESCMAEAGR1",
+          "ESCFALAGR1",
+          "STDOEPIDEM",
+          "STDONOVA",
+          "DIFDATA",
+          "NUDIASOBCO",
+          "NUDIASOBIN",
+          "DTCADINV",
+          "TPOBITOCOR",
+          "DTCONINV",
+          "FONTES",
+          "TPRESGINFO",
+          "TPNIVELINV",
+          "NUDIASINF",
+          "DTCADINF",
+          "MORTEPARTO",
+          "DTCONCASO",
+          "FONTESINF",
+          "ALTCAUSA",
+          "CONTADOR"
+        ]
+      }
+    ]
+  },
+  "datasus.sinan": {
+    "rows": 38,
+    "columns": [
+      {
+        "name": "notification_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "disease_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "notification_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 32
+      },
+      {
+        "name": "symptom_onset_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 35
+      },
+      {
+        "name": "patient_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 31
+      },
+      {
+        "name": "notification_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 26
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 33,
+        "mean": 34.6842
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "diagnostic_criterion",
+        "data_type": "Utf8",
+        "filled_percent": 94.7368,
+        "distinct": 2
+      },
+      {
+        "name": "case_classification",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "closure_outcome",
+        "data_type": "Utf8",
+        "filled_percent": 65.7895,
+        "distinct": 4
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "BOTUBR22.dbc",
+        "records": 38,
+        "columns": [
+          "TP_NOT",
+          "ID_AGRAVO",
+          "DT_NOTIFIC",
+          "SEM_NOT",
+          "NU_ANO",
+          "SG_UF_NOT",
+          "ID_MUNICIP",
+          "ID_REGIONA",
+          "ID_UNIDADE",
+          "DT_SIN_PRI",
+          "SEM_PRI",
+          "ANO_NASC",
+          "NU_IDADE_N",
+          "CS_SEXO",
+          "CS_GESTANT",
+          "CS_RACA",
+          "CS_ESCOL_N",
+          "SG_UF",
+          "ID_MN_RESI",
+          "ID_RG_RESI",
+          "ID_PAIS",
+          "DT_INVEST",
+          "ID_OCUPA_N",
+          "DTATEND",
+          "NUATEND",
+          "DTSUSPEIC",
+          "STHOSPITAL",
+          "DTINTERNA",
+          "DTALTA",
+          "STFEBRE",
+          "STNAUSEA",
+          "STVOMITO",
+          "STDIARREIA",
+          "STCONSTIPA",
+          "STCEFALEIA",
+          "STTONTURA",
+          "STVISAO",
+          "STDIPLOPIA",
+          "STDISARTRI",
+          "STDISFONIA",
+          "STDISFAGIA",
+          "STBOCA",
+          "STFERIMENT",
+          "STFLACIDEZ",
+          "STDISPNEIA",
+          "STRESPIRA",
+          "STCARDIACA",
+          "STCOMA",
+          "STPARESTES",
+          "STOUTROSIN",
+          "STPTOSE",
+          "STOFTALMO",
+          "STMIDRIASE",
+          "STFACIAL",
+          "STBULBAR",
+          "STMEMINF",
+          "STMEMSUP",
+          "STDESCENDE",
+          "STSIMETRIC",
+          "STSENSIVEL",
+          "TPNEURO",
+          "STALIMENTO",
+          "DSALIMENTO",
+          "STCASEIRA",
+          "STCOMERCIO",
+          "STEXPALIM",
+          "STDOMICILI",
+          "STESCOLA",
+          "STTRABALHO",
+          "STRESTAURA",
+          "STFESTA",
+          "STOUTROLOC",
+          "NUCONSOME",
+          "STSORO",
+          "STANTIBIO",
+          "STOUTROTRA",
+          "DTSORO",
+          "STANTIBOTU",
+          "STSOROMAT",
+          "DTSOROCOL",
+          "STFEZESMAT",
+          "DTFEZESCOL",
+          "STELETRO",
+          "DTELETRO",
+          "CLASSI_FIN",
+          "AGENTE_OUT",
+          "CRITERIO",
+          "TPBOTULISM",
+          "STCLINICA",
+          "STBROMATO",
+          "TPCLINICA",
+          "TPBROMATO",
+          "DSCAUSALIM",
+          "DOENCA_TRA",
+          "EVOLUCAO",
+          "DT_OBITO",
+          "DT_ENCERRA",
+          "DT_DIGITA",
+          "DT_TRANSUS",
+          "DT_TRANSDM",
+          "DT_TRANSSM",
+          "DT_TRNASRM",
+          "DT_TRANSRS",
+          "DT_TRANSSE",
+          "NU_LOTE_V",
+          "NU_LOTE_H",
+          "STVENTILA",
+          "UF_HOSP",
+          "MUN_HOSP",
+          "DS_PARES",
+          "DS_OUTROSI",
+          "DS_INDUS",
+          "DS_INGEST",
+          "DS_INI_GES",
+          "DS_FIM_GES",
+          "DS_OUTR_LO",
+          "UF_ING",
+          "MUN_ING",
+          "DS_TRAT",
+          "STSORORES",
+          "TPSOROTOX",
+          "STFEZESRES",
+          "TPFEZESTOX",
+          "ST_ALI1COL",
+          "DS_ALI1OUT",
+          "DT_ALI1COL",
+          "RESALIM1",
+          "TP_ALI1TOX",
+          "ST_ALI2COL",
+          "DS_ALI2OUT",
+          "DT_ALI2COL",
+          "ST_ALI2RES",
+          "TP_ALI2TO",
+          "TP_COLOUT",
+          "DS_OUTRO",
+          "DT_COLOUT",
+          "RESALIMOUT",
+          "TP_TOXOUTR",
+          "TP_LIQUOR",
+          "NU_CELULA",
+          "NU_PROTEI",
+          "DT_LIQUOR",
+          "TP_SENSITI",
+          "TP_MOTORA",
+          "TP_REPETE",
+          "DS_ALI1",
+          "DS_ALI2",
+          "DS_LOCAL1",
+          "DS_LOCAL2"
+        ]
+      }
+    ]
+  },
+  "datasus.sinasc": {
+    "rows": 14483,
+    "columns": [
+      {
+        "name": "record_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "birth_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "birth_weight_grams",
+        "data_type": "UInt16",
+        "filled_percent": 99.351,
+        "distinct": 50,
+        "mean": 3197.1133
+      },
+      {
+        "name": "gestational_weeks",
+        "data_type": "UInt8",
+        "filled_percent": 98.0529,
+        "distinct": 27,
+        "mean": 38.4681
+      },
+      {
+        "name": "apgar_1min",
+        "data_type": "UInt8",
+        "filled_percent": 94.7041,
+        "distinct": 11,
+        "mean": 8.3962
+      },
+      {
+        "name": "apgar_5min",
+        "data_type": "UInt8",
+        "filled_percent": 94.7041,
+        "distinct": 11,
+        "mean": 9.4651
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 99.9931,
+        "distinct": 2
+      },
+      {
+        "name": "race_ethnicity",
+        "data_type": "Utf8",
+        "filled_percent": 98.3429,
+        "distinct": 5
+      },
+      {
+        "name": "mother_age_years",
+        "data_type": "UInt8",
+        "filled_percent": 99.9102,
+        "distinct": 43,
+        "mean": 25.716
+      },
+      {
+        "name": "delivery_type",
+        "data_type": "Utf8",
+        "filled_percent": 99.9379,
+        "distinct": 2
+      },
+      {
+        "name": "congenital_anomaly",
+        "data_type": "Boolean",
+        "filled_percent": 48.4913,
+        "distinct": 2
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "DNAC2022.dbc",
+        "records": 14483,
+        "columns": [
+          "ORIGEM",
+          "CODESTAB",
+          "CODMUNNASC",
+          "LOCNASC",
+          "IDADEMAE",
+          "ESTCIVMAE",
+          "ESCMAE",
+          "CODOCUPMAE",
+          "QTDFILVIVO",
+          "QTDFILMORT",
+          "CODMUNRES",
+          "GESTACAO",
+          "GRAVIDEZ",
+          "PARTO",
+          "CONSULTAS",
+          "DTNASC",
+          "HORANASC",
+          "SEXO",
+          "APGAR1",
+          "APGAR5",
+          "RACACOR",
+          "PESO",
+          "IDANOMAL",
+          "DTCADASTRO",
+          "CODANOMAL",
+          "NUMEROLOTE",
+          "VERSAOSIST",
+          "DTRECEBIM",
+          "DIFDATA",
+          "DTRECORIGA",
+          "NATURALMAE",
+          "CODMUNNATU",
+          "CODUFNATU",
+          "ESCMAE2010",
+          "SERIESCMAE",
+          "DTNASCMAE",
+          "RACACORMAE",
+          "QTDGESTANT",
+          "QTDPARTNOR",
+          "QTDPARTCES",
+          "IDADEPAI",
+          "DTULTMENST",
+          "SEMAGESTAC",
+          "TPMETESTIM",
+          "CONSPRENAT",
+          "MESPRENAT",
+          "TPAPRESENT",
+          "STTRABPART",
+          "STCESPARTO",
+          "TPNASCASSI",
+          "TPFUNCRESP",
+          "TPDOCRESP",
+          "DTDECLARAC",
+          "ESCMAEAGR1",
+          "STDNEPIDEM",
+          "STDNNOVA",
+          "CODPAISRES",
+          "TPROBSON",
+          "PARIDADE",
+          "KOTELCHUCK",
+          "CONTADOR"
+        ]
+      }
+    ]
+  },
+  "datasus.sipni": {
+    "rows": 8913,
+    "columns": [
+      {
+        "name": "vaccination_event_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "vaccine_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 29
+      },
+      {
+        "name": "vaccine_name",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "dose_order",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 15
+      },
+      {
+        "name": "vaccination_date",
+        "data_type": "Date32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "patient_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "vaccination_facility_cnes",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "lot_number",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "patient_age_years",
+        "data_type": "UInt8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "patient_sex",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "vaccination_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "reference_period",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 5
+      },
+      {
+        "name": "age_group_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "doses_applied",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 10.7767
+      }
+    ],
+    "raw_files": [
+      {
+        "file": "DPNIAC19.DBF",
+        "records": 8913,
+        "columns": [
+          "ANO",
+          "ANOMES",
+          "MES",
+          "UF",
+          "MUNIC",
+          "FX_ETARIA",
+          "IMUNO",
+          "DOSE",
+          "QT_DOSE",
+          "DOSE1",
+          "DOSEN",
+          "DIFER"
+        ]
+      }
+    ]
+  },
+  "datasus.sisab": {
+    "rows": 22,
+    "columns": [
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "state_uf",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "competence_year_month",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "esf_teams_count",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 12,
+        "mean": 10.4091
+      },
+      {
+        "name": "eab_teams_count",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 4,
+        "mean": 0.9545
+      },
+      {
+        "name": "population_covered_esf",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "esf_coverage_percent",
+        "data_type": "Float32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "individual_consultations",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "home_visits",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "prenatal_consultations",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "reference_population",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 41221.6364
+      },
+      {
+        "name": "aps_coverage_percent",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 116.6168
+      }
+    ]
+  },
+  "datasus.siscan": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "exam_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "cancer_type",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "exam_date",
+        "data_type": "Date32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "patient_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "patient_age_years",
+        "data_type": "UInt8",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 56.305
+      },
+      {
+        "name": "clinical_indication",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "diagnostic_result",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 5
+      },
+      {
+        "name": "biopsy_recommended",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "competence_year_month",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 11
+      },
+      {
+        "name": "exam_type",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      }
+    ]
+  },
+  "datasus.sisvan": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "assessment_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "assessment_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 31
+      },
+      {
+        "name": "patient_municipality",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "age_months",
+        "data_type": "UInt16",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "weight_kg",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 66.5475
+      },
+      {
+        "name": "height_cm",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 157.3729
+      },
+      {
+        "name": "bmi",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 26.0067
+      },
+      {
+        "name": "who_growth_classification",
+        "data_type": "Utf8",
+        "filled_percent": 99.4,
+        "distinct": 11
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt8",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 38.812
+      },
+      {
+        "name": "reference_period",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      }
+    ]
+  },
+  "environmental.bdqueimadas": {
+    "rows": 11840,
+    "columns": [
+      {
+        "name": "fire_event_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "satellite_sensor",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "detection_timestamp_utc",
+        "data_type": "Timestamp(s, \"UTC\")",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": -9.127
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": -70.0268
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 6.149437211466132e+17
+      },
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "biome_name",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "fire_radiative_power_mw",
+        "data_type": "Float32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "estimated_pm25_ug_m3",
+        "data_type": "Float32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      }
+    ]
+  },
+  "environmental.inmet": {
+    "rows": 5208,
+    "columns": [
+      {
+        "name": "station_or_grid_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 7
+      },
+      {
+        "name": "timestamp_utc",
+        "data_type": "Timestamp(s, \"UTC\")",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 7,
+        "mean": -9.0047
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 7,
+        "mean": -70.7695
+      },
+      {
+        "name": "h3_index_res7",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 7,
+        "mean": 6.104365182703183e+17
+      },
+      {
+        "name": "temperature_mean_c",
+        "data_type": "Float32",
+        "filled_percent": 14.2089,
+        "distinct": 50,
+        "mean": 25.5327
+      },
+      {
+        "name": "temperature_max_c",
+        "data_type": "Float32",
+        "filled_percent": 14.2089,
+        "distinct": 50,
+        "mean": 26.2053
+      },
+      {
+        "name": "temperature_min_c",
+        "data_type": "Float32",
+        "filled_percent": 14.2089,
+        "distinct": 50,
+        "mean": 24.9359
+      },
+      {
+        "name": "relative_humidity_percent",
+        "data_type": "Float32",
+        "filled_percent": 14.2089,
+        "distinct": 50,
+        "mean": 87.8135
+      },
+      {
+        "name": "precipitation_total_mm",
+        "data_type": "Float32",
+        "filled_percent": 14.2089,
+        "distinct": 33,
+        "mean": 0.4081
+      },
+      {
+        "name": "solar_radiation_kj_m2",
+        "data_type": "Float32",
+        "filled_percent": 7.7573,
+        "distinct": 50,
+        "mean": 1298.6527
+      }
+    ]
+  },
+  "environmental.prodes": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "polygon_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 6.149429519899133e+17
+      },
+      {
+        "name": "biome_name",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "deforested_area_sq_km",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 0.0897
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": -9.2565
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": -69.7111
+      },
+      {
+        "name": "detection_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 11
+      }
+    ]
+  },
+  "environmental.sisagua": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "sample_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "collection_date",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "water_supply_system_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "sampling_point_type",
+        "data_type": "Utf8",
+        "filled_percent": 99.4,
+        "distinct": 9
+      },
+      {
+        "name": "total_coliforms_detected",
+        "data_type": "Boolean",
+        "filled_percent": 93.9,
+        "distinct": 2
+      },
+      {
+        "name": "escherichia_coli_detected",
+        "data_type": "Boolean",
+        "filled_percent": 93.8,
+        "distinct": 2
+      },
+      {
+        "name": "free_residual_chlorine_mg_l",
+        "data_type": "Float32",
+        "filled_percent": 96.5,
+        "distinct": 50,
+        "mean": 1.3699
+      },
+      {
+        "name": "turbidity_ntu",
+        "data_type": "Float32",
+        "filled_percent": 97.1,
+        "distinct": 50,
+        "mean": 2.1304
+      },
+      {
+        "name": "fluoride_mg_l",
+        "data_type": "Float32",
+        "filled_percent": 74.7,
+        "distinct": 41,
+        "mean": 0.5152
+      }
+    ]
+  },
+  "global.copernicus_era5": {
+    "rows": 31,
+    "columns": [
+      {
+        "name": "station_or_grid_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "timestamp_utc",
+        "data_type": "Timestamp(s, \"UTC\")",
+        "filled_percent": 100.0,
+        "distinct": 31
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": -10.0
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": -67.75
+      },
+      {
+        "name": "h3_index_res7",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 6.1043684541884e+17
+      },
+      {
+        "name": "temperature_mean_c",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 25.8806
+      },
+      {
+        "name": "temperature_max_c",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 28,
+        "mean": 30.4
+      },
+      {
+        "name": "temperature_min_c",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 17,
+        "mean": 22.9065
+      },
+      {
+        "name": "relative_humidity_percent",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 11,
+        "mean": 87.871
+      },
+      {
+        "name": "precipitation_total_mm",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 29,
+        "mean": 7.5903
+      },
+      {
+        "name": "solar_radiation_kj_m2",
+        "data_type": "Float32",
+        "filled_percent": 100.0,
+        "distinct": 30,
+        "mean": 18347.0968
+      }
+    ]
+  },
+  "global.openaq": {
+    "rows": 2952,
+    "columns": [
+      {
+        "name": "measurement_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "location_name",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 6.154461399859855e+17
+      },
+      {
+        "name": "timestamp_utc",
+        "data_type": "Timestamp(s, \"UTC\")",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "pollutant",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 5
+      },
+      {
+        "name": "value_micrograms_m3",
+        "data_type": "Float32",
+        "filled_percent": 80.2168,
+        "distinct": 50,
+        "mean": 23.4726
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": -23.5615
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": -46.702
+      }
+    ]
+  },
+  "global.paho_plisa": {
+    "rows": 52,
+    "columns": [
+      {
+        "name": "report_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "disease_name",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "subnational_iso",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "epidemiological_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "epidemiological_week",
+        "data_type": "UInt8",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 26.5
+      },
+      {
+        "name": "suspected_cases",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "confirmed_cases",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "severe_cases",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "deaths",
+        "data_type": "UInt32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "total_cases",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 45451.7308
+      },
+      {
+        "name": "period_start",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "period_end",
+        "data_type": "Date32",
+        "filled_percent": 100.0,
+        "distinct": 50
+      }
+    ]
+  },
+  "global.who_gho": {
+    "rows": 555,
+    "columns": [
+      {
+        "name": "indicator_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "indicator_name",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "reference_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 3
+      },
+      {
+        "name": "numeric_value",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 72.3978
+      },
+      {
+        "name": "low_bound_value",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 70.5951
+      },
+      {
+        "name": "high_bound_value",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 74.2382
+      },
+      {
+        "name": "sdg_target_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      }
+    ]
+  },
+  "global.worldpop": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "grid_cell_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "country_iso3",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 6.141685484132154e+17
+      },
+      {
+        "name": "latitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 20,
+        "mean": 5.1646
+      },
+      {
+        "name": "longitude",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": -60.3643
+      },
+      {
+        "name": "year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2020.0
+      },
+      {
+        "name": "estimated_population_count",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 0.115
+      },
+      {
+        "name": "population_density_sq_km",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 0.1344
+      }
+    ]
+  },
+  "ibge.censo": {
+    "rows": 22,
+    "columns": [
+      {
+        "name": "census_sector_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "census_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "total_population",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 37728.0909
+      },
+      {
+        "name": "male_population",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 18878.7273
+      },
+      {
+        "name": "female_population",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 18849.3636
+      },
+      {
+        "name": "total_private_households",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 11863.6818
+      },
+      {
+        "name": "median_household_income_brl",
+        "data_type": "Float32",
+        "filled_percent": 0.0,
+        "distinct": 0
+      }
+    ]
+  },
+  "ibge.munic": {
+    "rows": 22,
+    "columns": [
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "survey_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2021.0
+      },
+      {
+        "name": "has_municipal_health_plan",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "has_municipal_health_fund",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "has_health_council",
+        "data_type": "Boolean",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "emergency_contingency_plan",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "primary_care_teams_count",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 12,
+        "mean": 11.2273
+      }
+    ]
+  },
+  "ibge.pense": {
+    "rows": 4748,
+    "columns": [
+      {
+        "name": "student_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "school_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "survey_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2019.0
+      },
+      {
+        "name": "age_years",
+        "data_type": "UInt8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "sex",
+        "data_type": "Utf8",
+        "filled_percent": 98.3993,
+        "distinct": 2
+      },
+      {
+        "name": "tobacco_use_past_30d",
+        "data_type": "Boolean",
+        "filled_percent": 98.5889,
+        "distinct": 2
+      },
+      {
+        "name": "alcohol_use_past_30d",
+        "data_type": "Boolean",
+        "filled_percent": 98.4625,
+        "distinct": 2
+      },
+      {
+        "name": "physical_activity_minutes_weekly",
+        "data_type": "UInt16",
+        "filled_percent": 98.6731,
+        "distinct": 50,
+        "mean": 467.5891
+      },
+      {
+        "name": "soda_consumption_daily",
+        "data_type": "Boolean",
+        "filled_percent": 98.5046,
+        "distinct": 2
+      },
+      {
+        "name": "sample_weight",
+        "data_type": "Float64",
+        "filled_percent": 98.7152,
+        "distinct": 50,
+        "mean": 16.7276
+      },
+      {
+        "name": "age_group",
+        "data_type": "Utf8",
+        "filled_percent": 98.273,
+        "distinct": 4
+      }
+    ]
+  },
+  "ibge.pnad": {
+    "rows": 1000,
+    "columns": [
+      {
+        "name": "survey_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "survey_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2022.0
+      },
+      {
+        "name": "survey_quarter",
+        "data_type": "UInt8",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 1.0
+      },
+      {
+        "name": "state_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "sample_weight",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 239.2281
+      },
+      {
+        "name": "head_of_household_sex",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 2
+      },
+      {
+        "name": "per_capita_household_income",
+        "data_type": "Float64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "has_private_health_insurance",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "education_level_years",
+        "data_type": "UInt8",
+        "filled_percent": 100.0,
+        "distinct": 17,
+        "mean": 8.481
+      },
+      {
+        "name": "per_capita_labor_income",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 1035.2587
+      }
+    ]
+  },
+  "ibge.pof": {
+    "rows": 952,
+    "columns": [
+      {
+        "name": "household_id",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 50
+      },
+      {
+        "name": "jurisdiction_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "reference_year",
+        "data_type": "UInt16",
+        "filled_percent": 100.0,
+        "distinct": 1,
+        "mean": 2018.0
+      },
+      {
+        "name": "total_monthly_income",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 4456.604
+      },
+      {
+        "name": "health_expenditure_total",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 160.6147
+      },
+      {
+        "name": "medication_expenditure",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 95.9246
+      },
+      {
+        "name": "health_insurance_expenditure",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 16.3769
+      },
+      {
+        "name": "catastrophic_expenditure_flag",
+        "data_type": "Boolean",
+        "filled_percent": 99.895,
+        "distinct": 2
+      },
+      {
+        "name": "sample_weight",
+        "data_type": "Float64",
+        "filled_percent": 100.0,
+        "distinct": 50,
+        "mean": 246.8365
+      }
+    ]
+  },
+  "mds.cadunico": {
+    "rows": 22,
+    "columns": [
+      {
+        "name": "family_id",
+        "data_type": "Utf8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "municipality_code",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 22
+      },
+      {
+        "name": "h3_index_res8",
+        "data_type": "UInt64",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "is_extreme_poverty",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "receives_income_transfer",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "number_of_family_members",
+        "data_type": "UInt8",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "has_piped_water",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "has_sewage_network",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "has_electricity",
+        "data_type": "Boolean",
+        "filled_percent": 0.0,
+        "distinct": 0
+      },
+      {
+        "name": "reference_period",
+        "data_type": "Utf8",
+        "filled_percent": 100.0,
+        "distinct": 1
+      },
+      {
+        "name": "registered_families",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 7044.4091
+      },
+      {
+        "name": "registered_people",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 22474.1364
+      },
+      {
+        "name": "families_in_poverty",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 21,
+        "mean": 5332.5455
+      },
+      {
+        "name": "low_income_families",
+        "data_type": "UInt32",
+        "filled_percent": 100.0,
+        "distinct": 22,
+        "mean": 6251.9091
+      }
+    ]
+  }
+}

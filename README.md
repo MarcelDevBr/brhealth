@@ -9,7 +9,7 @@
 [![R 4.2+](https://img.shields.io/badge/R-4.2+-blue.svg)](https://marceldevbr.github.io/brhealth/INSTALLATION/)
 [![Licença: AGPL-3.0-or-later](https://img.shields.io/badge/Licen%C3%A7a-AGPL_3.0--or--later-green.svg)](https://www.gnu.org/licenses/agpl-3.0)
 
-[**Manual do Usuário**](https://marceldevbr.github.io/brhealth/MANUAL/) · [Instalação](https://marceldevbr.github.io/brhealth/INSTALLATION/) · [Funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) · [As 27 bases](https://marceldevbr.github.io/brhealth/CATALOGO_BASES/) · [Documentação completa](https://marceldevbr.github.io/brhealth/)
+[**Manual do Usuário**](https://marceldevbr.github.io/brhealth/MANUAL/) · [Instalação](https://marceldevbr.github.io/brhealth/INSTALLATION/) · [Funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) · [As 28 bases](https://marceldevbr.github.io/brhealth/CATALOGO_BASES/) · [Documentação completa](https://marceldevbr.github.io/brhealth/)
 
 </div>
 
@@ -180,7 +180,7 @@ O total é igual ao do [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?si
 
 | Objetivo | Recursos |
 |---|---|
-| **Obter dados** | 27 bases com o mesmo comando; leitura de `.dbc` e `.dbf` locais; saída em CSV, Parquet, pandas, Polars ou R |
+| **Obter dados** | 28 bases com o mesmo comando; leitura de `.dbc` e `.dbf` locais; saída em CSV, Parquet, pandas, Polars ou R |
 | **Medir** | Taxas, proporções, risco relativo, odds ratio, padronização por idade, mortalidade padronizada, anos potenciais de vida perdidos, excesso de mortalidade |
 | **Avaliar a atenção primária** | Internações por CSAP, com grupo, valor e dias |
 | **Analisar o território** | Código IBGE de 7 dígitos, autocorrelação espacial (I de Moran), taxas suavizadas, índices H3 e S2 |
@@ -189,11 +189,11 @@ O total é igual ao do [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?si
 
 Serve a pesquisadores e estudantes, gestores e técnicos de saúde, cientistas de dados, jornalistas e desenvolvedores. A [lista de funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) mostra o que existe em cada linguagem.
 
-### As 27 bases
+### As 28 bases
 
 | Grupo | Bases |
 |---|---|
-| **DATASUS e Ministério da Saúde** | Óbitos (SIM), internações (SIH), nascimentos (SINASC), agravos (SINAN), ambulatório (SIA), estabelecimentos (CNES), vacinação (SI-PNI), atenção primária (SISAB), nutrição (SISVAN), câncer (SISCAN), preços (BPS) |
+| **DATASUS e Ministério da Saúde** | Óbitos (SIM), internações (SIH), nascimentos (SINASC), agravos (SINAN), ambulatório (SIA), estabelecimentos (CNES), vacinação (SI-PNI), atenção primária (SISAB), nutrição (SISVAN), câncer (SISCAN), preços (BPS), população por sexo e idade (POPSVS) |
 | **IBGE** | Censo, PNAD Contínua, POF, PeNSE, MUNIC |
 | **Clima e ambiente** | INMET, BDQueimadas, PRODES, SISAGUA, Copernicus ERA5, OpenAQ |
 | **Social** | CadÚnico |
@@ -229,7 +229,7 @@ Para R, C++ e Java, veja a [Instalação](https://marceldevbr.github.io/brhealth
 | Entender a arquitetura e as tecnologias | [Arquitetura](https://marceldevbr.github.io/brhealth/architecture/sdd_brhealth/) |
 | Acrescentar uma base | [Guia de extensão](https://marceldevbr.github.io/brhealth/EXTENDING_BRHEALTH/) |
 | Contribuir | [CONTRIBUTING.md](https://github.com/MarcelDevBr/brhealth/blob/main/CONTRIBUTING.md) |
-| Ver o que mudou e o que vem | [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md) · [Próximos passos](https://marceldevbr.github.io/brhealth/ROADMAP/) |
+| Ver o que mudou e o que vem | [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md) · [Planejamento](https://marceldevbr.github.io/brhealth/PLANEJAMENTO/) |
 
 Dúvida ou erro? [Abra uma issue](https://github.com/MarcelDevBr/brhealth/issues).
 

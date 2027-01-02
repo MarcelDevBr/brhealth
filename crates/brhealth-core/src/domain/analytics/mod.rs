@@ -12,6 +12,7 @@ pub mod guardrails;
 pub mod linkage;
 pub mod measures;
 pub mod mortality;
+pub mod municipal;
 
 pub use guardrails::{
     DataQualityReport, GuardrailAlert, GuardrailCode, GuardrailInput, GuardrailSeverity,

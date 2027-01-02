@@ -4,9 +4,9 @@ Licensed under the GNU Affero General Public License v3 (AGPLv3)
 or a commercial license agreement directly with the author.
 -->
 
-# Catálogo Vivo das 27 Fontes de Dados Oficiais — BRHealth
+# Catálogo Vivo das 28 Fontes de Dados Oficiais — BRHealth
 
-> **Versão do Catálogo:** 27 fontes determinísticas registradas em `SourceRegistry::standard()` (**21 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/domain/catalog.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/catalog.rs).  
+> **Versão do Catálogo:** 28 fontes determinísticas registradas em `SourceRegistry::standard()` (**22 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/sources/catalog/mod.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/catalog/mod.rs).  
 > **Padrões Garantidos:** Memória colunar Apache Arrow Zero-Copy, nulidade estrita (*zero defaults fictícios*), aliases equivalentes com ponto (`.`) ou sublinhado (`_`, ex.: `datasus.sim` $\equiv$ `datasus_sim`) e proveniência criptográfica **W3C PROV-O + SHA-256**.  
 > **Regras de cálculo e referências:** [Decisões Metodológicas](DECISOES_METODOLOGICAS.md). Série suportada é o intervalo que o código aceita; os anos mais recentes dependem da publicação na origem.
 
@@ -16,9 +16,9 @@ or a commercial license agreement directly with the author.
 
 | Pacote (`Country Pack`) | Domínios Cobertos | Total de Fontes | `Stable` | `Beta` | `RequiresApiKey` |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **Brasil (`pack_br`)** | DATASUS (11), IBGE (5), MDS (1), Clima/Ambiente (4) | **21** | 9 | 12 | 0 |
+| **Brasil (`pack_br`)** | DATASUS (12), IBGE (5), MDS (1), Clima/Ambiente (4) | **22** | 10 | 12 | 0 |
 | **Global (`pack_global`)** | OMS, OPAS, IHME, Copernicus ERA5, WorldPop, OpenAQ | **6** | 2 | 3 | 1 |
-| **Total Oficial** | **7 categorias epidemiológicas e socioambientais** | **27** | **11** | **15** | **1** |
+| **Total Oficial** | **7 categorias epidemiológicas e socioambientais** | **28** | **12** | **15** | **1** |
 
 **Legenda de Maturidade (`SourceMaturity`):**
 - **`Stable`**: Decodificação nativa (PKWARE DCL/Blast, DBF CP1252, CSV ou JSON/OData), harmonização canônica e testes *golden* validados.
@@ -27,9 +27,9 @@ or a commercial license agreement directly with the author.
 
 ---
 
-## 2. Country Pack Brasil (21 Fontes)
+## 2. Country Pack Brasil (22 Fontes)
 
-### 2.1 DATASUS — Estatísticas Vitais, Morbidade, Atenção Primária e Infraestrutura (11 Fontes)
+### 2.1 DATASUS — Estatísticas Vitais, Morbidade, Atenção Primária e Infraestrutura (12 Fontes)
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
@@ -44,6 +44,7 @@ or a commercial license agreement directly with the author.
 | `datasus.sisvan` | SISVAN - Sistema de Vigilância Alimentar e Nutricional | Ministério da Saúde / SAPS | `Beta` | Mensal / Anual | 2008–2023 | Um arquivo nacional por ano, de até 4,6 GB, mesmo para uma só UF. Cobre usuários da APS e de programas sociais: avalie a representatividade. |
 | `datasus.siscan` | SISCAN / SISMAMA / SISCOLO - Sistema de Informação do Câncer | INCA / DATASUS / Ministério da Saúde | `Beta` | Mensal | 2013–2025 | Filtro `exam_type`: `MAMOGRAFIA` (padrão), `CITO_COLO`, `CITO_MAMA`, `HISTO_COLO` ou `HISTO_MAMA`. Arquivos nacionais de 0,5 a 2 GB por ano. A adesão dos estados foi gradual. |
 | `datasus.bps` | BPS - Banco de Preços em Saúde | Ministério da Saúde / Anvisa | `Beta` | Mensal / Semestral | 2020–2025 | Só compras públicas; não inclui os preços da CMED. Padronize apresentações e deflacione os valores. |
+| `datasus.popsvs` | População Residente por Município, Sexo e Idade (POPSVS) | Ministério da Saúde (SVSA / DATASUS), com o IBGE | `Stable` | Anual (1º de julho) | 2000–atual | Idade ano a ano; `80` reúne 80 anos ou mais. Estimativa ajustada às projeções do IBGE: difere do Censo. Menos precisa em municípios pequenos. |
 
 ### 2.2 IBGE — Demografia, Inquéritos Domiciliares e Capacidade Municipal (5 Fontes)
 
@@ -98,7 +99,7 @@ df_sim = brhealth.sim(uf="SP", year=2023).to_polars()
 df_sih = brhealth.sih(uf="MG", year=2023, month=1, enrich_csap=True).to_pandas()
 df_aps = brhealth.sisab(uf="RJ", year=2023).to_pyarrow()
 
-# 2. Qualquer uma das 27 fontes via fetch() + auditoria automática de qualidade
+# 2. Qualquer uma das 28 fontes via fetch() + auditoria automática de qualidade
 batch = brhealth.fetch("global.who_gho", jurisdiction="BRA", year=2022)
 print(batch.missing_values())
 print(batch.quality_report(lang="pt"))
@@ -131,7 +132,7 @@ validate_ibge(c("3550308", "3304557"))   # TRUE, TRUE
 
 **CLI Nativa (`brhealth`):**
 ```bash
-# Listar todas as 27 fontes oficiais registradas
+# Listar todas as 28 fontes oficiais registradas
 brhealth sources
 
 # Executar pipeline completo (ingestão + IBGE 7 dígitos + H3 + CSAP + Parquet + PROV-O)
@@ -164,7 +165,7 @@ O servidor MCP consulta três destas bases, SIH, SIM e SINASC, e devolve só tot
 
 ## 5. Tabela de Referência Rápida: Dicionários Oficiais do SUS (`PT-BR / EN / ES`)
 
-Extraído literalmente de `brhealth_core::domain::catalog::source_dictionary` e `decode_sus_label`. Todos os nomes aceitam também seus aliases canônicos (`sex`, `race_ethnicity`, `education`, `admission_type`, `closure_outcome`, `gestational_status`).
+Extraído literalmente de `brhealth_core::sources::catalog::source_dictionary` e `decode_sus_label`. Todos os nomes aceitam também seus aliases canônicos (`sex`, `race_ethnicity`, `education`, `admission_type`, `closure_outcome`, `gestational_status`).
 
 ### 5.1 `SEXO` (Alias: `sex`, `patient_sex`)
 

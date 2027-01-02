@@ -756,7 +756,7 @@ mod tests {
     /// Todos os códigos de A00.0 a Z99.9 contra o anexo publicado pelo Ministério da Saúde.
     #[test]
     fn test_matches_official_ordinance() {
-        let annex = include_str!("../../../tests/fixtures/portaria_221_2008.csv");
+        let annex = include_str!("../../../tests/fixtures/referencia/portaria_221_2008.csv");
         let annex: Vec<(u8, String, String)> = annex
             .lines()
             .filter(|line| !line.starts_with('#'))

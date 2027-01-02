@@ -647,7 +647,7 @@ mod tests {
     /// Mapa 10To11MapToOneCategory da OMS, versão 2026-01, sem a parte após o ponto.
     #[test]
     fn test_icd11_map_matches_who_2026_01() {
-        let csv = include_str!("../../../tests/fixtures/cid10_cid11_oms_2026_01.csv");
+        let csv = include_str!("../../../tests/fixtures/referencia/cid10_cid11_oms_2026_01.csv");
         let official: HashMap<&str, &str> = csv
             .lines()
             .skip(1)
@@ -669,7 +669,7 @@ mod tests {
             "F84.2", "L70.5", "Y42.4", "Z30.1", "Z30.3", "Z30.5", "Z31.1", "Z31.2", "Z64.0",
             "Z64.1", "Z91.7",
         ];
-        let csv = include_str!("../../../tests/fixtures/cid10_sexo_oms_2019.csv");
+        let csv = include_str!("../../../tests/fixtures/referencia/cid10_sexo_oms_2019.csv");
         let annex: HashMap<&str, &str> = csv
             .lines()
             .skip(1)

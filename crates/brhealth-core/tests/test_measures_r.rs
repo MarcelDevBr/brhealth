@@ -28,7 +28,10 @@ fn triple(e: Estimate) -> [f64; 3] {
 #[test]
 fn matches_r() {
     let mut checked = 0;
-    for line in include_str!("fixtures/measures_r.csv").lines().skip(1) {
+    for line in include_str!("fixtures/referencia/measures_r.csv")
+        .lines()
+        .skip(1)
+    {
         let parts: Vec<&str> = line.split(',').collect();
         let (v, expected) = (numbers(parts[1]), numbers(parts[2]));
         let (int, last) = (|i: usize| v[i] as u64, v[v.len() - 1]);

@@ -37,6 +37,33 @@ fetch_source <- function(source_id, uf = NULL, year, month = NULL,
   data
 }
 
+#' Municipality-by-year table
+#'
+#' One row per municipality: resident population, SUS admissions, admissions for primary care
+#' sensitive conditions (CSAP) with crude rate per 10,000 and 95% interval, ratio standardized by
+#' sex and age against the state (indirect method), deaths, days, cost and primary care coverage.
+#' The year must have all 12 SIH months published.
+#'
+#' @param uf State abbreviation.
+#' @param year Year of processing in SIH (2000 or later).
+#' @param hospital_ufs States where admissions of residents are searched. Default: only `uf`, which
+#'   understates border municipalities. Use the neighbouring states or `"BR"` for all.
+#' @return A `data.frame`. Warnings say what was left out; [provenance()] lists every file used.
+#' @export
+municipal_table <- function(uf, year, hospital_ufs = NULL) {
+  result <- .Call(
+    wrap__municipal_table_r,
+    as.character(uf),
+    as.integer(year),
+    as.character(hospital_ufs)
+  )
+  if (inherits(result, "error")) stop(result)
+  for (text in result$notes) warning("municipal_table: ", text, call. = FALSE)
+  data <- as.data.frame(result$data)
+  attr(data, "brhealth_manifest") <- result$manifest
+  data
+}
+
 #' Read a DATASUS .dbc or .dbf file from your computer
 #'
 #' Keeps every column with its original name and codes, with no harmonization. Damaged or

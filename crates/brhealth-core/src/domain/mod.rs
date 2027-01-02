@@ -3,9 +3,9 @@
 // or a commercial license agreement directly with the author.
 
 pub mod analytics;
-pub mod catalog;
 pub mod declarative;
 pub mod i18n;
+pub mod integrity;
 pub mod ports;
 pub mod provenance;
 pub mod registry;

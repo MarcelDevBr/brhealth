@@ -58,7 +58,7 @@ O motor disponibiliza um sub-objeto de gerenciamento de cache:
 
 ## 3. Fontes e Acessores
 
-As 27 fontes, com os anos que cada uma aceita, estão no [Catálogo das Bases](CATALOGO_BASES.md). Todas funcionam com `fetch(source_id, ...)`. Estas também têm um acessor próprio:
+As 28 fontes, com os anos que cada uma aceita, estão no [Catálogo das Bases](CATALOGO_BASES.md). Todas funcionam com `fetch(source_id, ...)`. Estas também têm um acessor próprio:
 
 | Acessor | Fontes |
 | :--- | :--- |

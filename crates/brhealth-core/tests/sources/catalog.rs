@@ -2,18 +2,12 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Testes de integração exaustivos para todos os Country Packs (Brasil e Global).
+//! O que vale para o catálogo inteiro: identificadores, endereços e recusa de arquivo inválido.
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::registry::SourceRegistry;
-use brhealth_core::domain::source_spi::{
-    DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
-};
-use brhealth_core::infrastructure::transport::MockTransport;
-use brhealth_core::{create_pack_brasil, create_pack_global};
+use brhealth_core::domain::source_spi::GeographicScope;
+
+use crate::common::*;
 
 /// Troca o ano pedido pelo último coberto pela fonte, quando ele passa do período dela.
 fn within_coverage(source: &dyn HealthDataSourceSPI, params: &DataQueryParams) -> DataQueryParams {
@@ -28,8 +22,8 @@ fn test_country_pack_brasil_metadata_and_registry() {
     let pack = create_pack_brasil();
     assert_eq!(
         pack.len(),
-        21,
-        "Pack Brasil deve conter exatamente 21 fontes oficiais"
+        22,
+        "Pack Brasil deve conter exatamente 22 fontes oficiais"
     );
 
     let mut registry = SourceRegistry::new();
@@ -39,9 +33,9 @@ fn test_country_pack_brasil_metadata_and_registry() {
         iso_3166_alpha3: "BRA".into(),
     };
     let sources_bra = registry.list_by_scope(&national_scope);
-    assert_eq!(sources_bra.len(), 21);
+    assert_eq!(sources_bra.len(), 22);
 
-    // Verificar IDs das 21 fontes nacionais
+    // Verificar IDs das 22 fontes nacionais
     let expected_ids = [
         "datasus.sim",
         "datasus.sinasc",
@@ -54,6 +48,7 @@ fn test_country_pack_brasil_metadata_and_registry() {
         "datasus.siscan",
         "datasus.bps",
         "datasus.sisab",
+        "datasus.popsvs",
         "ibge.censo",
         "ibge.pnad",
         "ibge.pof",
@@ -197,8 +192,8 @@ async fn test_end_to_end_fetch_mocked_for_all_sources() {
 
     assert_eq!(
         all_sources.len(),
-        27,
-        "Total de fontes suportadas deve ser 27"
+        28,
+        "Total de fontes suportadas deve ser 28"
     );
 
     let transport = Arc::new(MockTransport::new());
@@ -247,7 +242,7 @@ fn test_source_registry_standard_traits_and_application_service_factory() {
 
     // 1. Construtor standard()
     let registry = SourceRegistry::standard();
-    assert_eq!(registry.len(), 27);
+    assert_eq!(registry.len(), 28);
     assert!(!registry.is_empty());
     assert!(registry.contains("datasus.sim"));
     assert!(registry.contains("datasus.sisab"));
@@ -255,12 +250,12 @@ fn test_source_registry_standard_traits_and_application_service_factory() {
     assert!(!registry.contains("fonte_inexistente"));
 
     let all_meta = registry.list_all();
-    assert_eq!(all_meta.len(), 27);
+    assert_eq!(all_meta.len(), 28);
 
     // 2. FromIterator e Extend
     let pack_br = create_pack_brasil();
     let reg_from_iter: SourceRegistry = pack_br.into_iter().collect();
-    assert_eq!(reg_from_iter.len(), 21);
+    assert_eq!(reg_from_iter.len(), 22);
 
     let mut reg_extend = SourceRegistry::new();
     reg_extend.extend(create_pack_global());
@@ -270,5 +265,5 @@ fn test_source_registry_standard_traits_and_application_service_factory() {
     let service_res = BRHealthApplicationService::standard_in_memory();
     assert!(service_res.is_ok());
     let service = service_res.unwrap();
-    assert_eq!(service.registry().len(), 27);
+    assert_eq!(service.registry().len(), 28);
 }

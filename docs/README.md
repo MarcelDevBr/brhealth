@@ -7,7 +7,7 @@ or a commercial license agreement directly with the author.
 # BRHealth: dados do DATASUS e do IBGE em Python e R
 
 <p align="center">
-  <strong>Baixe e analise óbitos (SIM), internações (SIH), nascimentos (SINASC) e outras 24 bases de saúde, ambiente e população, sem converter arquivos .dbc.</strong>
+  <strong>Baixe e analise óbitos (SIM), internações (SIH), nascimentos (SINASC) e outras 25 bases de saúde, ambiente e população, sem converter arquivos .dbc.</strong>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@ print(internacoes[["admission_date", "main_diagnosis_icd10", "is_csap"]].head())
 |---|---|
 | Aprender a usar, tarefa por tarefa | [Manual do Usuário](MANUAL.md) |
 | Saber tudo o que ele faz | [Funcionalidades](FUNCIONALIDADES.md) |
-| Saber quais dados existem | [Catálogo das 27 bases](CATALOGO_BASES.md) |
+| Saber quais dados existem | [Catálogo das 28 bases](CATALOGO_BASES.md) |
 | Ver a fórmula e a referência de cada cálculo | [Fórmulas e referências](FORMULAS.md) |
 | Conferir um número na fonte oficial | [Rastrear um valor](MANUAL.md#93-rastrear-um-valor-até-a-fonte) |
 | Usar em um artigo ou relatório | [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) |
@@ -71,7 +71,7 @@ print(internacoes[["admission_date", "main_diagnosis_icd10", "is_csap"]].head())
 - [Rust, C++ e Java](DESENVOLVEDORES.md)
 - [Acrescentar uma base](EXTENDING_BRHEALTH.md)
 - [Testes e publicação](CICD_AND_WORKFLOWS.md)
-- [O que vem a seguir](ROADMAP.md)
+- [Planejamento e andamento](PLANEJAMENTO.md)
 
 ## Registros históricos
 

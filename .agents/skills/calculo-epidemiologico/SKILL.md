@@ -10,7 +10,7 @@ Um cálculo só entra com referência original, limites escritos e conferência 
 ## Passos
 
 1. **Referência.** Ache o artigo original ou a norma oficial e confirme o DOI ou o link. Anote suposições e quando **não** usar.
-2. **Valores de referência primeiro.** Acrescente os casos a `scripts/reference_measures.R`, gere `crates/brhealth-core/tests/fixtures/measures_r.csv` e inclua-os em `tests/test_measures_r.rs`. Anote a versão do R e do pacote. Se o artigo traz um exemplo numérico, teste-o também.
+2. **Valores de referência primeiro.** Acrescente os casos a `scripts/reference_measures.R`, gere `crates/brhealth-core/tests/fixtures/referencia/measures_r.csv` e inclua-os em `tests/test_measures_r.rs`. Anote a versão do R e do pacote. Se o artigo traz um exemplo numérico, teste-o também.
 3. **Função pura** em `crates/brhealth-core/src/domain/analytics/` (`measures.rs` para medidas), com LaTeX na docstring, teste unitário e `proptest`.
 4. **Catálogo:** entrada em `analytics/formulas.yaml`, com todos os campos (`latex`, `terms`, `assumptions`, `avoid_when`, `references`, `verified_with`).
 5. **Rastro:** um ramo em `calculate()`, em `analytics/calculation.rs`. É ele que põe o `trace` no resultado.
@@ -27,5 +27,5 @@ Um cálculo só entra com referência original, limites escritos e conferência 
 | Denominador zero ou célula zero | Não some 0,5 em silêncio |
 | Amostra com peso (PNS, PeNSE, PNAD) | Não use fórmula de amostra simples |
 | Parâmetro sem fonte, como a fração atribuível | O usuário informa; não há valor padrão |
-| Lista oficial (CSAP, CID, SIGTAP) | Compare com um trecho do texto oficial em `tests/fixtures/` |
+| Lista oficial (CSAP, CID, SIGTAP) | Compare com um trecho do texto oficial em `tests/fixtures/referencia/` |
 | Resultado antigo muda | Registre em Decisões Metodológicas, seção 10 |

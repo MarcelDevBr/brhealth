@@ -233,6 +233,48 @@ impl CanonicalSchemas {
         ]))
     }
 
+    /// Schema Canônico da População Residente por Município, Sexo e Idade (POPSVS)
+    #[must_use]
+    pub fn canonical_resident_population_schema() -> Arc<Schema> {
+        Arc::new(Schema::new(vec![
+            Field::new("municipality_code", DataType::Utf8, false),
+            Field::new("year", DataType::UInt16, false),
+            Field::new("sex", DataType::Utf8, false),
+            // 80 reúne 80 anos ou mais
+            Field::new("age_years", DataType::UInt16, false),
+            Field::new("population", DataType::UInt32, false),
+        ]))
+    }
+
+    /// Schema da tabela por município e ano de [`crate::domain::analytics::municipal`]
+    #[must_use]
+    pub fn municipal_table_schema() -> Arc<Schema> {
+        Arc::new(Schema::new(vec![
+            Field::new("municipality_code", DataType::Utf8, false),
+            Field::new("municipality_name", DataType::Utf8, true),
+            Field::new("state_uf", DataType::Utf8, true),
+            Field::new("year", DataType::UInt16, false),
+            Field::new("population", DataType::UInt64, false),
+            Field::new("admissions", DataType::UInt64, false),
+            Field::new("csap_admissions", DataType::UInt64, false),
+            Field::new("csap_rate_10k", DataType::Float64, false),
+            Field::new("csap_rate_ci_low", DataType::Float64, false),
+            Field::new("csap_rate_ci_high", DataType::Float64, false),
+            // Pelas taxas da UF em cada sexo e faixa de idade
+            Field::new("csap_expected", DataType::Float64, false),
+            Field::new("csap_ratio", DataType::Float64, true),
+            Field::new("csap_ratio_ci_low", DataType::Float64, true),
+            Field::new("csap_ratio_ci_high", DataType::Float64, true),
+            Field::new("hospital_deaths", DataType::UInt64, false),
+            Field::new("length_of_stay_days", DataType::UInt64, false),
+            Field::new("total_paid_amount", DataType::Float64, false),
+            // Médias dos meses publicados. A da ESF vai até 2020; a da APS começa em 2021
+            Field::new("esf_coverage_percent", DataType::Float64, true),
+            Field::new("aps_coverage_percent", DataType::Float64, true),
+            Field::new("coverage_months", DataType::UInt8, false),
+        ]))
+    }
+
     /// Schema Canônico para Condições Socioeconômicas Amostrais (IBGE PNAD Contínua)
     pub fn canonical_socioeconomic_pnad_schema() -> Arc<Schema> {
         Arc::new(Schema::new(vec![

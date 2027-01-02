@@ -28,7 +28,7 @@ Este manual mostra, tarefa por tarefa, como usar o BRHealth em **Python**, em **
 
 Cinco ideias bastam para usar tudo:
 
-- **Fonte:** cada base tem um nome, como `datasus.sim` (óbitos) ou `ibge.censo`. São 27, listadas no [catálogo](CATALOGO_BASES.md).
+- **Fonte:** cada base tem um nome, como `datasus.sim` (óbitos) ou `ibge.censo`. São 28, listadas no [catálogo](CATALOGO_BASES.md).
 - **Consulta:** você informa a fonte, a UF, o ano e, em algumas bases, o mês.
 - **Colunas padronizadas:** os nomes vêm em inglês e são os mesmos em Python, R e terminal. Municípios têm sempre 7 dígitos.
 - **Dado ausente fica vazio.** O BRHealth nunca preenche com um valor inventado.
@@ -407,7 +407,40 @@ print(brhealth.morans_i([1.0, 2.0, 3.0, 5.0, 6.0], vizinhos)["p_value"])
 print(brhealth.empirical_bayes_rates([1, 12, 30], [900, 15_000, 40_000])["values"])
 ```
 
-### 6.9 Ver e citar a fórmula
+### 6.9 Comparar municípios
+
+Uma linha por município, com população, internações, CSAP e cobertura da atenção primária:
+
+```python
+import brhealth
+
+tabela = brhealth.municipal_table("AC", 2022)
+print(tabela.to_polars().select(
+    "municipality_name", "population", "csap_admissions", "csap_rate_10k", "csap_ratio"
+))
+```
+
+```r
+tabela <- municipal_table("AC", 2022)
+head(tabela[c("municipality_name", "population", "csap_rate_10k", "csap_ratio")])
+```
+
+| Coluna | Significado |
+|---|---|
+| `csap_rate_10k` | Internações evitáveis por 10 mil habitantes, com intervalo em `csap_rate_ci_low` e `csap_rate_ci_high` |
+| `csap_expected` | Quantas haveria se o município tivesse as taxas da UF em cada sexo e idade |
+| `csap_ratio` | Observadas divididas pelas esperadas. 1,20 é 20% acima do esperado; também tem intervalo |
+| `aps_coverage_percent`, `esf_coverage_percent` | Cobertura média no ano: APS desde 2021, ESF até 2020 |
+| `coverage_months` | Meses de cobertura usados na média |
+
+- **Cidade de divisa:** por padrão, só entram hospitais do próprio estado. Inclua os vizinhos: `municipal_table("SC", 2023, hospital_ufs=["SC", "PR", "RS"])`. `["BR"]` lê o país inteiro e demora bem mais.
+- **Não faça ranking com `csap_ratio`.** Ela compara cada município com o estado, não um com o outro.
+- **Município pequeno** tem intervalo largo. Mostre o intervalo junto com o número.
+- **O ano precisa estar completo.** Com menos de 12 meses publicados, a função dá erro.
+
+Método e limites: [Decisões Metodológicas, 5.7](DECISOES_METODOLOGICAS.md#57-tabela-por-município-e-ano).
+
+### 6.10 Ver e citar a fórmula
 
 ```python
 import brhealth
@@ -622,8 +655,8 @@ Consulta internações, óbitos e nascimentos. O guia [Servidor MCP](ai/BRHEALTH
 
 | Comando | O que faz |
 |---|---|
-| `brhealth sources` | Lista as 27 fontes |
-| `brhealth status [texto]` | Baixa uma amostra de cada fonte e mostra quais respondem |
+| `brhealth sources` | Lista as 28 fontes |
+| `brhealth status [texto]` | Baixa uma amostra de cada fonte, mostra quais respondem e avisa se colunas ou linhas mudaram |
 | `brhealth fetch` | Baixa uma base e, com `--out-parquet`, grava o resultado |
 | `brhealth convert ARQUIVO -o SAIDA` | Converte `.dbc` ou `.dbf` para CSV ou Parquet |
 | `brhealth csap CID` | Diz se um CID-10 é internação evitável e o grupo |

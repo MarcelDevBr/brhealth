@@ -161,7 +161,7 @@ mod tests {
         assert!(decompressor.decompress(&short_data).is_err());
     }
 
-    const REAL_DBC: &[u8] = include_bytes!("../../tests/fixtures/BOTUBR22.dbc");
+    const REAL_DBC: &[u8] = include_bytes!("../../tests/fixtures/fontes/BOTUBR22.dbc");
 
     #[test]
     fn test_flipped_bits_in_real_file_never_change_the_content_silently() {

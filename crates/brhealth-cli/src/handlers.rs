@@ -22,7 +22,7 @@ use brhealth_core::infrastructure::storage::local_table::read_local_table;
 use brhealth_core::sources::{create_pack_brasil, create_pack_global};
 
 use crate::cli::Commands;
-use crate::status::handle_status;
+use crate::status::{StatusOptions, handle_status};
 
 struct FetchRequest {
     source: String,
@@ -48,8 +48,15 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
             source,
             timeout,
             json,
+            save_reference,
         } => {
-            if !handle_status(source, timeout, json).await? {
+            let options = StatusOptions {
+                filter: source,
+                timeout_secs: timeout,
+                json,
+                save_reference,
+            };
+            if !handle_status(options).await? {
                 std::process::exit(1);
             }
         }

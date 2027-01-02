@@ -9,6 +9,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS.md](docs/DECISOES_METODOLOGICAS.md), com a lista de resultados que precisam ser refeitos.
 
 ### Mudanças incompatíveis
+- **Scripts:** saem `clean_cache.*` (use `brhealth clean-cache`), `test_sources.*` (use `cargo test -p brhealth-core --test sources`) e as versões `.sh` e `.ps1` de `run_all_tests`.
 - **Colunas:** o que falta na origem é nulo. Antes havia códigos fictícios (`R99`, `Z00`, `U`, `0000000`).
 - **SIA e CNES:** o mês é obrigatório.
 - **Proporções** de CSAP e de custo evitável: sempre de 0 a 1.
@@ -20,6 +21,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **TUSS:** `TussGroup` tem novas variantes (`OtherHealthProfessionals`, `DailyRatesAndFees`, `Medications`, `Unassigned`).
 - **FHIR:** `Condition` e `Procedure` exigem o CNS do paciente para gerar o JSON; saem as constantes `RNDS_*_PROFILE`.
 - **R:** `fetch_source()` devolve um `data.frame`.
+- **Rust:** `domain::catalog` virou `sources::catalog`; saem `SourceHealthChecker`, `HealthReport`, `SourceHealthEntry` e `SourceStatus` (use `brhealth status`).
 - **Rust:** `domain::application` virou `application`; saem `ResilientTransport`, `LocalCachePort` e `MemoryCache`; `sha256_raw_payload` é opcional; Arrow 60 e PyO3 0.30.
 - **Java:** requer Java 22 ou mais novo e usa `libbrhealth_ffi`; o crate `brhealth-jni` foi unido ao `brhealth-ffi`. ROI com entrada inválida é `NaN`, não 0.
 - **ROI:** a fração atribuível é obrigatória na linha de comando (`--attributable-fraction`) e no MCP. Antes, sem aviso, valia 50%.
@@ -31,6 +33,10 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Integridade das fontes:** `brhealth status` compara cada amostra com um retrato guardado e mostra `MUDOU` quando uma coluna some, fica vazia ou com um único valor, ou quando faltam linhas. `--save-reference` grava um retrato novo.
+- **Planejamento:** [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) reúne andamento, próximos passos e especificações.
+- **Tabela por município e ano:** `municipal_table()` em Python e R junta população, internações, CSAP e cobertura da atenção primária. Traz a taxa com intervalo e a razão padronizada por sexo e idade, igual à do R nos 295 municípios de Santa Catarina.
+- **População por município, sexo e idade:** nova base `datasus.popsvs`, de 2000 em diante. É a 28ª base.
 - **SIH com sexo, idade e raça/cor:** colunas `sex`, `age_years` e `race_ethnicity`, também como filtro e grupo na consulta do MCP. Iguais ao TabNet nas internações por asma de Campinas, 2024.
 - **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.
 - **Fórmulas e rastro:** `formula()` em Python e `formula_info()` em R devolvem equação em LaTeX, suposições, quando não usar e referências. Cada resultado traz os valores de entrada e a versão do programa. Veja [docs/FORMULAS.md](docs/FORMULAS.md).
@@ -56,7 +62,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - `engine.cache.files()` no Python e `cached_files()` no R, para abrir o cache no Polars, DuckDB ou Arrow sem carregá-lo inteiro.
 - Andamento do download, quando o programa roda num terminal.
 - Teste semanal de todas as fontes no GitHub (`fontes.yml`).
-- Páginas [Quando usar outra ferramenta](docs/ALTERNATIVAS.md) e [O que vem a seguir](docs/ROADMAP.md).
+- Páginas [Quando usar outra ferramenta](docs/ALTERNATIVAS.md) e [Planejamento e andamento](docs/PLANEJAMENTO.md).
 - `examples/nova_fonte.rs`, um exemplo compilado de como acrescentar uma fonte.
 - Pacote R com `fetch_source()` e `provenance()`, testado no CI.
 
@@ -64,6 +70,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Arquivos `.dbc`:** lidos em blocos. No SIA de São Paulo de dezembro de 2011 (4,5 milhões de linhas), o pico de memória caiu de 2,4 GB para 0,75 GB, com o mesmo resultado.
 
 ### Corrigido
+- **SISAGUA com `row_limit`:** os coliformes e a *E. coli* vinham vazios. Agora a leitura vai até o fim do arquivo para completar cada amostra. Sem `row_limit`, já estava certo.
 - **Dicionário de raça/cor do SIH:** trocava parda e amarela, porque usava os códigos do SIM. No SIH, 3 é parda e 4 é amarela.
 - **Documentação:** fórmulas, avisos, menus e links internos que apareciam quebrados no GitHub ou no site. `scripts/check_markdown.py` confere isso em cada pull request.
 - **Cache em Python, R e C:** era lido, mas nunca gravado, e cada consulta baixava tudo de novo. Agora a cópia é gravada, compactada e conferida pelo SHA-256 antes do uso.

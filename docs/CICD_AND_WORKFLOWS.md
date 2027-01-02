@@ -86,6 +86,15 @@ Sem parâmetros, usa o SIM do Acre de dois anos atrás, o mais recente que costu
 
 Toda segunda-feira, baixa e lê uma amostra de cada base. Se alguma falhar, tenta de novo depois de 10 minutos. Se a falha continuar, a execução fica vermelha e o resumo mostra qual fonte mudou. Também pode ser iniciado à mão. O IHME não é testado, porque exige cadastro.
 
+Cada amostra é comparada com um retrato guardado em `crates/brhealth-cli/src/status/reference.json`: colunas, preenchimento, variedade de valores, médias e número de linhas. `MUDOU` quer dizer que algo sumiu, esvaziou ou caiu muito. Os limites estão na [especificação](planejamento/2027-01-02-integridade-e-organizacao.md).
+
+**Quando aparecer `MUDOU`:** abra o arquivo original. Se o erro é nosso, corrija. Se o órgão mudou de propósito, aceite o retrato novo só daquela fonte e explique no commit:
+
+```bash
+cargo run --release -p brhealth-cli -- status datasus.sim \
+  --save-reference crates/brhealth-cli/src/status/reference.json
+```
+
 ## 6. Falhas de segurança em dependências
 
 Se o `cargo audit` acusar uma falha, atualize a dependência. Só registre uma exceção em `.cargo/audit.toml` se não houver correção, com o motivo e o prazo no próprio arquivo.

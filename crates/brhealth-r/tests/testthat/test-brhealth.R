@@ -26,7 +26,7 @@ test_that("SIH returns rows, missing values and provenance", {
 })
 
 test_that("read_dbc keeps the original columns of a local file", {
-  path <- test_path("../../../brhealth-core/tests/fixtures/RDAC2201.dbc")
+  path <- test_path("../../../brhealth-core/tests/fixtures/fontes/RDAC2201.dbc")
   skip_if_not(file.exists(path), "needs the repository files")
   sih <- read_dbc(path)
   expect_equal(dim(sih), c(3977, 113))
@@ -70,4 +70,8 @@ test_that("neighbours start at 1", {
   x <- c(1, 2, 3, 5) - mean(c(1, 2, 3, 5))
   expect_equal(result$morans_i, 4 / 6 * 2 * (x[1] * x[2] + x[2] * x[3] + x[3] * x[4]) / sum(x^2))
   expect_length(empirical_bayes_rates(c(1, 2), c(100, 200))$values, 2)
+})
+
+test_that("the municipal table refuses an unknown state", {
+  expect_error(municipal_table("XX", 2022), "XX")
 })

@@ -185,6 +185,20 @@ I = \frac{N}{W} \cdot \frac{\sum_i \sum_j w_{ij}(x_i-\bar x)(x_j-\bar x)}{\sum_i
 - **Referências:**
     - Portaria SAS/MS 221, de 17 de abril de 2008. <http://bvsms.saude.gov.br/bvs/saudelegis/sas/2008/prt0221_17_04_2008.html>
 
+## Razão padronizada por sexo e idade (método indireto)
+
+```math
+RP_m = \frac{O_m}{E_m}, \quad E_m = \sum_{s,i} n_{m,s,i} \cdot \frac{\sum_k o_{k,s,i}}{\sum_k n_{k,s,i}}
+```
+
+- **Função:** `indirect_standardization`. **Código da fórmula:** `indirect_standardization`.
+- **Termos:** `O_m`: internações por CSAP de moradores do município m; `E_m`: internações esperadas pelas taxas da UF; `n`: população; `o`: internações por CSAP; `s`: sexo; `i`: faixa de idade (18 faixas); `k`: municípios da UF.
+- **Supõe:** Internações independentes. Reinternações tornam o intervalo estreito demais; A UF é uma referência adequada; População estimada sem erro.
+- **Quando não usar:** Comparar dois municípios entre si ou fazer ranking. Cada razão compara o município com a UF, pela estrutura etária dele. Em município pequeno, o intervalo é largo.
+- **Conferido com:** R, função ageadjust.indirect do pacote epitools.
+- **Referências:**
+    - Breslow NE, Day NE. Statistical Methods in Cancer Research, vol. II. IARC Scientific Publications 82. Lyon: IARC; 1987.
+
 ## Retorno do investimento em atenção primária
 
 ```math

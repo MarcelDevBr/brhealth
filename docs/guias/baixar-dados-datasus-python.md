@@ -53,7 +53,7 @@ print(nascimentos["delivery_type"].value_counts())
 
 ## Outras bases
 
-`brhealth.fetch` aceita as 27 fontes do projeto, como SINAN, SIA, CNES e Censo. Algumas exigem o mês ou outro filtro:
+`brhealth.fetch` aceita as 28 fontes do projeto, como SINAN, SIA, CNES e Censo. Algumas exigem o mês ou outro filtro:
 
 ```python
 import brhealth

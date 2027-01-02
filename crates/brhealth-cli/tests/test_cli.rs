@@ -81,7 +81,7 @@ fn test_cli_roi() {
 fn test_cli_convert_writes_csv_and_parquet_and_refuses_other_formats() {
     let input = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../brhealth-core/tests/fixtures/RDAC2201.dbc"
+        "/../brhealth-core/tests/fixtures/fontes/RDAC2201.dbc"
     );
     let dir = tempfile::tempdir().unwrap();
     let convert = |name: &str| {

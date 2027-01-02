@@ -104,7 +104,7 @@ nav:
       - Manual do Usuário: MANUAL.md
       - Instalação: INSTALLATION.md
       - Funcionalidades: FUNCIONALIDADES.md
-      - As 27 Bases: CATALOGO_BASES.md
+      - As 28 Bases: CATALOGO_BASES.md
       - Referência de Python: PYTHON_GUIDE.md
       - Cache e Objetos Devolvidos: BRHealth_Objetos_API_Universal.md
   - Guias Práticos:
@@ -126,7 +126,8 @@ nav:
       - Rust, C++ e Java: DESENVOLVEDORES.md
       - Acrescentar uma Base: EXTENDING_BRHEALTH.md
       - Testes e Publicação: CICD_AND_WORKFLOWS.md
-      - O Que Vem a Seguir: ROADMAP.md
+      - Planejamento e Andamento: PLANEJAMENTO.md
+      - "Especificação: Integridade e Organização": planejamento/2027-01-02-integridade-e-organizacao.md
   - Registros Históricos:
       - Visão Inicial: historico/ideia.md
       - Plano de Melhorias (2026): historico/ROADMAP_MELHORIAS.md

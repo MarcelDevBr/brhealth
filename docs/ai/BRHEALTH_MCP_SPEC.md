@@ -161,7 +161,7 @@ Antes de usar o número:
 - **Pedido duvidoso é recusado.** Nome de cidade repetido, filtro que a base não tem ou parâmetro desconhecido geram `DATA_UNAVAILABLE`, e não um total sem o filtro.
 
 ### `list_sources`
-Lista as 27 bases do catálogo, com cobertura e órgão. Filtro opcional `category`: `clinical`, `vital`, `socio`, `climate`, `infrastructure`, `financial` ou `global`.
+Lista as 28 bases do catálogo, com cobertura e órgão. Filtro opcional `category`: `clinical`, `vital`, `socio`, `climate`, `infrastructure`, `financial` ou `global`.
 
 ### `resolve_municipality`
 Confere um código IBGE de 6 ou 7 dígitos, completa o dígito verificador e converte códigos extintos. Recebe código; para consultar pelo nome, use `query_health_data`. Também confere o formato de CNS, CNES, CBO, CRM e COREN; formato válido não prova que o registro existe.
@@ -222,7 +222,7 @@ A consulta grava os microdados no cache do computador que roda o servidor (`~/.b
 
 ## 5. O que ainda não existe
 
-- consulta às outras 24 bases;
+- consulta às outras 25 bases;
 - taxas por habitante na própria consulta e total do país em uma só pergunta;
 - busca de CID-10 por termo clínico;
 - exportação em Excel ou de pacote para artigo.

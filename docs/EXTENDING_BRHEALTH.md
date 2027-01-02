@@ -110,6 +110,13 @@ registry.register(SimFetalSource);
 
 Para incluí-la no BRHealth, crie o arquivo em `crates/brhealth-core/src/sources/<órgão>/`, declare-o no `mod.rs` da pasta e acrescente-o a `create_pack_brasil` ou `create_pack_global`, em `sources/mod.rs`. Python, R, linha de comando, C e Java passam a enxergá-la sem mais mudanças.
 
+Por fim, defina a amostra da verificação semanal em `crates/brhealth-cli/src/status/samples.rs` e grave o retrato dela:
+
+```bash
+cargo run --release -p brhealth-cli -- status datasus.sim_fetal \
+  --save-reference crates/brhealth-cli/src/status/reference.json
+```
+
 ## 4. Fonte declarativa, sem Rust
 
 Se os dados já estão em **Arrow IPC (formato stream)**, basta um manifesto YAML:
@@ -173,7 +180,7 @@ Passe a sua implementação em `SourceExecutionContext` ou `BRHealthApplicationS
 
 ## 7. O que um pull request precisa ter
 
-- [ ] **Arquivo real de teste**, pequeno, em `crates/brhealth-core/tests/fixtures/`, com total de linhas e de ao menos uma coluna conferidos por outra ferramenta.
+- [ ] **Arquivo real de teste**, pequeno, em `crates/brhealth-core/tests/fixtures/fontes/`, com total de linhas e de ao menos uma coluna conferidos por outra ferramenta.
 - [ ] **Teste de ausência:** campo vazio resulta em `null`.
 - [ ] **Teste de falha:** arquivo ou coluna inexistente resulta em erro.
 - [ ] **Regra de cálculo nova** documentada em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md), com fórmula e fonte oficial.

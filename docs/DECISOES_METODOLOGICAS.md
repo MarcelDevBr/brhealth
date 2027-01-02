@@ -97,7 +97,7 @@ Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao
 - **Leitos de UTI:** códigos 51, 52, 61 a 63, 74 a 83, 85 e 86. Cuidados intermediários (64, 65 e 92 a 95) não são UTI.
 - Referências: `CNES/200508_/Auxiliar/TAB_CNES.zip` (tabela `Esp_leit.CNV`); [Portaria SAES/MS 237/2020](https://www.planalto.gov.br/ccivil_03/portaria/prt/portaria%20n%c2%ba%20237-20-ms-saes.htm), para os leitos de COVID-19.
 
-As demais fontes, com série e ressalvas, estão no [Catálogo das 27 Bases](CATALOGO_BASES.md).
+As demais fontes, com série e ressalvas, estão no [Catálogo das 28 Bases](CATALOGO_BASES.md).
 
 ## 4. Território
 
@@ -171,7 +171,28 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 
 As equações e as referências originais estão em [Fórmulas e referências](FORMULAS.md).
 
-### 5.7 Regra para cálculo novo
+### 5.7 Tabela por município e ano
+
+`municipal_table` junta `datasus.popsvs`, `datasus.sih` e `datasus.sisab`. Cada linha é um município de residência.
+
+- **População:** estimativa do Ministério da Saúde para 1º de julho, ajustada às projeções do IBGE. Ela difere do Censo: no Acre, em 2022, são 872.566 pessoas, e o Censo contou 830.018. Informe qual usou. Referência: nota técnica `IBGE/doc/NT-POPULACAO-RESIDENTE-2000-2024.pdf`, no [servidor do DATASUS](ftp://ftp.datasus.gov.br/dissemin/publicos/IBGE/doc/).
+- **Arquivo de 2025:** o ZIP traz duas versões. O BRHealth lê `POP25.dbf`, a mais nova, que é igual à estimativa do IBGE em todos os municípios. A outra difere em quatro.
+- **Taxa bruta:** CSAP por 10 mil habitantes, com intervalo exato de Poisson.
+- **Razão padronizada, pelo método indireto:** observado dividido pelo esperado. O esperado aplica ao município as taxas da UF em cada sexo e em 18 faixas de idade (menor de 1, 1 a 4, de 5 em 5 anos e 80 ou mais):
+
+```math
+RP_m = \frac{O_m}{E_m}, \qquad E_m = \sum_{s,i} n_{m,s,i} \cdot \frac{\sum_k o_{k,s,i}}{\sum_k n_{k,s,i}}
+```
+
+- **Por que o método indireto:** em município pequeno, muitas faixas têm zero casos, e a padronização direta fica instável.
+- **Não use para ranking.** Cada razão compara o município com a UF. Duas razões não são comparáveis entre si (Breslow e Day, 1987).
+- **O intervalo é otimista.** Ele supõe internações independentes, e uma mesma pessoa pode internar várias vezes.
+- **Ano incompleto é erro.** Sem os 12 meses do SIH, a taxa sairia menor do que é. O ano é o do processamento.
+- **Hospitais de outros estados:** por padrão, só entram os da própria UF. Em Santa Catarina, 2023, isso deixa fora 0,9% das internações no total, mas até 37% em um município. Informe os vizinhos em `hospital_ufs`, ou `"BR"` para todos.
+- **Cobertura:** média simples dos meses publicados, com o número de meses em `coverage_months`. A da ESF (até 2020) e a da APS (desde 2021) são medidas diferentes e não formam uma série. A da APS passa de 100%.
+- **Valores extremos pedem investigação.** Podem vir de como um hospital local registra as internações, e não da atenção primária.
+
+### 5.8 Regra para cálculo novo
 
 Um cálculo só entra no BRHealth com referência original, suposições e limites escritos, conferência com uma ferramenta independente e intervalo de confiança quando for uma estimativa. Entrada para a qual ele não vale é erro, não um número aproximado. Todo resultado traz a fórmula, os valores de entrada, as referências e a versão do programa.
 
@@ -216,6 +237,9 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 | SIH | Moradores de Campinas, 2024 | 60.552 AIH; 60.452 sem as 100 de tipo 5 | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def): 60.550 AIH aprovadas e 60.450 internações. Veja 9.2 |
 | Consulta do MCP | Moradores de Campinas, 2024 | 533 internações por asma (J45-J46), R$ 646.590,07 e 2 óbitos; 11.465 nascidos vivos; 8.972 óbitos, 4.351 de mulheres | **Igual** ao TabNet ([SIH](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def), [SINASC](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sinasc/cnv/nvsp.def), [SIM](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sim/cnv/obt10sp.def)) |
 | SIH por sexo, idade e raça | Internações por asma (J45-J46) de moradores de Campinas, 2024 | 285 homens e 248 mulheres; 12 faixas de idade, no total e só mulheres; 256 brancas, 20 pretas e 257 pardas | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def) em todas as células |
+| População municipal | Total de cada município em 2024, 2025 e 2026 | 212.583.750, 213.421.037 e 214.211.951 pessoas | **Igual** à [tabela 6579 do IBGE](https://sidra.ibge.gov.br/tabela/6579) em todos os municípios |
+| Tabela municipal, cálculo | 295 municípios de Santa Catarina, 2023 | Contagens, esperado, razão e intervalo da taxa | **Igual** à conta feita no R 4.6.2 com o epitools 0.5.10.1, a partir dos arquivos originais |
+| Tabela municipal, internações | Moradores de Santa Catarina em hospitais de SC, PR e RS, 2023 | 581.226 internações e 23.562 óbitos | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsc.def), com hospitais de todo o país: 582.577 e 23.610. Nenhum município acima do TabNet |
 | CSAP, classificação | 28.600 códigos, de A00 a Z99.9, com e sem subcategoria | 19 grupos | **Igual** ao [csapAIH 0.0.5.1](https://github.com/fulvionedel/csapAIH), código a código |
 | CSAP, contagem | Moradores de Campinas internados em 2024 | 60.039 internações, 9.200 por CSAP | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp): 60.039 e 9.190. Veja 9.2 |
 | MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |

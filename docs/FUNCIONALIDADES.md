@@ -14,7 +14,7 @@ As colunas mostram o nome da função em Python e em R, o comando do terminal (d
 
 | O que faz | Python | R | Terminal | IA (MCP) | Rust |
 |---|---|---|---|---|---|
-| Listar as 27 fontes | `Engine().list_sources()` |  | `sources` | `list_sources` | ✓ |
+| Listar as 28 fontes | `Engine().list_sources()` |  | `sources` | `list_sources` | ✓ |
 | Baixar qualquer base | `fetch` | `fetch_source` | `fetch` |  | ✓ |
 | Atalhos para óbitos, internações e atenção primária | `sim`, `sih`, `sisab` | `sim_data`, `sih_data`, `sisab_data` |  |  |  |
 | Contar internações, óbitos e nascimentos, só totais |  |  |  | `query_health_data` | ✓ |
@@ -39,6 +39,7 @@ As colunas mostram o nome da função em Python e em R, o comando do terminal (d
 |---|---|---|---|---|---|
 | Internação evitável (CSAP) por CID-10 | `is_csap`, `classify_cid10` | `is_csap` | `csap` | `classify_csap` | ✓ |
 | Resumo de CSAP: taxa, custo e dias | `Engine().evaluate_csap` |  |  |  | ✓ |
+| Tabela por município e ano | `municipal_table` | `municipal_table` |  |  | ✓ |
 | Retorno do investimento (ROI) | `compute_roi` |  | `roi` | `compute_epidemiological_report` | ✓ |
 | Anos potenciais de vida perdidos | `compute_apvp`, `compute_apvp_rate`, `compute_batch_apvp` |  | `apvp` | `compute_epidemiological_report` | ✓ |
 | Mortalidade padronizada por idade | `compute_age_standardized_mortality_rate` |  |  | `compute_epidemiological_report` | ✓ |

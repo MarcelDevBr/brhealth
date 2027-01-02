@@ -537,7 +537,7 @@ mod tests {
     /// Trecho das tabelas 18, 19, 20 e 22 publicadas pela ANS (PDA-049).
     #[test]
     fn test_tuss_groups_match_official_ans_tables() {
-        let csv = include_str!("../../../tests/fixtures/tuss_ans_pda049.csv");
+        let csv = include_str!("../../../tests/fixtures/referencia/tuss_ans_pda049.csv");
         let mut checked = 0;
         for line in csv.lines().skip(1) {
             let mut cols = line.split(',');

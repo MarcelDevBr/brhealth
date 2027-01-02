@@ -19,10 +19,6 @@ use brhealth_core::domain::analytics::mortality::{
     compute_apvp as core_compute_apvp, compute_apvp_rate as core_compute_apvp_rate,
     compute_batch_apvp as core_compute_batch_apvp,
 };
-use brhealth_core::domain::catalog::{
-    decode_sus_label as core_decode_sus_label, source_dictionary as core_source_dictionary,
-    source_info as core_source_info, source_variables as core_source_variables,
-};
 use brhealth_core::domain::i18n::Locale;
 use brhealth_core::domain::spatial::h3::{
     coord_to_h3_index, h3_grid_disk as core_h3_grid_disk,
@@ -45,6 +41,10 @@ use brhealth_core::domain::transforms::sigtap::{
     is_amputation_procedure as core_is_amputation_procedure,
     is_dialysis_procedure as core_is_dialysis_procedure,
     parse_sigtap_code as core_parse_sigtap_code,
+};
+use brhealth_core::sources::catalog::{
+    decode_sus_label as core_decode_sus_label, source_dictionary as core_source_dictionary,
+    source_info as core_source_info, source_variables as core_source_variables,
 };
 
 use crate::batch::RecordBatchWrapper;
