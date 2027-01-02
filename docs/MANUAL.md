@@ -15,10 +15,10 @@ Este manual mostra, tarefa por tarefa, como usar o BRHealth em **Python**, em **
 | Saber o que significa cada coluna e cada código | [3](#3-entender-as-colunas-e-os-códigos) |
 | Abrir um arquivo `.dbc` que já tenho | [4](#4-abrir-um-arquivo-dbc) |
 | Salvar em CSV, Excel ou Parquet | [5](#5-salvar-o-resultado) |
-| Calcular internações evitáveis, mortalidade e custo | [6](#6-calcular-indicadores) |
+| Calcular internações evitáveis, mortalidade, taxas e risco relativo | [6](#6-calcular-indicadores) |
 | Trabalhar com municípios e mapas | [7](#7-municípios-e-mapas) |
 | Converter códigos de doenças, procedimentos e remédios | [8](#8-doenças-procedimentos-e-medicamentos) |
-| Conferir a qualidade e citar a origem dos dados | [9](#9-qualidade-e-origem-dos-dados) |
+| Conferir a qualidade, rastrear um valor até a fonte e citar | [9](#9-qualidade-e-origem-dos-dados) |
 | Gerenciar os arquivos baixados | [10](#10-arquivos-guardados-no-computador) |
 | Perguntar a um assistente de IA | [11](#11-usar-com-um-assistente-de-ia) |
 | Ver todos os comandos do terminal | [12](#12-comandos-do-terminal) |
@@ -336,7 +336,89 @@ populacao = [3000] * 18
 print(round(brhealth.compute_age_standardized_mortality_rate(obitos, populacao), 2))   # por 100 mil habitantes
 ```
 
-A regra, a fonte oficial e a conferência de cada indicador estão em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md).
+### 6.5 Taxas, proporções e razões com intervalo de confiança
+
+```python
+import brhealth
+
+# 55 óbitos em 42 mil habitantes, por 100 mil
+taxa = brhealth.rate_ci(55, 42_000, multiplier=100_000)
+print(f"{taxa['estimate']:.1f} (IC 95%: {taxa['ci_low']:.1f} a {taxa['ci_high']:.1f})")
+
+# 15 pessoas com a condição entre 148 examinadas
+print(brhealth.proportion_ci(15, 148)["estimate"])
+
+# A taxa do município é maior que a da região?
+razao = brhealth.rate_ratio(55, 42_000, 310, 390_000)
+print(razao["estimate"], razao["ci_low"], razao["ci_high"], razao["p_value"])
+
+# Taxa padronizada por idade, nas 18 faixas da OMS, com intervalo
+print(brhealth.standardized_rate([10] * 18, [3000] * 18)["ci_high"])
+```
+
+```r
+taxa <- rate_ci(55, 42000, multiplier = 1e5)
+sprintf("%.1f (IC 95%%: %.1f a %.1f)", taxa$estimate, taxa$ci_low, taxa$ci_high)
+```
+
+### 6.6 Risco relativo e odds ratio
+
+Informe as quatro contagens e o **desenho do estudo**, que define quais medidas são válidas:
+
+```python
+import brhealth
+
+# Expostos: 30 com a doença e 70 sem. Não expostos: 10 com e 90 sem.
+t = brhealth.two_by_two(30, 70, 10, 90, design="cohort")
+print("Risco relativo:", t["risk_ratio"])
+print("Odds ratio:", t["odds_ratio"])
+print("Diferença de riscos:", t["risk_difference"])
+for nota in t["notes"]:
+    print("Atenção:", nota)
+```
+
+`design` pode ser `"cohort"` (coorte), `"cross_sectional"` (transversal) ou `"case_control"` (caso-controle). Em caso-controle, só a odds ratio aparece, porque o risco não pode ser estimado. São medidas **brutas**, sem ajuste por idade, sexo ou outro fator. Com uma célula zero, a razão fica vazia: o BRHealth não soma 0,5 às contagens sem avisar.
+
+### 6.7 Mortalidade observada e esperada
+
+```python
+import datetime
+import brhealth
+
+rmp = brhealth.smr(observed=120, expected=100.0)
+print(rmp["smr"], rmp["ci95_low"], rmp["ci95_high"])
+
+excesso = brhealth.excess_mortality(observed=130, baseline=[95, 100, 110, 101])
+print(f"{excesso['excess_deaths']:.0f} óbitos a mais ({excesso['p_score']:.0f}%)")
+
+print(brhealth.epi_week(datetime.date(2026, 1, 3)))   # (2025, 53): ano e semana epidemiológica
+```
+
+### 6.8 Agrupamento no mapa
+
+`morans_i` diz se áreas vizinhas têm valores parecidos, e `empirical_bayes_rates` suaviza taxas de municípios pequenos. Em Python, as posições dos vizinhos começam em 0; em R, em 1.
+
+```python
+import brhealth
+
+vizinhos = [[1], [0, 2], [1, 3], [2, 4], [3]]   # cinco áreas em linha
+print(brhealth.morans_i([1.0, 2.0, 3.0, 5.0, 6.0], vizinhos)["p_value"])
+print(brhealth.empirical_bayes_rates([1, 12, 30], [900, 15_000, 40_000])["values"])
+```
+
+### 6.9 Ver e citar a fórmula
+
+```python
+import brhealth
+
+f = brhealth.formula("rate_ratio")
+print(f["latex"])         # equação pronta para o artigo
+print(f["assumptions"])   # o que precisa valer
+print(f["avoid_when"])    # quando não usar
+print(f["references"])    # referência original
+```
+
+`brhealth.formulas()` lista todas. Em R, `formula_info()`. As mesmas informações estão em [Fórmulas e referências](FORMULAS.md), e a conferência de cada indicador, em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md).
 
 ---
 
@@ -434,7 +516,52 @@ provenance(obitos)$sources
 
 Com o SHA-256, outra pessoa confirma que usou o mesmo arquivo. Isso importa porque o DATASUS corrige arquivos já publicados.
 
-### 9.3 Como citar
+### 9.3 Rastrear um valor até a fonte
+
+Qualquer pessoa pode refazer o caminho, sem confiar no BRHealth:
+
+1. O manifesto dá o **endereço** e o **SHA-256** do arquivo oficial.
+2. O `record_id` identifica o **registro** dentro dele.
+3. Cada cálculo traz em `trace` a **fórmula**, os **valores de entrada** e a **referência**.
+
+Exemplo: de onde veio a causa de um óbito?
+
+```python
+import hashlib, json, pathlib, urllib.request
+import brhealth
+
+obitos = brhealth.sim("AC", 2022)
+registro = obitos.to_pandas().iloc[0]
+fonte = json.loads(obitos.manifest_json)["sources"][0]
+
+# Baixe o arquivo direto do DATASUS e confira se é o mesmo
+conteudo = urllib.request.urlopen(fonte["uri"]).read()
+print(fonte["uri"], hashlib.sha256(conteudo).hexdigest() == fonte["sha256_raw_payload"])
+pathlib.Path("original.dbc").write_bytes(conteudo)
+
+# Ache a mesma linha no arquivo original
+original = brhealth.read_dbc("original.dbc").to_pandas()
+linha = original[original["CONTADOR"].astype(str).str.strip() == registro["record_id"]].iloc[0]
+print(registro["underlying_cause_icd10"], "<-", linha["CAUSABAS"])
+```
+
+| Base | `record_id` corresponde a |
+|---|---|
+| SIM e SINASC | `CONTADOR` |
+| SIH | `N_AIH`. Uma internação longa repete o número em meses diferentes |
+
+O arquivo original também pode ser aberto em outro programa, como o TabWin, o PySUS ou o `read.dbc` do R. Se o SHA-256 for diferente, o DATASUS republicou o arquivo depois da sua consulta.
+
+E o rastro de um cálculo:
+
+```python
+import json
+import brhealth
+
+print(json.dumps(brhealth.rate_ci(55, 42_000)["trace"], indent=2, ensure_ascii=False))
+```
+
+### 9.4 Como citar
 
 Cite a **base de dados** e o **BRHealth**. A citação da base sai do próprio programa, e a do BRHealth está em [CITATION.cff](https://github.com/MarcelDevBr/brhealth/blob/main/CITATION.cff):
 

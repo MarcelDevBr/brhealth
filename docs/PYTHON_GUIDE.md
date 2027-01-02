@@ -523,6 +523,15 @@ Todos herdam de `BRHealthError`:
 | `compute_apvp_rate(apvp, pop)` | Função | Calcula a taxa padronizada de APVP por 100.000 habitantes. |
 | `compute_batch_apvp(batch, col, ...)` | Função | Calcula estatísticas completas de APVP vetorizadamente sobre um lote Arrow. |
 | `compute_age_standardized_mortality_rate(...)`| Função | Calcula taxa padronizada direta de mortalidade segundo a população da OMS. |
+| `proportion_ci(events, total, confidence, method)` | Função | Proporção com intervalo de Wilson ou exato. |
+| `rate_ci(events, person_time, multiplier, confidence)` | Função | Taxa com intervalo exato de Poisson. |
+| `rate_ratio(events, person_time, reference_events, reference_person_time, confidence)` | Função | Razão de taxas, intervalo e valor de p. |
+| `two_by_two(a, b, c, d, design, confidence)` | Função | Risco relativo, odds ratio, diferença de riscos e frações atribuíveis. |
+| `standardized_rate(events, populations, standard, multiplier, confidence)` | Função | Taxa padronizada por idade, com intervalo. |
+| `smr(observed, expected)`, `excess_mortality(observed, baseline)` | Função | Razão de mortalidade padronizada e excesso de mortalidade. |
+| `morans_i(values, neighbors)`, `empirical_bayes_rates(events, populations, multiplier)` | Função | Autocorrelação espacial e taxas suavizadas. |
+| `epi_week(date)` | Função | Ano e semana epidemiológica. |
+| `formula(id)`, `formulas()` | Função | Equação, suposições e [referências](FORMULAS.md) de cada cálculo. |
 | `classify_cid10(cid)` | Função | Classifica um código CID-10 em um dos 19 grupos de CSAP (Portaria 221/2008). |
 | `is_csap(cid)` | Função | Verifica se um CID-10 pertence à Lista Brasileira de CSAP. |
 | `csap_group_name(group_id)` | Função | Retorna o nome oficial em português de um grupo de CSAP (1 a 19). |

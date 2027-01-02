@@ -140,6 +140,32 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 - Começa no domingo; a semana 1 é a que contém 4 de janeiro.
 - **Conferido** com o campo `SEM_NOT` do SINAN (Zika): todos os 56.159 registros de 2015 e os 19.742 de 2021 coincidem. Em 2020, 19.034 coincidem e 1.734 diferem, sempre com uma semana a menos no arquivo. Não identificamos a causa.
 
+### 5.6 Medidas com intervalo de confiança
+
+| Medida | Intervalo | Conferido com |
+| :--- | :--- | :--- |
+| Proporção | Wilson (padrão) ou Clopper-Pearson | R, `prop.test` e `binom.test` |
+| Taxa | Exato de Poisson (Garwood) | R, `poisson.test` |
+| Razão de taxas | Exato, condicional ao total de eventos | R, `poisson.test` |
+| Risco relativo e odds ratio | Katz e Woolf, na escala logarítmica | R, `epitools` |
+| Diferença de riscos | Híbrido de Newcombe | Exemplo publicado no artigo e limites do R |
+| Fração atribuível na população | Walter | Método delta calculado à parte no R |
+| Taxa padronizada direta | Fay e Feuer (gama) | R, `epitools::ageadjust.direct` |
+
+- **Conferido** em 109 casos, com contagens de 0 a 1 milhão e confiança de 90%, 95% e 99%. A diferença relativa máxima aceita é $10^{-9}$, e $10^{-7}$ na fração populacional. Os valores são gerados por [scripts/reference_measures.R](https://github.com/MarcelDevBr/brhealth/blob/main/scripts/reference_measures.R) e comparados a cada mudança no código.
+- **Valor de p da razão de taxas:** é o dobro da menor cauda, coerente com o intervalo. O `poisson.test` do R usa outra definição bilateral, e por isso o p dele pode ser um pouco diferente.
+- **RMP:** usa a aproximação de Byar, e não o intervalo exato. Com 5 óbitos, os limites diferem menos de 1% dos exatos.
+- **Célula zero** na tabela 2×2: a razão fica vazia. Nenhuma correção é somada às contagens.
+- **Caso-controle:** só a odds ratio é calculada.
+- **Excesso de mortalidade:** a comparação é com a média simples dos períodos informados, sem corrigir tendência nem crescimento da população. O escore z usa o desvio-padrão desses períodos.
+- **Amostra complexa** (PNS, PeNSE, PNAD): estes intervalos não consideram peso, estrato e conglomerado, e sairiam estreitos demais.
+
+As equações e as referências originais estão em [Fórmulas e referências](FORMULAS.md).
+
+### 5.7 Regra para cálculo novo
+
+Um cálculo só entra no BRHealth com referência original, suposições e limites escritos, conferência com uma ferramenta independente e intervalo de confiança quando for uma estimativa. Entrada para a qual ele não vale é erro, não um número aproximado. Todo resultado traz a fórmula, os valores de entrada, as referências e a versão do programa.
+
 ## 6. Ontologias
 
 | Tema | Decisão | Referência |

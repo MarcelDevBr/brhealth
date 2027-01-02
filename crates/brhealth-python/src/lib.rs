@@ -16,6 +16,7 @@ pub mod accessors;
 pub mod batch;
 pub mod engine;
 pub mod functions;
+pub mod statistics;
 
 use pyo3::create_exception;
 use pyo3::prelude::*;
@@ -64,6 +65,10 @@ pub use functions::{
     parse_sigtap_code, reconcile_historical_ibge_code, s2_cell_to_coord,
     validate_biological_consistency, validate_ibge_code, variables,
 };
+pub use statistics::{
+    empirical_bayes_rates, epi_week, excess_mortality, formula, formulas, morans_i, proportion_ci,
+    rate_ci, rate_ratio, smr, standardized_rate, two_by_two,
+};
 
 /// Módulo Python do BRHealth.
 #[pymodule]
@@ -106,6 +111,20 @@ fn brhealth(m: &Bound<'_, PyModule>) -> PyResult<()> {
         compute_age_standardized_mortality_rate,
         m
     )?)?;
+
+    // Medidas epidemiológicas e fórmulas
+    m.add_function(wrap_pyfunction!(proportion_ci, m)?)?;
+    m.add_function(wrap_pyfunction!(rate_ci, m)?)?;
+    m.add_function(wrap_pyfunction!(rate_ratio, m)?)?;
+    m.add_function(wrap_pyfunction!(two_by_two, m)?)?;
+    m.add_function(wrap_pyfunction!(standardized_rate, m)?)?;
+    m.add_function(wrap_pyfunction!(smr, m)?)?;
+    m.add_function(wrap_pyfunction!(excess_mortality, m)?)?;
+    m.add_function(wrap_pyfunction!(morans_i, m)?)?;
+    m.add_function(wrap_pyfunction!(empirical_bayes_rates, m)?)?;
+    m.add_function(wrap_pyfunction!(epi_week, m)?)?;
+    m.add_function(wrap_pyfunction!(formula, m)?)?;
+    m.add_function(wrap_pyfunction!(formulas, m)?)?;
 
     // CSAP, Ontologias & Farmácia
     m.add_function(wrap_pyfunction!(classify_cid10, m)?)?;

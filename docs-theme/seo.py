@@ -37,6 +37,10 @@ PAGES = {
         "O que o BRHealth faz em Python, R e no terminal",
         "Lista completa de funções do BRHealth para dados do DATASUS e do IBGE, com o que existe em Python, R, terminal, assistentes de IA e Rust.",
     ),
+    "FORMULAS.md": (
+        "Fórmulas de epidemiologia com referência e LaTeX",
+        "Taxa, prevalência, risco relativo, odds ratio, RMP, APVP e padronização por idade: equação em LaTeX, suposições, quando não usar e referência original.",
+    ),
     "DESENVOLVEDORES.md": (
         "Dados do DATASUS em Rust, C++ e Java",
         "Como usar o BRHealth em sistemas Rust, C++ e Java para ler dados do DATASUS, classificar CSAP e validar municípios do IBGE.",
