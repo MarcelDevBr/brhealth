@@ -21,6 +21,20 @@ BROKEN_MATH = {
     r"\$\$": "o GitHub altera fórmulas entre $$: use um bloco ```math",
     r"\$[^$]*\\_[^$]*\$": "o GitHub não aceita '\\_' em fórmula: escreva o nome do campo entre crases",
 }
+SITE = "https://marceldevbr.github.io/brhealth/"
+REPOSITORY = re.compile(r"https://github\.com/MarcelDevBr/brhealth/(?:blob|tree)/main/")
+
+
+def to_local(target, root):
+    """Traduz endereços do site e do repositório para o arquivo correspondente."""
+    url, mark, anchor = target.partition("#")
+    if url.startswith(SITE):
+        page = url[len(SITE):].strip("/") or "README"
+        if "." not in page:  # arquivos como sitemap.xml são gerados na publicação
+            return f"{root / 'docs' / page}.md{mark}{anchor}"
+    elif REPOSITORY.match(url):
+        return f"{root / REPOSITORY.sub('', url)}{mark}{anchor}"
+    return target
 
 
 def without_code_blocks(text):
@@ -68,7 +82,9 @@ def main():
                 if re.search(pattern, prose):
                     problems.append(f"{name}:{number}: {reason}")
             for link in re.findall(r'\]\(([^)\s]+)[^)]*\)|(?:href|src)="([^"]+)"', prose):
-                target = link[0] or link[1]
+                if re.match(r"(?![a-z]+:)[^#]*\.md(#|$)", link[1]):
+                    problems.append(f"{name}:{number}: link HTML para .md dá 404 no site: use o endereço completo")
+                target = to_local(link[0] or link[1], root)
                 if re.match(r"[a-z]+:", target):
                     continue
                 file, _, anchor = target.partition("#")

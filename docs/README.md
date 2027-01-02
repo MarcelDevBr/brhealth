@@ -11,9 +11,9 @@ or a commercial license agreement directly with the author.
 </p>
 
 <p align="center">
-  <a href="MANUAL.md" class="md-button md-button--primary">Manual do Usuário</a>
-  <a href="INSTALLATION.md" class="md-button">Instalação</a>
-  <a href="FUNCIONALIDADES.md" class="md-button">Funcionalidades</a>
+  <a href="https://marceldevbr.github.io/brhealth/MANUAL/" class="md-button md-button--primary">Manual do Usuário</a>
+  <a href="https://marceldevbr.github.io/brhealth/INSTALLATION/" class="md-button">Instalação</a>
+  <a href="https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/" class="md-button">Funcionalidades</a>
   <a href="https://github.com/MarcelDevBr/brhealth" class="md-button">GitHub</a>
 </p>
 
@@ -23,6 +23,19 @@ import brhealth
 internacoes = brhealth.sih("AC", 2022, month=1).to_pandas()
 print(internacoes[["admission_date", "main_diagnosis_icd10", "is_csap"]].head())
 ```
+
+**Resultado:**
+
+```text
+  admission_date main_diagnosis_icd10  is_csap
+0     2021-12-27                 J189    False
+1     2021-12-26                 T888    False
+2     2022-01-13                 F068    False
+3     2022-01-14                 F203    False
+4     2022-01-16                  F29    False
+```
+
+`is_csap` marca as internações por condições sensíveis à atenção primária. O [README](https://github.com/MarcelDevBr/brhealth#uso-rápido) traz mais exemplos com resultado, inclusive com [assistente de IA](ai/BRHEALTH_MCP_SPEC.md#exemplo-completo-da-pergunta-à-resposta).
 
 ## Por onde começar
 

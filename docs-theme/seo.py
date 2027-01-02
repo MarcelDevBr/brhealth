@@ -7,6 +7,8 @@ Ficam aqui, e não no topo de cada arquivo, para não virarem uma tabela quando
 o Markdown é lido no GitHub.
 """
 
+from pathlib import Path
+
 # página: (título, descrição de até 170 caracteres)
 PAGES = {
     "README.md": (
@@ -99,10 +101,30 @@ NOT_INDEXED = {
 }
 
 
+# Endereço antigo -> página atual. Mantém vivos os links salvos e os do Google.
+MOVED = {
+    "PYTHON_QUICKSTART": "MANUAL.md",
+    "USAGE_GUIDE": "MANUAL.md",
+    "python_guide": "PYTHON_GUIDE.md",
+    "BRHealth_API_Python_Ciencia_de_Dados": "PYTHON_GUIDE.md",
+    "BRHealth_Analise_Tecnica": "historico/BRHealth_Analise_Tecnica.md",
+    "ROADMAP_MELHORIAS": "historico/ROADMAP_MELHORIAS.md",
+    "STATUS_BOARD": "historico/STATUS_BOARD.md",
+    "academic/AGENTIC_FRAMEWORK_PLAYBOOK": "historico/AGENTIC_FRAMEWORK_PLAYBOOK.md",
+    "academic/QA_AUDIT_REPORT": "historico/QA_AUDIT_REPORT.md",
+    "academic/RESEARCH_LOG": "historico/RESEARCH_LOG.md",
+    "ai/AGENTES_INDEPENDENTES": "historico/AGENTES_INDEPENDENTES.md",
+    "ai/ANTIGRAVITY_DEV_PLAYBOOK": "historico/ANTIGRAVITY_DEV_PLAYBOOK.md",
+    "architecture/backlog_pendencias_implementacao": "historico/backlog_pendencias_implementacao.md",
+    "architecture/ideia": "historico/ideia.md",
+    "logs/AGENT_ACTIVITY_LOG": "historico/AGENT_ACTIVITY_LOG.md",
+}
+
+
 def on_files(files, config):
     """Falha se uma página listada aqui foi renomeada ou apagada."""
     existing = {file.src_uri for file in files}
-    missing = (PAGES.keys() | NOT_INDEXED) - existing
+    missing = (PAGES.keys() | NOT_INDEXED | set(MOVED.values())) - existing
     if missing:
         raise ValueError(f"docs-theme/seo.py cita páginas que não existem: {sorted(missing)}")
     return files
@@ -117,3 +139,19 @@ def on_page_context(context, page, config, nav):
     if source in NOT_INDEXED:
         page.meta["robots"] = "noindex"
     return context
+
+
+def on_post_build(config):
+    """Cria uma página de redirecionamento em cada endereço antigo."""
+    for old, page in MOVED.items():
+        url = f"{config['site_url']}{page.removesuffix('.md')}/"
+        target = Path(config["site_dir"]) / old / "index.html"
+        if target.exists():  # sistemas que não diferenciam maiúsculas
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            f'<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Página movida</title>'
+            f'<link rel="canonical" href="{url}"><meta http-equiv="refresh" content="0; url={url}">'
+            f'<p>Esta página mudou para <a href="{url}">{url}</a>.</p></html>',
+            encoding="utf-8",
+        )

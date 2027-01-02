@@ -15,6 +15,67 @@ O MCP (*Model Context Protocol*) permite que um assistente de IA chame funções
 >
 > As outras classificam códigos e fazem contas **com os números que o assistente informar**. O recibo mostra a diferença: `"inputs_verified"` é `true` na consulta e `false` nas demais.
 
+## Exemplo completo: da pergunta à resposta
+
+Conversa real no Claude Code, com o modelo Claude Sonnet, em 02/01/2027.
+
+**1. Você pergunta**
+
+> Quantas internações por asma houve em Campinas em 2024, e quanto custaram?
+
+**2. O assistente escolhe a função e os filtros**
+
+```json
+{ "dataset": "admissions", "year": 2024, "municipality": "Campinas", "uf": "SP", "cid10": "J45-J46", "group_by": "cause" }
+```
+
+**3. O BRHealth baixa 12 arquivos do DATASUS, conta e devolve os totais** (trecho)
+
+```json
+{
+  "status": "OK",
+  "plain_explanation": "Internações: Campinas/SP (3509502), 2024: 533. Só internações pagas pelo SUS, em hospitais de SP. ...",
+  "result": {
+    "files": [
+      {
+        "uri": "ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDSP2401.dbc",
+        "sha256": "9d0d841b8d0c6fa4600a06a2da9f861e0ac0e8681a4f772378a8f25f929e4847"
+      }
+    ]
+  },
+  "verification_receipt": { "inputs_verified": true }
+}
+```
+
+**4. O assistente responde**
+
+> Em 2024, o SUS pagou **533 internações por asma** (CID-10 J45 e J46) de moradores de Campinas, ao custo de **R$ 646.590,07**.
+>
+> | Campinas/SP (3509502) — 2024 | Internações | CSAP | Óbitos | Dias | Valor pago |
+> | :--- | ---: | ---: | ---: | ---: | ---: |
+> | J45 | 526 | 526 | 1 | 2.064 | R$ 641.437,63 |
+> | J46 | 7 | 7 | 1 | 26 | R$ 5.152,44 |
+> | Total | 533 | 533 | 2 | 2.090 | R$ 646.590,07 |
+
+**5. Você confere.** Os números são iguais aos do [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def). O `uri` e o `sha256` identificam os arquivos usados.
+
+> [!TIP]
+> **O que é do BRHealth e o que é da IA**
+>
+> Os números e a tabela vêm do BRHealth. O texto em volta é do assistente. Quando agrupa por causa, o BRHealth devolve o código (`B34`), e é a IA que escreve o nome da doença: confira os nomes antes de publicar.
+
+### O que perguntar
+
+| Pergunta | Funciona? |
+|---|---|
+| *Quantas internações por asma houve em Campinas em 2024?* | Sim |
+| *Quais foram as 5 principais causas de morte em Rio Branco em 2022?* | Sim. Códigos mal definidos, como R99, também aparecem na contagem |
+| *Quantos partos cesáreos houve no Acre em 2022?* | Sim |
+| *J45.9 é condição sensível à atenção primária?* | Sim |
+| *Quantas mulheres foram internadas por asma?* | Não: as internações ainda não têm sexo nem idade |
+| *Quantos casos de dengue houve em 2024?* | Não pela IA. Use Python, R ou o terminal |
+| *Qual o total do Brasil?* | Não em uma só pergunta: é uma UF por consulta |
+
 ## 1. Como iniciar
 
 | Modo | Comando | Para quem |
@@ -22,7 +83,18 @@ O MCP (*Model Context Protocol*) permite que um assistente de IA chame funções
 | Local | `brhealth mcp --stdio` | Claude Desktop, Antigravity e outros programas no seu computador |
 | HTTP | `brhealth mcp --http 127.0.0.1:8080` | BRHealth Studio no navegador ou um servidor seu |
 
-Configuração de um cliente local:
+Primeiro, [instale o comando `brhealth`](../INSTALLATION.md). Depois, escolha o seu programa.
+
+**Claude Code:**
+
+```bash
+claude mcp add brhealth -- brhealth mcp --stdio
+claude mcp list
+```
+
+O segundo comando confirma se a ligação funcionou.
+
+**Claude Desktop e outros programas:** acrescente isto ao arquivo de configuração MCP do programa e reinicie-o. Se ele não achar o `brhealth`, troque `"brhealth"` em `command` pelo caminho completo, que `which brhealth` mostra (no Windows, `where brhealth`).
 
 ```json
 {
