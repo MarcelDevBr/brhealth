@@ -168,6 +168,7 @@ pub(super) fn tool_check_data_quality(
             locale,
             explain_mode,
             source_attribution: "brhealth_core::domain::analytics::guardrails",
+            inputs_verified: false,
             result,
             verified_markdown_table: md,
             plain_explanation,

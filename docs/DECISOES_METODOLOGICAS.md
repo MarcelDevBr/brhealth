@@ -173,6 +173,7 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 | :--- | :--- | :--- | :--- |
 | SIA, mês em duas partes | São Paulo, 12/2011 | 4.555.085 linhas; 80.931.940 apresentadas; 79.395.731 aprovadas; R$ 369.030.406,71 | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qauf.def) |
 | SIH | Moradores de Campinas, 2024 | 60.552 AIH; 60.452 sem as 100 de tipo 5 | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def): 60.550 AIH aprovadas e 60.450 internações. Veja 9.2 |
+| Consulta do MCP | Moradores de Campinas, 2024 | 533 internações por asma (J45-J46), R$ 646.590,07 e 2 óbitos; 11.465 nascidos vivos; 8.972 óbitos, 4.351 de mulheres | **Igual** ao TabNet ([SIH](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def), [SINASC](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sinasc/cnv/nvsp.def), [SIM](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sim/cnv/obt10sp.def)) |
 | CSAP, classificação | 28.600 códigos, de A00 a Z99.9, com e sem subcategoria | 19 grupos | **Igual** ao [csapAIH 0.0.5.1](https://github.com/fulvionedel/csapAIH), código a código |
 | CSAP, contagem | Moradores de Campinas internados em 2024 | 60.039 internações, 9.200 por CSAP | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp): 60.039 e 9.190. Veja 9.2 |
 | MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |
@@ -186,6 +187,7 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 ### 9.2 Diferenças conhecidas
 
 - **Campinas, 2 AIH a mais.** São duas internações por insuficiência renal do hospital CNES 2081490, nas competências 08 e 10/2024. Estão completas e sem repetição no arquivo do DATASUS, mas não aparecem no TabNet. O motivo não foi identificado.
+- **Campinas, consulta só em SP.** Os arquivos do SIH são por UF do hospital. Só com os de São Paulo são 60.242 internações; as outras 210 foram em outros estados. A consulta do MCP lê uma UF e avisa isso.
 - **CSAP, 10 a mais que o sih-br-mcp.** São registros com código de 3 caracteres (`A15`, `A16`, `E10` e `E14`). Todas as subcategorias dessas categorias estão na Portaria, e por isso o BRHealth e o csapAIH os contam. Os outros 17 grupos são iguais.
 - **Universo da CSAP.** O BRHealth calcula a proporção sobre todas as AIH lidas. O csapAIH, por padrão, exclui partos, procedimentos obstétricos e longa permanência, o que aumenta a proporção. Ao comparar estudos, confira qual universo foi usado.
 - **WorldPop acima da ONU.** A soma é 4,1% maior que os 208,7 milhões estimados pela [ONU para 2020](https://population.un.org/wpp/). O arquivo usado é o **não ajustado** aos totais da ONU. Para taxas, prefira a população do IBGE.

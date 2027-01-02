@@ -28,4 +28,4 @@ pub use receipt::{ReceiptRecord, ReceiptStore, compute_sha256_hex, render_receip
 pub use server::{
     McpServerError, McpServerState, build_router, handle_jsonrpc_request, run_http, run_stdio,
 };
-pub use tools::{ExplainMode, ToolExecutionContext, dispatch_tool, tool_definitions};
+pub use tools::{DataAccess, ExplainMode, ToolExecutionContext, dispatch_tool, tool_definitions};

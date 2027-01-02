@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::protocol::ToolDefinition;
 
-/// Retorna as definições JSON Schema das 5 ferramentas determinísticas do `brhealth-mcp`.
+/// Retorna as definições JSON Schema das ferramentas do `brhealth-mcp`.
 #[must_use]
 pub fn tool_definitions() -> Vec<ToolDefinition> {
     let lang_prop = json!({
@@ -209,6 +209,40 @@ pub fn tool_definitions() -> Vec<ToolDefinition> {
                     "explain_mode": explain_prop
                 },
                 "required": ["total_rows"],
+                "additionalProperties": false
+            }),
+        },
+        ToolDefinition {
+            name: "query_health_data".to_string(),
+            description: "Counts hospital admissions (SIH), deaths (SIM) or live births (SINASC) from the official DATASUS files and returns only totals, with the SHA-256 of each file. Use it for any question like 'how many admissions/deaths/births in a place and year'. One UF and one year per call. The first query of a UF/year downloads the files and can take minutes; the next ones use the local cache. SIH has no sex or age filter here.".to_string(),
+            input_schema: json!({
+                "type": "object",
+                "properties": {
+                    "dataset": {
+                        "type": "string",
+                        "enum": ["admissions", "deaths", "births"],
+                        "description": "admissions = SIH (paid by SUS), deaths = SIM, births = SINASC."
+                    },
+                    "year": { "type": "integer", "minimum": 1996, "description": "Year of the files. For admissions, the year the bill was processed." },
+                    "month": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Admissions only: a single processing month. Omit for the whole year." },
+                    "uf": { "type": "string", "description": "State abbreviation (e.g. 'SP'). Optional when 'municipality' is given." },
+                    "municipality": { "type": "string", "description": "Municipality of residence: name ('Campinas') or IBGE code ('3509502'). Prefer the name unless the user gave the code; it is checked against the official IBGE list." },
+                    "cid10": { "type": "string", "description": "ICD-10 codes or ranges separated by commas: 'J45', 'J45-J46', 'I10,I11'. A 3-character code includes its subdivisions. Main diagnosis (admissions) or underlying cause (deaths)." },
+                    "csap_only": { "type": "boolean", "description": "Admissions only: count only ambulatory care sensitive conditions (CSAP)." },
+                    "sex": { "type": "string", "enum": ["M", "F"], "description": "Deaths and births only." },
+                    "age_min": { "type": "integer", "minimum": 0, "description": "Deaths: age at death. Births: age of the mother. Inclusive." },
+                    "age_max": { "type": "integer", "minimum": 0, "description": "Deaths: age at death. Births: age of the mother. Inclusive." },
+                    "maternal_only": { "type": "boolean", "description": "Deaths only: count only maternal deaths." },
+                    "group_by": {
+                        "type": "string",
+                        "enum": ["month", "municipality", "cause", "chapter", "csap_group", "sex", "age_band", "race", "delivery_type"],
+                        "description": "Split the total. csap_group: admissions. sex, age_band, race: deaths and births. delivery_type: births. 'month' is the month of the event; for admissions it can fall before the processing year."
+                    },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Largest groups to show (default 20); the rest are added up in one row." },
+                    "lang": lang_prop,
+                    "explain_mode": explain_prop
+                },
+                "required": ["dataset", "year"],
                 "additionalProperties": false
             }),
         },

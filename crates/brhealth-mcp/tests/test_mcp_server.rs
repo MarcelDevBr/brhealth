@@ -6,7 +6,7 @@
 //!
 //! Cobre:
 //! - Ciclo de vida MCP (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`)
-//! - Todas as 5 ferramentas em `pt`, `en` e `es` + modo `didactic`
+//! - As ferramentas de cálculo em `pt`, `en` e `es` + modo `didactic`
 //! - Política *Fail-Closed* (`DATA_UNAVAILABLE`) para ano futuro, indicador inválido e parâmetros ausentes
 //! - Supressão por $k$-anonimato LGPD ($1 \le N < 5$) em modo remoto (`remote_mode = true`)
 //! - Roteador HTTP `axum` real (`GET /`, `POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`)
@@ -20,7 +20,7 @@ use brhealth_mcp::{
     handle_jsonrpc_request,
 };
 
-fn call_tool(state: &McpServerState, name: &str, arguments: Value) -> Value {
+async fn call_tool(state: &McpServerState, name: &str, arguments: Value) -> Value {
     let req = JsonRpcRequest {
         jsonrpc: "2.0".to_string(),
         id: Some(json!(1)),
@@ -30,7 +30,9 @@ fn call_tool(state: &McpServerState, name: &str, arguments: Value) -> Value {
             "arguments": arguments
         })),
     };
-    let resp = handle_jsonrpc_request(state, req).expect("tools/call must return a response");
+    let resp = handle_jsonrpc_request(state, req)
+        .await
+        .expect("tools/call must return a response");
     assert!(
         resp.error.is_none(),
         "unexpected JSON-RPC error: {:?}",
@@ -43,8 +45,8 @@ fn call_tool(state: &McpServerState, name: &str, arguments: Value) -> Value {
         .expect("structuredContent must be present")
 }
 
-#[test]
-fn test_mcp_lifecycle_initialize_ping_and_notifications() {
+#[tokio::test]
+async fn test_mcp_lifecycle_initialize_ping_and_notifications() {
     let state = McpServerState::new(false);
 
     // 1. initialize
@@ -54,7 +56,9 @@ fn test_mcp_lifecycle_initialize_ping_and_notifications() {
         method: "initialize".to_string(),
         params: Some(json!({ "protocolVersion": MCP_PROTOCOL_VERSION })),
     };
-    let init_resp = handle_jsonrpc_request(&state, init_req).expect("initialize response");
+    let init_resp = handle_jsonrpc_request(&state, init_req)
+        .await
+        .expect("initialize response");
     let init_res = init_resp.result.expect("initialize result");
     assert_eq!(init_res["protocolVersion"], MCP_PROTOCOL_VERSION);
     assert_eq!(init_res["serverInfo"]["name"], "brhealth-mcp");
@@ -66,7 +70,7 @@ fn test_mcp_lifecycle_initialize_ping_and_notifications() {
         method: "notifications/initialized".to_string(),
         params: None,
     };
-    assert!(handle_jsonrpc_request(&state, notif_req).is_none());
+    assert!(handle_jsonrpc_request(&state, notif_req).await.is_none());
 
     // 3. ping
     let ping_req = JsonRpcRequest {
@@ -75,12 +79,14 @@ fn test_mcp_lifecycle_initialize_ping_and_notifications() {
         method: "ping".to_string(),
         params: None,
     };
-    let ping_resp = handle_jsonrpc_request(&state, ping_req).expect("ping response");
+    let ping_resp = handle_jsonrpc_request(&state, ping_req)
+        .await
+        .expect("ping response");
     assert_eq!(ping_resp.result, Some(json!({})));
 }
 
-#[test]
-fn test_tools_list_valid_json_schemas() {
+#[tokio::test]
+async fn test_tools_list_valid_json_schemas() {
     let state = McpServerState::new(false);
     let req = JsonRpcRequest {
         jsonrpc: "2.0".to_string(),
@@ -88,13 +94,15 @@ fn test_tools_list_valid_json_schemas() {
         method: "tools/list".to_string(),
         params: None,
     };
-    let resp = handle_jsonrpc_request(&state, req).expect("tools/list response");
+    let resp = handle_jsonrpc_request(&state, req)
+        .await
+        .expect("tools/list response");
     let tools = resp.result.expect("result")["tools"]
         .as_array()
         .expect("tools array")
         .clone();
 
-    assert_eq!(tools.len(), 5);
+    assert_eq!(tools.len(), 6);
 
     let expected_names = [
         "list_sources",
@@ -116,8 +124,8 @@ fn test_tools_list_valid_json_schemas() {
     }
 }
 
-#[test]
-fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
+#[tokio::test]
+async fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
     let state = McpServerState::new(false);
 
     for lang in ["pt", "en", "es"] {
@@ -126,7 +134,8 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
             &state,
             "list_sources",
             json!({ "lang": lang, "explain_mode": "didactic" }),
-        );
+        )
+        .await;
         assert_eq!(src["status"], "OK");
         assert!(src["result"]["total_sources"].as_u64().unwrap_or(0) > 0);
         assert!(
@@ -157,7 +166,8 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "coren": "COREN-SP 654321-ENF",
                 "lang": lang
             }),
-        );
+        )
+        .await;
         assert_eq!(mun["status"], "OK");
         assert_eq!(mun["result"]["ibge"]["reconciled_7_digits"], "1702109");
         assert_eq!(mun["result"]["health_identifiers"]["cns"]["valid"], true);
@@ -179,7 +189,8 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "age_years": 32,
                 "lang": lang
             }),
-        );
+        )
+        .await;
         assert_eq!(csap["status"], "OK");
         assert_eq!(csap["result"]["is_csap"], true);
         assert_eq!(csap["result"]["csap_group_id"], 7);
@@ -200,7 +211,8 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "lang": lang,
                 "explain_mode": "didactic"
             }),
-        );
+        )
+        .await;
         assert_eq!(apvp["status"], "OK");
         assert_eq!(apvp["result"]["total_apvp"], 180);
         assert_eq!(apvp["result"]["premature_deaths"], 6);
@@ -219,7 +231,7 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "local_pop_by_age": [5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000, 5000],
                 "lang": lang
             }),
-        );
+        ).await;
         assert_eq!(std_mort["status"], "OK");
         assert!(
             std_mort["result"]["who_standardized_rate_per_100k"]
@@ -240,7 +252,8 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "attributable_fraction": 0.5,
                 "lang": lang
             }),
-        );
+        )
+        .await;
         assert_eq!(roi["status"], "OK");
         assert!((roi["result"]["roi_ratio"].as_f64().unwrap_or(0.0) - 1.5).abs() < 1e-9);
 
@@ -258,14 +271,15 @@ fn test_all_tools_trilingual_pt_en_es_and_didactic_mode() {
                 "null_rates": { "RACACOR": 0.25 },
                 "lang": lang
             }),
-        );
+        )
+        .await;
         assert_eq!(dq["status"], "OK");
         assert!(dq["guardrails"].as_array().is_some_and(|a| a.len() >= 5));
     }
 }
 
-#[test]
-fn test_fail_closed_data_unavailable_policy() {
+#[tokio::test]
+async fn test_fail_closed_data_unavailable_policy() {
     let state = McpServerState::new(false);
 
     // Future year (> 2026) must fail closed
@@ -278,7 +292,8 @@ fn test_fail_closed_data_unavailable_policy() {
             "ages": [30, 40],
             "lang": "pt"
         }),
-    );
+    )
+    .await;
     assert_eq!(future_year["status"], "DATA_UNAVAILABLE");
     assert!(
         future_year["instruction_for_assistant"]
@@ -295,7 +310,8 @@ fn test_fail_closed_data_unavailable_policy() {
             "indicator": "made_up_metric",
             "lang": "en"
         }),
-    );
+    )
+    .await;
     assert_eq!(invalid_ind["status"], "DATA_UNAVAILABLE");
     assert!(
         invalid_ind["instruction_for_assistant"]
@@ -312,7 +328,8 @@ fn test_fail_closed_data_unavailable_policy() {
             "indicator": "apvp",
             "lang": "es"
         }),
-    );
+    )
+    .await;
     assert_eq!(missing_ages["status"], "DATA_UNAVAILABLE");
     assert!(
         missing_ages["instruction_for_assistant"]
@@ -322,8 +339,8 @@ fn test_fail_closed_data_unavailable_policy() {
     );
 }
 
-#[test]
-fn test_k_anonymity_suppression_in_remote_mode() {
+#[tokio::test]
+async fn test_k_anonymity_suppression_in_remote_mode() {
     let remote_state = McpServerState::new(true);
     let local_state = McpServerState::new(false);
 
@@ -340,7 +357,8 @@ fn test_k_anonymity_suppression_in_remote_mode() {
         &remote_state,
         "compute_epidemiological_report",
         args.clone(),
-    );
+    )
+    .await;
     assert_eq!(remote_res["status"], "OK");
     assert_eq!(remote_res["result"]["k_anonymity_suppressed"], true);
     assert_eq!(
@@ -368,7 +386,7 @@ fn test_k_anonymity_suppression_in_remote_mode() {
     assert!(!table.contains("Mean Years Lost"), "{table}");
 
     // Local stdio mode preserves exact counts
-    let local_res = call_tool(&local_state, "compute_epidemiological_report", args);
+    let local_res = call_tool(&local_state, "compute_epidemiological_report", args).await;
     assert_eq!(local_res["status"], "OK");
     assert_eq!(local_res["result"]["k_anonymity_suppressed"], false);
     assert_eq!(local_res["result"]["premature_deaths"], 3);

@@ -25,12 +25,14 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **ROI:** a fração atribuível é obrigatória na linha de comando (`--attributable-fraction`) e no MCP. Antes, sem aviso, valia 50%.
 - **Fontes declarativas (YAML):** conteúdo que não é Arrow IPC, coluna ausente, tipo diferente ou marcador sem valor no endereço geram erro. Antes resultavam em tabela vazia.
 - **Python:** saem `__dlpack__` e `__dlpack_device__`, que sempre falhavam. Para o PyTorch, use `to_polars().select(...).to_torch()`.
-- **MCP (Rust):** sai a constante `MAX_SUPPORTED_YEAR`.
+- **MCP (Rust):** sai a constante `MAX_SUPPORTED_YEAR`; `dispatch_tool` e `handle_jsonrpc_request` são assíncronas; `McpServerState` e `ToolExecutionContext` têm o campo `data`.
 - **CID-9 → CID-10:** 571, E810, E950, E960 e E965 devolvem nulo, porque se dividem em várias categorias.
 - **IHME:** `age_group_id` passa de 8 para 16 bits.
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **MCP:** `query_health_data` conta internações, óbitos e nascidos vivos direto dos arquivos do DATASUS e devolve só totais, com o SHA-256 de cada arquivo.
+- **Rust:** `domain::analytics::aggregate` (contagens) e `domain::transforms::municipalities` (nomes oficiais do IBGE).
 - `brhealth status` e `scripts/check_sources.py`, que baixam e leem uma amostra real de cada fonte.
 - Leitura real de SINAN, SI-PNI, SISAB, SISCAN, SISVAN, BPS, Censo, PNAD, PeNSE, POF, MUNIC, CadÚnico, INMET, BDQueimadas, PRODES, SISAGUA, ERA5, WorldPop, PLISA e OpenAQ. O IHME lê o arquivo exportado pelo usuário.
 - `scripts/check_docs.py`, que executa os exemplos em Python da documentação.

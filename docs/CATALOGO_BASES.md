@@ -150,7 +150,7 @@ brhealth mcp --http 127.0.0.1:8080
 
 ### 4.2 Com um assistente de IA (MCP)
 
-O servidor MCP calcula em Rust com os números informados na conversa; ele **não consulta as bases**. Detalhes e limites: [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md).
+O servidor MCP consulta três destas bases, SIH, SIM e SINASC, e devolve só totais. As demais funções calculam com os números informados na conversa. Detalhes e limites: [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md).
 
 | Cenário | Prompt em Linguagem Natural | Ferramenta MCP Acionada |
 | :--- | :--- | :--- |

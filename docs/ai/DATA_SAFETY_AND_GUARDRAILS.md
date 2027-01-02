@@ -55,7 +55,7 @@ O [servidor MCP](BRHEALTH_MCP_SPEC.md) reduz o risco de número inventado, mas n
 
 Dois riscos continuam:
 
-- **Números de entrada errados.** O servidor não busca os dados: se o assistente informar um total inventado, a conta sairá certa sobre um número falso. O recibo diz isso em `"inputs_verified": false`.
+- **Números de entrada errados.** Só `query_health_data` lê os dados da fonte. Nas outras funções, se o assistente informar um total inventado, a conta sairá certa sobre um número falso. O recibo diz isso em `"inputs_verified": false`.
 - **Resposta alterada no texto.** O modelo pode copiar errado ou ignorar a recusa.
 
 Por isso, **antes de publicar**, confira o recibo e extraia os totais de entrada com o BRHealth ou o TabNet.

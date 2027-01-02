@@ -27,7 +27,7 @@
 | 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
 | 📐 **[Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md)** | Pesquisadores | Regra de cálculo, referência oficial e conferência de cada indicador, e o que falta conferir. |
 | 📚 **[Catálogo das 27 Bases](docs/CATALOGO_BASES.md)** | **Todos** | Origem, anos disponíveis e limites de cada fonte. |
-| 🤖 **[Servidor MCP](docs/ai/BRHEALTH_MCP_SPEC.md)** | Quem usa assistentes de IA | As cinco funções de cálculo, como ligar a um assistente e os limites. |
+| 🤖 **[Servidor MCP](docs/ai/BRHEALTH_MCP_SPEC.md)** | Quem usa assistentes de IA | Consulta de internações, óbitos e nascimentos, cálculos, como ligar a um assistente e os limites. |
 
 ---
 

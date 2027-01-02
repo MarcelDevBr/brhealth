@@ -588,6 +588,7 @@ dependencies = [
 name = "brhealth-mcp"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "brhealth-core",
  "chrono",
@@ -595,6 +596,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "tokio",
  "uuid",

@@ -123,6 +123,7 @@ pub(super) fn tool_list_sources(
             locale,
             explain_mode,
             source_attribution: "brhealth_core::SourceRegistry::standard()",
+            inputs_verified: false,
             result: json!({ "total_sources": count, "category_filter": category_filter, "sources": items }),
             verified_markdown_table: md,
             plain_explanation,
