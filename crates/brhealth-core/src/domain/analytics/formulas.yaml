@@ -127,6 +127,15 @@
   references: ['Breslow NE, Day NE. Statistical Methods in Cancer Research, vol. II. IARC Scientific Publications 82. Lyon: IARC; 1987.']
   verified_with: R, função ageadjust.indirect do pacote epitools
 
+- id: sus_beds_rate
+  name: Leitos de internação do SUS por mil habitantes
+  latex: 'L_m = \frac{\frac{1}{12} \sum_{t=1}^{12} l_{m,t}}{\text{população}_m} \times 1.000'
+  terms: {l: leitos de internação do SUS no município m, t: mês do CNES}
+  assumptions: [O cadastro do CNES está atualizado, População estimada sem erro]
+  avoid_when: Tratar o valor como acesso da população local. O leito é contado no município do hospital, que também atende moradores de outros lugares. Não há padrão oficial de quantidade ideal.
+  references: ['RIPSA. Indicadores básicos para a saúde no Brasil, 2. ed. Brasília: OPAS; 2008. Ficha E.3. http://tabnet.datasus.gov.br/tabdata/LivroIDB/2edrev/e03.pdf', 'DATASUS. CNES, Recursos Físicos, Notas Técnicas. http://tabnet.datasus.gov.br/cgi/cnes/NT_RecursosF%C3%ADsicos.htm']
+  verified_with: TabNet (CNES), nos 295 municípios de Santa Catarina em 2023
+
 - id: roi
   name: Retorno do investimento em atenção primária
   latex: '\text{ROI} = \frac{\alpha C - I}{I}'

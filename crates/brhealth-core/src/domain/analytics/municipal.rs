@@ -2,7 +2,7 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Tabela por município e ano: população, internações, CSAP e cobertura da atenção primária.
+//! Tabela por município e ano: população, internações, CSAP, atenção primária, leitos e renda.
 //!
 //! A taxa bruta de CSAP é por 10.000 habitantes. Para comparar cada município com o conjunto da
 //! UF sem o efeito de ter mais idosos ou mais mulheres, a tabela traz a razão padronizada pelo
@@ -13,8 +13,15 @@
 //!
 //! $n$ é a população, $o$ as internações por CSAP e $k$ percorre os municípios da UF.
 //!
-//! Referência: Breslow NE, Day NE. *Statistical Methods in Cancer Research, vol. II*. IARC
-//! Scientific Publications 82. Lyon: IARC; 1987.
+//! Os leitos do SUS por 1.000 habitantes usam a média dos 12 meses $t$, como no indicador E.3:
+//!
+//! $$L_m = \frac{\frac{1}{12} \sum_{t=1}^{12} l_{m,t}}{\sum_{s,i} n_{m,s,i}} \times 1.000$$
+//!
+//! Referências:
+//! - Breslow NE, Day NE. *Statistical Methods in Cancer Research, vol. II*. IARC Scientific
+//!   Publications 82. Lyon: IARC; 1987.
+//! - RIPSA. *Indicadores básicos para a saúde no Brasil: conceitos e aplicações*. 2. ed. Brasília:
+//!   OPAS; 2008. Ficha E.3, <http://tabnet.datasus.gov.br/tabdata/LivroIDB/2edrev/e03.pdf>.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -36,6 +43,13 @@ use crate::domain::transforms::municipalities::municipality_by_code;
 
 /// Base da taxa de CSAP, em habitantes.
 pub const CSAP_RATE_BASE: f64 = 10_000.0;
+
+/// Base da razão de leitos, em habitantes.
+pub const BEDS_RATE_BASE: f64 = 1_000.0;
+
+/// Arquivos antigos do CNES (como os de 2006) separam o Distrito Federal em regiões administrativas.
+/// Para o IBGE, ele é um município só.
+const FEDERAL_DISTRICT: (&str, &str) = ("53", "5300108");
 
 const AGE_BANDS: usize = 18;
 const STRATA: usize = AGE_BANDS * 2;
@@ -82,6 +96,10 @@ struct City {
     counts: AggregateCounts,
     esf: Mean,
     aps: Mean,
+    /// Soma dos meses: internação, internação SUS, UTI e UTI SUS.
+    beds: [u64; 4],
+    /// Renda média e mediana.
+    income: [Option<f64>; 2],
 }
 
 impl City {
@@ -92,6 +110,8 @@ impl City {
             counts: AggregateCounts::default(),
             esf: Mean::default(),
             aps: Mean::default(),
+            beds: [0; 4],
+            income: [None; 2],
         }
     }
 }
@@ -105,6 +125,8 @@ pub struct MunicipalExclusions {
     pub unknown_municipality: u64,
     /// Internações por CSAP sem sexo ou idade: contam na taxa bruta, mas não na razão.
     pub csap_without_sex_or_age: u64,
+    /// Leitos, somados mês a mês, sem município ou de município fora da tabela de população.
+    pub beds_without_municipality: u64,
 }
 
 /// Soma os microdados por município, um lote de cada vez, sem guardar os registros.
@@ -113,6 +135,8 @@ pub struct MunicipalTableBuilder {
     year: u16,
     cities: BTreeMap<String, City>,
     exclusions: MunicipalExclusions,
+    bed_months: u8,
+    income_year: Option<u16>,
 }
 
 impl MunicipalTableBuilder {
@@ -152,6 +176,8 @@ impl MunicipalTableBuilder {
             year,
             cities,
             exclusions: MunicipalExclusions::default(),
+            bed_months: 0,
+            income_year: None,
         })
     }
 
@@ -229,6 +255,74 @@ impl MunicipalTableBuilder {
         Ok(())
     }
 
+    /// Soma os leitos de um mês do CNES, pelo município do hospital.
+    ///
+    /// # Erros
+    ///
+    /// [`PortError::ValidationError`] se o mês não tiver a tabela de leitos.
+    pub fn add_beds(&mut self, month: &[RecordBatch]) -> Result<(), PortError> {
+        for batch in month {
+            let codes: &StringArray = column(batch, "jurisdiction_code")?;
+            let [all, sus, icu_sus, icu_other]: [&UInt16Array; 4] = [
+                column(batch, "total_inpatient_beds")?,
+                column(batch, "total_inpatient_beds_sus")?,
+                column(batch, "total_icu_beds_sus")?,
+                column(batch, "total_icu_beds_non_sus")?,
+            ];
+            for row in 0..batch.num_rows() {
+                if [all, sus, icu_sus, icu_other]
+                    .iter()
+                    .any(|c| c.is_null(row))
+                {
+                    return Err(PortError::ValidationError(
+                        "CNES: estabelecimento sem a quantidade de leitos".into(),
+                    ));
+                }
+                let [all, sus, icu_sus, icu_other] =
+                    [all, sus, icu_sus, icu_other].map(|c| u64::from(c.value(row)));
+                let code = codes.is_valid(row).then(|| codes.value(row));
+                let code = match code {
+                    Some(code) if code.starts_with(FEDERAL_DISTRICT.0) => Some(FEDERAL_DISTRICT.1),
+                    other => other,
+                };
+                match code.and_then(|code| self.cities.get_mut(code)) {
+                    Some(city) => {
+                        for (sum, beds) in
+                            city.beds
+                                .iter_mut()
+                                .zip([all, sus, icu_sus + icu_other, icu_sus])
+                        {
+                            *sum += beds;
+                        }
+                    }
+                    None => self.exclusions.beds_without_municipality += all + icu_sus + icu_other,
+                }
+            }
+        }
+        self.bed_months += 1;
+        Ok(())
+    }
+
+    /// Junta a renda domiciliar per capita do Censo.
+    ///
+    /// # Erros
+    ///
+    /// [`PortError::TransformationError`] se faltar uma coluna.
+    pub fn add_income(&mut self, year: u16, batches: &[RecordBatch]) -> Result<(), PortError> {
+        for batch in batches {
+            let codes: &StringArray = column(batch, "municipality_code")?;
+            let mean: &Float64Array = column(batch, "mean_income_per_capita_brl")?;
+            let median: &Float64Array = column(batch, "median_income_per_capita_brl")?;
+            for row in 0..batch.num_rows() {
+                if let Some(city) = self.cities.get_mut(codes.value(row)) {
+                    city.income = [mean, median].map(|c| c.is_valid(row).then(|| c.value(row)));
+                }
+            }
+        }
+        self.income_year = Some(year);
+        Ok(())
+    }
+
     /// Internações por CSAP por habitante, em cada sexo e faixa de idade, no conjunto da UF.
     fn reference_rates(&self) -> [f64; STRATA] {
         std::array::from_fn(|i| {
@@ -286,6 +380,12 @@ impl MunicipalTableBuilder {
             ))
         };
         let real = |values: Vec<Option<f64>>| -> ArrayRef { Arc::new(Float64Array::from(values)) };
+        // Sem nenhum mês do CNES, a quantidade é desconhecida, e não zero
+        let months = (self.bed_months > 0).then_some(f64::from(self.bed_months));
+        let beds = |city: &City, kind: usize| months.map(|months| city.beds[kind] as f64 / months);
+        let bed_column =
+            |kind: usize| real(cities.iter().map(|(_, city)| beds(city, kind)).collect());
+        let income = |slot: usize| real(cities.iter().map(|(_, c)| c.income[slot]).collect());
         let columns: Vec<ArrayRef> = vec![
             Arc::new(StringArray::from_iter_values(
                 cities.iter().map(|(code, _)| code.as_str()),
@@ -321,6 +421,25 @@ impl MunicipalTableBuilder {
             Arc::new(UInt8Array::from_iter_values(
                 cities.iter().map(|(_, c)| c.esf.count.max(c.aps.count)),
             )),
+            bed_column(0),
+            bed_column(1),
+            bed_column(2),
+            bed_column(3),
+            real(
+                cities
+                    .iter()
+                    .map(|(_, city)| {
+                        let people: u64 = city.population.iter().sum();
+                        beds(city, 1).map(|beds| beds / people as f64 * BEDS_RATE_BASE)
+                    })
+                    .collect(),
+            ),
+            income(0),
+            income(1),
+            Arc::new(UInt16Array::from_iter(cities.iter().map(|(_, c)| {
+                self.income_year
+                    .filter(|_| c.income.iter().any(Option::is_some))
+            }))),
         ];
         let batch = RecordBatch::try_new(CanonicalSchemas::municipal_table_schema(), columns)
             .map_err(|e| PortError::TransformationError(e.to_string()))?;
@@ -379,6 +498,67 @@ mod tests {
         assert!(ratio.is_null(0) && coverage.is_null(0));
     }
 
+    fn beds(rows: &[(Option<&str>, [Option<u16>; 4])]) -> RecordBatch {
+        let bed = |kind: usize| -> ArrayRef {
+            Arc::new(UInt16Array::from_iter(rows.iter().map(|r| r.1[kind])))
+        };
+        let codes: ArrayRef = Arc::new(StringArray::from_iter(rows.iter().map(|r| r.0)));
+        RecordBatch::try_from_iter_with_nullable([
+            ("jurisdiction_code", codes, true),
+            ("total_inpatient_beds", bed(0), true),
+            ("total_inpatient_beds_sus", bed(1), true),
+            ("total_icu_beds_sus", bed(2), true),
+            ("total_icu_beds_non_sus", bed(3), true),
+        ])
+        .unwrap()
+    }
+
+    #[test]
+    fn beds_are_monthly_means_and_the_federal_district_is_one_city() {
+        let people = population(&[("5300108", "M", 30, 1000)]);
+        let mut table = MunicipalTableBuilder::new("53", 2022, &[people]).unwrap();
+        let january = beds(&[
+            (Some("5300108"), [Some(10), Some(4), Some(1), Some(2)]),
+            // Região administrativa nos arquivos antigos
+            (Some("5300209"), [Some(5), Some(5), Some(0), Some(0)]),
+            (None, [Some(7), Some(7), Some(1), Some(0)]),
+        ]);
+        let february = beds(&[(Some("5300108"), [Some(5), Some(0), Some(0), Some(0)])]);
+        table.add_beds(&[january]).unwrap();
+        table.add_beds(&[february]).unwrap();
+        let unknown = beds(&[(Some("5300108"), [None, None, None, None])]);
+        assert!(table.add_beds(&[unknown]).is_err());
+
+        let (batch, excluded) = table.finish().unwrap();
+        assert_eq!(excluded.beds_without_municipality, 8);
+        for (name, expected) in [
+            ("inpatient_beds", 10.0),
+            ("inpatient_beds_sus", 4.5),
+            ("icu_beds", 1.5),
+            ("icu_beds_sus", 0.5),
+            ("inpatient_beds_sus_per_1k", 4.5),
+        ] {
+            let values: &Float64Array = column(&batch, name).unwrap();
+            assert_eq!(values.value(0), expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn without_registry_or_census_the_values_are_missing() {
+        let people = population(&[("1200401", "M", 30, 1000)]);
+        let table = MunicipalTableBuilder::new("12", 2022, &[people]).unwrap();
+        let (batch, _) = table.finish().unwrap();
+        for name in [
+            "inpatient_beds",
+            "icu_beds_sus",
+            "inpatient_beds_sus_per_1k",
+            "median_income_per_capita_brl",
+            "income_year",
+        ] {
+            assert!(batch[name].is_null(0), "{name}");
+        }
+    }
+
     proptest! {
         /// Propriedade do método indireto: os esperados somam os observados na própria referência.
         #[test]
@@ -401,6 +581,8 @@ mod tests {
                 year: 2022,
                 cities,
                 exclusions: MunicipalExclusions::default(),
+                bed_months: 0,
+                income_year: None,
             };
             let (batch, _) = table.finish().unwrap();
             let expected: &Float64Array = column(&batch, "csap_expected").unwrap();

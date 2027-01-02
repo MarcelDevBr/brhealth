@@ -409,7 +409,7 @@ print(brhealth.empirical_bayes_rates([1, 12, 30], [900, 15_000, 40_000])["values
 
 ### 6.9 Comparar municípios
 
-Uma linha por município, com população, internações, CSAP e cobertura da atenção primária:
+Uma linha por município, com população, internações, CSAP, cobertura da atenção primária, leitos e renda:
 
 ```python
 import brhealth
@@ -432,10 +432,17 @@ head(tabela[c("municipality_name", "population", "csap_rate_10k", "csap_ratio")]
 | `csap_ratio` | Observadas divididas pelas esperadas. 1,20 é 20% acima do esperado; também tem intervalo |
 | `aps_coverage_percent`, `esf_coverage_percent` | Cobertura média no ano: APS desde 2021, ESF até 2020 |
 | `coverage_months` | Meses de cobertura usados na média |
+| `inpatient_beds`, `inpatient_beds_sus` | Leitos de internação, todos e só do SUS, sem a UTI. Média dos 12 meses, desde 2006 |
+| `icu_beds`, `icu_beds_sus` | Leitos de UTI, todos e só do SUS. Média dos 12 meses |
+| `inpatient_beds_sus_per_1k` | Leitos de internação do SUS por mil habitantes |
+| `mean_income_per_capita_brl`, `median_income_per_capita_brl` | Renda domiciliar por pessoa, média e mediana, em reais por mês |
+| `income_year` | Ano da renda: sempre o Censo 2022 |
 
 - **Cidade de divisa:** por padrão, só entram hospitais do próprio estado. Inclua os vizinhos: `municipal_table("SC", 2023, hospital_ufs=["SC", "PR", "RS"])`. `["BR"]` lê o país inteiro e demora bem mais.
 - **Não faça ranking com `csap_ratio`.** Ela compara cada município com o estado, não um com o outro.
 - **Município pequeno** tem intervalo largo. Mostre o intervalo junto com o número.
+- **Leito é do município do hospital;** internação, do município onde a pessoa mora. Cidade sem leito tem 0, e os moradores dela se internam em outra.
+- **A renda é de 2022, para qualquer ano a partir dele.** Antes de 2022, fica vazia: o Censo 2010 mediu de outro jeito. O valor não é corrigido pela inflação.
 - **O ano precisa estar completo.** Com menos de 12 meses publicados, a função dá erro.
 
 Método e limites: [Decisões Metodológicas, 5.7](DECISOES_METODOLOGICAS.md#57-tabela-por-município-e-ano).

@@ -15,7 +15,7 @@ pub use std::sync::Arc;
 
 pub use arrow::record_batch::RecordBatch;
 pub use brhealth_core::decoders::dbc::DbcDecompressor;
-pub use brhealth_core::domain::ports::outbound::PortError;
+pub use brhealth_core::domain::ports::outbound::{DecompressorPort, PortError};
 pub use brhealth_core::domain::source_spi::{
     DataQueryParams, HealthDataSourceSPI, SourceExecutionContext,
 };
@@ -210,6 +210,19 @@ pub fn count(batch: &RecordBatch, name: &str, value: &str) -> usize {
 
 pub fn dbf(bytes: &[u8]) -> RecordBatch {
     DbfDecoder::new().decode_to_record_batch(bytes).unwrap()
+}
+
+/// Lê um `.dbc` inteiro.
+pub fn dbc(bytes: &[u8]) -> RecordBatch {
+    let mut table = Vec::new();
+    DbcDecompressor::new()
+        .unwrap()
+        .decompress_chunks(bytes, &mut |chunk| {
+            table.extend_from_slice(chunk);
+            Ok(())
+        })
+        .unwrap();
+    dbf(&table)
 }
 
 pub(crate) use excerpt;

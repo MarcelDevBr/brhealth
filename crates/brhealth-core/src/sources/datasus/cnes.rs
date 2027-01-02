@@ -4,10 +4,11 @@
 
 //! Adaptador SPI do Cadastro Nacional de Estabelecimentos de Saúde (CNES - DATASUS).
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, UInt16Array};
+use arrow::array::{ArrayRef, UInt16Array, UInt32Array};
+use arrow::compute::{concat_batches, take_record_batch};
 use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
@@ -15,7 +16,7 @@ use async_trait::async_trait;
 use super::helpers::{
     build_code_opt_col, build_computed_bool_col, build_ibge_opt_col, build_null_col,
     build_str_opt_col, build_u16_opt_col, canonical_batch, ensure_supported_year, fetch_table,
-    get_code, get_str_value, get_u16_value, require_columns, required_month, required_uf,
+    get_code, get_str_value, get_u32_value, require_columns, required_month, required_uf,
 };
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
@@ -28,7 +29,16 @@ const FACILITY_COLUMNS: [&str; 8] = [
     "CNES", "CODUFMUN", "TPGESTAO", "TP_UNID", "URGEMERG", "QTLEITP1", "QTLEITP2", "COMPETEN",
 ];
 
-const BED_COLUMNS: [&str; 4] = ["CNES", "CODLEITO", "QT_SUS", "QT_NSUS"];
+const BED_COLUMNS: [&str; 7] = [
+    "CNES", "CODUFMUN", "TP_LEITO", "CODLEITO", "QT_SUS", "QT_NSUS", "COMPETEN",
+];
+
+/// Tipo de leito complementar (UTI e cuidados intermediários), que o DATASUS não conta como leito
+/// de internação.
+///
+/// Referência: DATASUS, *CNES - Recursos Físicos - Hospitalar - Leitos de Internação: Notas
+/// Técnicas*, <http://tabnet.datasus.gov.br/cgi/cnes/NT_RecursosF%C3%ADsicos.htm>.
+const COMPLEMENTARY_BED_TYPE: &str = "3";
 
 /// Códigos de leito de UTI na tabela de especialidades do CNES.
 ///
@@ -78,58 +88,140 @@ impl CnesDataSource {
 
     /// Harmoniza as tabelas de estabelecimentos e de leitos para o schema canônico.
     ///
-    /// Sem a tabela de leitos, as colunas de UTI ficam nulas. Com ela, um estabelecimento ausente
-    /// tem zero leitos de UTI, pois a tabela lista todos os leitos existentes.
+    /// Sem a tabela de leitos, as colunas somadas dela ficam nulas. Com ela, um estabelecimento
+    /// ausente tem zero leitos, pois a tabela lista todos os leitos existentes.
+    ///
+    /// Alguns arquivos antigos têm leitos de um estabelecimento que não está na tabela de
+    /// estabelecimentos. Ele entra no fim, só com código, município e leitos, para o total não
+    /// sair menor que o oficial.
+    ///
+    /// # Erros
+    ///
+    /// Coluna ausente ou leito sem quantidade.
     pub fn harmonize_batch(
         &self,
         raw: &RecordBatch,
         beds: Option<&RecordBatch>,
     ) -> Result<RecordBatch, PortError> {
         require_columns(raw, "CNES", &["CNES", "CODUFMUN", "URGEMERG", "COMPETEN"])?;
-        if let Some(beds) = beds {
-            require_columns(beds, "CNES (leitos)", &BED_COLUMNS)?;
-        }
         let n = raw.num_rows();
-        let icu = beds.map(|beds| {
-            let mut totals: HashMap<&str, (u16, u16)> = HashMap::new();
-            for i in 0..beds.num_rows() {
-                if let Some(cnes) = get_code(beds, "CNES", i)
-                    && get_str_value(beds, "CODLEITO", i)
-                        .is_some_and(|code| ICU_BED_CODES.contains(&code))
-                {
-                    let (sus, other) = totals.entry(cnes).or_default();
-                    *sus += get_u16_value(beds, "QT_SUS", i).unwrap_or(0);
-                    *other += get_u16_value(beds, "QT_NSUS", i).unwrap_or(0);
-                }
-            }
-            totals
-        });
-        let icu_col = |pick: fn((u16, u16)) -> u16| -> ArrayRef {
-            Arc::new(UInt16Array::from_iter((0..n).map(|i| {
-                let totals = icu.as_ref()?;
+        let mut totals = beds.map(sum_beds).transpose()?;
+        let by_row: Vec<Option<Beds>> = (0..n)
+            .map(|i| {
+                let totals = totals.as_mut()?;
                 let cnes = get_code(raw, "CNES", i)?;
-                Some(pick(totals.get(cnes).copied().unwrap_or_default()))
-            })))
-        };
+                Some(totals.remove(cnes).unwrap_or_default())
+            })
+            .collect();
 
-        canonical_batch(
-            self.target_schema(),
-            vec![
-                build_code_opt_col(raw, &["CNES"], n),
-                build_null_col(&DataType::Utf8, n), // o arquivo público não traz o nome
-                build_ibge_opt_col(raw, "CODUFMUN", n),
-                build_null_col(&DataType::UInt64, n),
-                build_str_opt_col(raw, "TPGESTAO", 1, n),
-                build_code_opt_col(raw, &["TP_UNID"], n),
-                build_computed_bool_col(raw, "URGEMERG", "1", n),
-                build_u16_opt_col(raw, "QTLEITP1", n),
-                build_u16_opt_col(raw, "QTLEITP2", n),
-                icu_col(|(sus, _)| sus),
-                icu_col(|(_, other)| other),
-                build_code_opt_col(raw, &["COMPETEN"], n),
-            ],
-        )
+        let mut columns = vec![
+            build_code_opt_col(raw, &["CNES"], n),
+            build_null_col(&DataType::Utf8, n), // o arquivo público não traz o nome
+            build_ibge_opt_col(raw, "CODUFMUN", n),
+            build_null_col(&DataType::UInt64, n),
+            build_str_opt_col(raw, "TPGESTAO", 1, n),
+            build_code_opt_col(raw, &["TP_UNID"], n),
+            build_computed_bool_col(raw, "URGEMERG", "1", n),
+            build_u16_opt_col(raw, "QTLEITP1", n),
+            build_u16_opt_col(raw, "QTLEITP2", n),
+        ];
+        columns.extend(bed_columns(&by_row));
+        columns.push(build_code_opt_col(raw, &["COMPETEN"], n));
+        let facilities = canonical_batch(self.target_schema(), columns)?;
+
+        match (beds, totals) {
+            (Some(beds), Some(rest)) if !rest.is_empty() => {
+                let unlisted = self.unlisted_facilities(beds, &rest)?;
+                concat_batches(&self.target_schema(), &[facilities, unlisted])
+                    .map_err(|e| PortError::TransformationError(e.to_string()))
+            }
+            _ => Ok(facilities),
+        }
     }
+
+    /// Estabelecimentos que só aparecem na tabela de leitos.
+    fn unlisted_facilities(
+        &self,
+        beds: &RecordBatch,
+        totals: &BTreeMap<&str, Beds>,
+    ) -> Result<RecordBatch, PortError> {
+        // A primeira linha de cada um traz o município e a competência
+        let rows: BTreeMap<&str, u32> = (0..beds.num_rows())
+            .rev()
+            .filter_map(|i| Some((get_code(beds, "CNES", i)?, u32::try_from(i).ok()?)))
+            .filter(|(cnes, _)| totals.contains_key(cnes))
+            .collect();
+        let first = take_record_batch(beds, &UInt32Array::from_iter_values(rows.into_values()))
+            .map_err(|e| PortError::TransformationError(e.to_string()))?;
+        let n = first.num_rows();
+        let by_row: Vec<Option<Beds>> = totals.values().copied().map(Some).collect();
+        let mut columns = vec![
+            build_code_opt_col(&first, &["CNES"], n),
+            build_null_col(&DataType::Utf8, n),
+            build_ibge_opt_col(&first, "CODUFMUN", n),
+            build_null_col(&DataType::UInt64, n),
+            build_null_col(&DataType::Utf8, n),
+            build_null_col(&DataType::Utf8, n),
+            build_null_col(&DataType::Boolean, n),
+            build_null_col(&DataType::UInt16, n),
+            build_null_col(&DataType::UInt16, n),
+        ];
+        columns.extend(bed_columns(&by_row));
+        columns.push(build_code_opt_col(&first, &["COMPETEN"], n));
+        canonical_batch(self.target_schema(), columns)
+    }
+}
+
+/// Leitos de um estabelecimento.
+#[derive(Debug, Default, Clone, Copy)]
+struct Beds {
+    inpatient: u32,
+    inpatient_sus: u32,
+    icu_sus: u32,
+    icu_other: u32,
+}
+
+/// Soma os leitos de cada estabelecimento.
+fn sum_beds(beds: &RecordBatch) -> Result<BTreeMap<&str, Beds>, PortError> {
+    require_columns(beds, "CNES (leitos)", &BED_COLUMNS)?;
+    let mut totals: BTreeMap<&str, Beds> = BTreeMap::new();
+    for i in 0..beds.num_rows() {
+        let Some(cnes) = get_code(beds, "CNES", i) else {
+            continue;
+        };
+        let quantity = |name: &str| {
+            get_u32_value(beds, name, i).ok_or_else(|| {
+                PortError::TabularDecodeError(format!("CNES (leitos): {name} vazio no CNES {cnes}"))
+            })
+        };
+        let (sus, other) = (quantity("QT_SUS")?, quantity("QT_NSUS")?);
+        let total = totals.entry(cnes).or_default();
+        if get_str_value(beds, "TP_LEITO", i) != Some(COMPLEMENTARY_BED_TYPE) {
+            total.inpatient += sus + other;
+            total.inpatient_sus += sus;
+        }
+        if get_str_value(beds, "CODLEITO", i).is_some_and(|code| ICU_BED_CODES.contains(&code)) {
+            total.icu_sus += sus;
+            total.icu_other += other;
+        }
+    }
+    Ok(totals)
+}
+
+/// Colunas de leitos, na ordem do schema.
+fn bed_columns(rows: &[Option<Beds>]) -> [ArrayRef; 4] {
+    let picks: [fn(&Beds) -> u32; 4] = [
+        |b| b.inpatient,
+        |b| b.inpatient_sus,
+        |b| b.icu_sus,
+        |b| b.icu_other,
+    ];
+    picks.map(|pick| -> ArrayRef {
+        Arc::new(UInt16Array::from_iter(rows.iter().map(|beds| {
+            beds.as_ref()
+                .and_then(|beds| u16::try_from(pick(beds)).ok())
+        })))
+    })
 }
 
 #[async_trait]

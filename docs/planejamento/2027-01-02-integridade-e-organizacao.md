@@ -1,6 +1,6 @@
 # Integridade das fontes e organização do repositório
 
-Situação: em andamento. Voltar ao [planejamento](../PLANEJAMENTO.md).
+Situação: concluída em 2027-01-02. Voltar ao [planejamento](../PLANEJAMENTO.md).
 
 ## Problema
 

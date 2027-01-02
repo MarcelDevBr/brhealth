@@ -29,7 +29,11 @@ use brhealth_core::sources::datasus::PopSvsDataSource;
 const POPULATION: &str = "ftp://ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS/POPSBR22.zip";
 const COVERAGE: &str = "https://relatorioaps-prd.saude.gov.br/cobertura/aps?unidadeGeografica=MUNICIPIO&coUf=12&nuCompInicio=202201&nuCompFim=202212";
 
-fn context(months: u8) -> Arc<SourceExecutionContext> {
+const CNES: &str = "ftp://ftp.datasus.gov.br/dissemin/publicos/CNES/200508_/Dados";
+const SIDRA: &str = "https://apisidra.ibge.gov.br/values/t";
+
+/// SIH de `months` meses e CNES de `bed_months`: leitos de janeiro no 1º semestre e de julho no 2º.
+fn context(months: u8, bed_months: u8) -> Arc<SourceExecutionContext> {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fontes");
     let read = |name: &str| std::fs::read(fixtures.join(name)).unwrap();
     let transport = MockTransport::new();
@@ -41,6 +45,35 @@ fn context(months: u8) -> Arc<SourceExecutionContext> {
             read("RDAC2201.dbc"),
         );
     }
+    for month in 1..=bed_months {
+        let beds = if month <= 6 {
+            "LTAC2201.dbc"
+        } else {
+            "LTAC2207.dbc"
+        };
+        for (table, file) in [("ST", "STAC2201.dbc"), ("LT", beds)] {
+            transport.register_response(
+                &format!("{CNES}/{table}/{table}AC22{month:02}.dbc"),
+                read(file),
+            );
+        }
+    }
+    for (query, file) in [
+        (
+            "9514/n6/in%20n3%2012/v/93/p/2022/c2/all/c287/100362/c286/113635",
+            "censo_populacao_ac_2022.json",
+        ),
+        (
+            "4712/n6/in%20n3%2012/v/381/p/2022",
+            "censo_domicilios_ac_2022.json",
+        ),
+        (
+            "10295/n6/in%20n3%2012/v/13431,13534/p/2022/c2/6794/c86/95251/c58/95253",
+            "censo_renda_ac_2022.json",
+        ),
+    ] {
+        transport.register_response(&format!("{SIDRA}/{query}"), read(file));
+    }
     Arc::new(SourceExecutionContext {
         transport: Arc::new(transport),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
@@ -48,10 +81,17 @@ fn context(months: u8) -> Arc<SourceExecutionContext> {
 }
 
 async fn table(months: u8, hospital_ufs: &[String]) -> Result<MunicipalTable, PortError> {
+    table_from(context(months, 12), hospital_ufs).await
+}
+
+async fn table_from(
+    context: Arc<SourceExecutionContext>,
+    hospital_ufs: &[String],
+) -> Result<MunicipalTable, PortError> {
     let cache = tempfile::tempdir().unwrap();
     BRHealthApplicationService::new(
         Arc::new(SourceRegistry::standard()),
-        context(months),
+        context,
         Arc::new(MemorySyncState::new()),
     )
     .municipal_table(
@@ -156,6 +196,63 @@ async fn matches_r_for_three_municipalities() {
     assert_eq!(months.value(other), 0);
 }
 
+/// Leitos contados nos arquivos originais por um leitor à parte, em Python; renda, na resposta do IBGE.
+#[tokio::test]
+async fn beds_and_income_match_the_original_files() {
+    let batch = table(12, &[]).await.unwrap().batch;
+    let names = [
+        "inpatient_beds",
+        "inpatient_beds_sus",
+        "icu_beds",
+        "icu_beds_sus",
+        "inpatient_beds_sus_per_1k",
+        "mean_income_per_capita_brl",
+        "median_income_per_capita_brl",
+    ];
+    for (code, expected) in [
+        (
+            "1200401",
+            [
+                956.0,
+                810.5,
+                109.0,
+                79.0,
+                2.094_271_953_035,
+                1436.01,
+                833.33,
+            ],
+        ),
+        (
+            "1200203",
+            [205.0, 191.0, 28.0, 10.0, 1.970_168_960_040, 905.21, 600.0],
+        ),
+        (
+            "1200328",
+            [10.0, 10.0, 0.0, 0.0, 1.062_247_716_167, 542.04, 300.0],
+        ),
+    ] {
+        let row = row_of(&batch, code);
+        for (name, value) in names.into_iter().zip(expected) {
+            let got = batch[name].as_primitive::<Float64Type>().value(row);
+            assert!(
+                (got - value).abs() < 1e-9,
+                "{code} {name}: {got} != {value}"
+            );
+        }
+    }
+    let years = batch["income_year"].as_primitive::<arrow::datatypes::UInt16Type>();
+    assert!(years.iter().all(|year| year == Some(2022)));
+    // 18 municípios têm leito no arquivo; nos outros quatro o zero é informação, e não falta
+    let beds = batch["inpatient_beds"].as_primitive::<Float64Type>();
+    assert_eq!(beds.null_count(), 0);
+    assert_eq!(beds.iter().filter(|beds| *beds == Some(0.0)).count(), 4);
+}
+
+#[tokio::test]
+async fn a_missing_month_of_beds_is_an_error() {
+    assert!(table_from(context(12, 11), &[]).await.is_err());
+}
+
 #[tokio::test]
 async fn says_what_was_left_out_and_lists_every_file() {
     let result = table(12, &[]).await.unwrap();
@@ -164,7 +261,8 @@ async fn says_what_was_left_out_and_lists_every_file() {
         "{:?}",
         result.notes
     );
-    assert_eq!(result.manifest.sources.len(), 14);
+    // População, 12 do SIH, cobertura, 24 do CNES e 3 do Censo
+    assert_eq!(result.manifest.sources.len(), 41);
     assert!(
         result
             .manifest
@@ -199,7 +297,7 @@ async fn population_source_matches_the_original_file() {
         extra_filters: HashMap::new(),
         as_of_snapshot: None,
     };
-    let context = context(0);
+    let context = context(0, 0);
     for (uf, rows, people) in [
         (Some("AC"), 3564, 872_566),
         (Some("DF"), 162, 2_952_426),

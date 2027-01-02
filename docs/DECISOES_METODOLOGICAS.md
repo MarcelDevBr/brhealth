@@ -173,7 +173,7 @@ As equações e as referências originais estão em [Fórmulas e referências](F
 
 ### 5.7 Tabela por município e ano
 
-`municipal_table` junta `datasus.popsvs`, `datasus.sih` e `datasus.sisab`. Cada linha é um município de residência.
+`municipal_table` junta `datasus.popsvs`, `datasus.sih`, `datasus.sisab`, `datasus.cnes` e `ibge.censo`. Cada linha é um município de residência; só os leitos são contados pelo município do hospital.
 
 - **População:** estimativa do Ministério da Saúde para 1º de julho, ajustada às projeções do IBGE. Ela difere do Censo: no Acre, em 2022, são 872.566 pessoas, e o Censo contou 830.018. Informe qual usou. Referência: nota técnica `IBGE/doc/NT-POPULACAO-RESIDENTE-2000-2024.pdf`, no [servidor do DATASUS](ftp://ftp.datasus.gov.br/dissemin/publicos/IBGE/doc/).
 - **Arquivo de 2025:** o ZIP traz duas versões. O BRHealth lê `POP25.dbf`, a mais nova, que é igual à estimativa do IBGE em todos os municípios. A outra difere em quatro.
@@ -190,6 +190,18 @@ RP_m = \frac{O_m}{E_m}, \qquad E_m = \sum_{s,i} n_{m,s,i} \cdot \frac{\sum_k o_{
 - **Ano incompleto é erro.** Sem os 12 meses do SIH, a taxa sairia menor do que é. O ano é o do processamento.
 - **Hospitais de outros estados:** por padrão, só entram os da própria UF. Em Santa Catarina, 2023, isso deixa fora 0,9% das internações no total, mas até 37% em um município. Informe os vizinhos em `hospital_ufs`, ou `"BR"` para todos.
 - **Cobertura:** média simples dos meses publicados, com o número de meses em `coverage_months`. A da ESF (até 2020) e a da APS (desde 2021) são medidas diferentes e não formam uma série. A da APS passa de 100%.
+- **Leitos:** seguem o [indicador E.3 da RIPSA](http://tabnet.datasus.gov.br/tabdata/LivroIDB/2edrev/e03.pdf), que divide o número médio anual de leitos do SUS pela população no meio do ano:
+
+```math
+L_m = \frac{\frac{1}{12} \sum_{t=1}^{12} l_{m,t}}{\text{população}_m} \times 1.000
+```
+
+- **Leito de internação não inclui UTI.** O DATASUS separa os leitos complementares (`TP_LEITO` 3: UTI e cuidados intermediários) desde 2010 ([nota técnica](http://tabnet.datasus.gov.br/cgi/cnes/NT_RecursosF%C3%ADsicos.htm)). A tabela usa a mesma separação em todos os anos, e a UTI tem colunas próprias.
+- **Leito não mede acesso.** O hospital atende moradores de outras cidades, e não há quantidade ideal oficial. A tabela de leitos começa em outubro de 2005, então a média anual existe desde 2006. Antes disso, é nula.
+- **Casos tratados nos arquivos antigos:** em janeiro de 2006, o DF aparece dividido em regiões administrativas, somadas em Brasília; em São Paulo, 146 leitos são de hospitais ausentes do arquivo de estabelecimentos e entram pelo município informado no arquivo de leitos.
+- **Conferência dos leitos:** Santa Catarina, 2023, mês a mês. Os leitos de internação, existentes e do SUS, são iguais aos do TabNet nos 295 municípios (média de 15.782 existentes e 11.297 do SUS). Os de UTI conferem com o arquivo original, lido por um programa à parte; não foram comparados com o TabNet.
+- **Renda:** rendimento domiciliar per capita mensal dos moradores, média e mediana, da [tabela 10295 do SIDRA](https://sidra.ibge.gov.br/tabela/10295) (Censo 2022). São reais correntes, sem correção pela inflação.
+- **Renda só de 2022.** Anos seguintes repetem o valor, com `income_year` e um aviso. Anos anteriores ficam nulos: a [tabela 3563](https://sidra.ibge.gov.br/tabela/3563), de 2010, traz a média dos domicílios, e não a dos moradores, e as duas não formam uma série.
 - **Valores extremos pedem investigação.** Podem vir de como um hospital local registra as internações, e não da atenção primária.
 
 ### 5.8 Regra para cálculo novo

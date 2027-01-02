@@ -424,7 +424,7 @@ pub fn sih(
     )
 }
 
-/// Tabela por município e ano: população, internações, CSAP e cobertura da atenção primária.
+/// Tabela por município e ano: população, internações, CSAP, atenção primária, leitos e renda.
 ///
 /// `hospital_ufs` lista os estados em que se procuram internações dos moradores (padrão: só o
 /// próprio; `["BR"]` lê todos). O ano precisa ter os 12 meses do SIH publicados.
