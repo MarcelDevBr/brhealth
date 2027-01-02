@@ -16,6 +16,8 @@ const FORBIDDEN: [(&str, &[&str]); 4] = [
             "crate::decoders",
             "crate::infrastructure",
             "crate::sources",
+            // Montado em `sources`, com todas as fontes
+            "SourceRegistry::standard",
             "tokio::",
             "reqwest::",
         ],

@@ -21,6 +21,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **TUSS:** `TussGroup` tem novas variantes (`OtherHealthProfessionals`, `DailyRatesAndFees`, `Medications`, `Unassigned`).
 - **FHIR:** `Condition` e `Procedure` exigem o CNS do paciente para gerar o JSON; saem as constantes `RNDS_*_PROFILE`.
 - **R:** `fetch_source()` devolve um `data.frame`.
+- **Rust:** `domain::catalog` virou `sources::catalog`; saem `SourceHealthChecker`, `HealthReport`, `SourceHealthEntry` e `SourceStatus` (use `brhealth status`).
 - **Rust:** `domain::application` virou `application`; saem `ResilientTransport`, `LocalCachePort` e `MemoryCache`; `sha256_raw_payload` é opcional; Arrow 60 e PyO3 0.30.
 - **Java:** requer Java 22 ou mais novo e usa `libbrhealth_ffi`; o crate `brhealth-jni` foi unido ao `brhealth-ffi`. ROI com entrada inválida é `NaN`, não 0.
 - **ROI:** a fração atribuível é obrigatória na linha de comando (`--attributable-fraction`) e no MCP. Antes, sem aviso, valia 50%.

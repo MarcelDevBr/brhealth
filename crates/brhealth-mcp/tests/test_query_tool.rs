@@ -4,16 +4,15 @@
 
 //! `query_health_data` com arquivos reais do DATASUS guardados no repositório, sem rede.
 
-use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
 use brhealth_core::SourceRegistry;
 use brhealth_core::application::BRHealthApplicationService;
 use brhealth_core::decoders::dbc::DbcDecompressor;
-use brhealth_core::domain::ports::outbound::{PortError, TransportPort};
 use brhealth_core::domain::source_spi::SourceExecutionContext;
 use brhealth_core::infrastructure::state::MemorySyncState;
+use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_mcp::{DataAccess, McpServerState, dispatch_tool, render_receipt_html};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -22,27 +21,13 @@ const SIH_JAN: &str =
     "ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDAC2201.dbc";
 const SIM: &str = "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/CID10/DORES/DOAC2022.dbc";
 
-/// Entrega só os arquivos registrados; os demais "não existem" no servidor.
-struct Files(HashMap<&'static str, Vec<u8>>);
-
-#[async_trait::async_trait]
-impl TransportPort for Files {
-    async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
-        self.0
-            .get(uri)
-            .cloned()
-            .ok_or_else(|| PortError::ResourceNotFound(uri.to_string()))
-    }
-}
-
 fn state(remote: bool) -> (McpServerState, TempDir) {
     let fixtures =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../brhealth-core/tests/fixtures/fontes");
     let read = |name: &str| std::fs::read(fixtures.join(name)).expect("fixture");
-    let files = Files(HashMap::from([
-        (SIH_JAN, read("RDAC2201.dbc")),
-        (SIM, read("doac2022.dbc")),
-    ]));
+    let files = MockTransport::new();
+    files.register_response(SIH_JAN, read("RDAC2201.dbc"));
+    files.register_response(SIM, read("doac2022.dbc"));
     let service = BRHealthApplicationService::new(
         Arc::new(SourceRegistry::standard()),
         Arc::new(SourceExecutionContext {

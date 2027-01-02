@@ -19,7 +19,7 @@ Especificação: [Integridade das fontes e organização do repositório](planej
 - [x] Retrato de referência das 27 fontes abertas
 - [x] Uma só versão de cada script
 - [x] Testes separados por órgão, com simulador e trechos de arquivos em comum
-- [ ] Dividir os arquivos grandes do núcleo
+- [x] Dividir os arquivos grandes do núcleo
 - [x] Teste que confere a separação entre as camadas
 
 ## 2. Especificações

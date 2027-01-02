@@ -4,6 +4,7 @@
 
 //! Pacotes de fontes regionais e globais (Country Packs).
 
+pub mod catalog;
 pub mod datasus;
 pub mod environmental;
 pub mod global;

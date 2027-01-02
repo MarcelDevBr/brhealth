@@ -317,13 +317,18 @@ brhealth/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
 │   └── jvm/BRHealthEngine.java        # Interface Java 22+ (FFM)
 ├── crates/
-│   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes Oficiais
+│   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 28 Fontes Oficiais
 │   │   ├── Cargo.toml
 │   │   └── src/
-│   │       ├── application.rs         # BRHealthApplicationService: cache, download e manifesto
+│   │       ├── application/           # BRHealthApplicationService
+│   │       │   ├── cache.rs           # Formato, validade e limpeza do cache
+│   │       │   ├── ingest.rs          # Leitura do cache ou da fonte
+│   │       │   ├── pipeline.rs        # Transformações e manifesto
+│   │       │   ├── municipal.rs       # Tabela por município e ano
+│   │       │   └── ports.rs           # Portas de entrada do domínio
 │   │       ├── domain/
-│   │       │   ├── catalog.rs         # Dicionários e rótulos dos códigos do SUS
 │   │       │   ├── declarative.rs     # Fontes definidas por manifesto YAML
+│   │       │   ├── integrity.rs       # Retrato de uma tabela e comparação com o anterior
 │   │       │   ├── provenance.rs      # FAIR W3C PROV-O & SHA-256 Hashing
 │   │       │   ├── registry.rs        # Source Registry & Pack Manager
 │   │       │   ├── analytics/
@@ -358,7 +363,11 @@ brhealth/
 │   │       │   ├── transport/         # Tokio FTP DATASUS, HTTP Streaming, Local File
 │   │       │   ├── state/             # Disk Sync State (Auditoria JSON Atômica com Locking)
 │   │       │   └── storage/           # Hive-Parquet Cache com Time-Travel
-│   │       └── sources/               # 27 Fontes Oficiais (21 Brasil + 6 Global)
+│   │       └── sources/               # 28 fontes (22 do Brasil e 6 globais), uma por arquivo
+│   │           └── catalog/           # Descrição, colunas e dicionários de cada fonte
+│   │   └── tests/
+│   │       ├── sources/               # Testes das fontes, um arquivo por órgão
+│   │       └── fixtures/              # fontes/ (arquivos dos órgãos) e referencia/ (tabelas oficiais e R)
 │   ├── brhealth-cli/                  # CLI Nativo de Alta Performance (Subcomandos analíticos)
 │   ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
 │   ├── brhealth-python/               # Bindings PyO3 e Acessores Semânticos

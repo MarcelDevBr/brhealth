@@ -14,10 +14,6 @@ use brhealth_core::decoders::dbf::header::DbfEncoding;
 use brhealth_core::domain::analytics::calculation::{calculate, formula, formulas};
 use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
 use brhealth_core::domain::analytics::epidemiology::date_to_epi_week;
-use brhealth_core::domain::catalog::{
-    source_dictionary as core_source_dictionary, source_info as core_source_info,
-    source_variables as core_source_variables,
-};
 use brhealth_core::domain::i18n::Locale;
 use brhealth_core::domain::ports::outbound::PortError;
 use brhealth_core::domain::provenance::DataFreshness;
@@ -25,6 +21,10 @@ use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::transforms::ibge::validate_ibge_code as core_validate_ibge;
 use brhealth_core::domain::transforms::validators::validate_cns as core_validate_cns;
 use brhealth_core::infrastructure::storage::local_table::read_local_table;
+use brhealth_core::sources::catalog::{
+    source_dictionary as core_source_dictionary, source_info as core_source_info,
+    source_variables as core_source_variables,
+};
 use extendr_api::prelude::*;
 use serde::Serialize;
 
@@ -216,8 +216,7 @@ fn fetch_source(
 #[extendr]
 fn municipal_table_r(uf: &str, year: i32, hospital_ufs: Vec<String>) -> extendr_api::Result<List> {
     let to_error = |e: PortError| Error::Other(e.to_string());
-    let year =
-        u16::try_from(year).map_err(|_| Error::Other(format!("Ano inválido: {year}")))?;
+    let year = u16::try_from(year).map_err(|_| Error::Other(format!("Ano inválido: {year}")))?;
     let rt = tokio::runtime::Runtime::new()
         .map_err(|e| Error::Other(format!("Falha ao inicializar runtime Tokio: {e}")))?;
     let app = BRHealthApplicationService::standard_in_memory().map_err(to_error)?;

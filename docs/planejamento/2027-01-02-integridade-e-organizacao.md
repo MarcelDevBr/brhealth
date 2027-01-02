@@ -30,7 +30,7 @@ Os limites são escolhas do projeto, para tolerar as pequenas republicações do
 
 - **Scripts:** uma versão de cada, em Python, que roda no Linux, no macOS e no Windows. Saem os que repetem comandos prontos: `clean_cache` (`brhealth clean-cache`) e `test_sources` (`cargo test --test sources`). A instalação continua com `.sh` e `.ps1`, porque roda antes de haver Python.
 - **Testes:** por órgão, com um só simulador de rede e os trechos de arquivos reais em uma só pasta.
-- **Núcleo:** `application.rs` e `domain/catalog.rs` divididos por assunto, sem mudar o que é público.
+- **Núcleo:** `application.rs` e o catálogo divididos por assunto. O catálogo passa do domínio para `sources/`, porque depende de todas as fontes. Sai `SourceHealthChecker`, que ninguém usava.
 - **Camadas:** um teste impede que uma fonte dependa da aplicação ou que o domínio dependa das camadas externas.
 
 ## Fora do escopo

@@ -6,7 +6,7 @@ or a commercial license agreement directly with the author.
 
 # Catálogo Vivo das 28 Fontes de Dados Oficiais — BRHealth
 
-> **Versão do Catálogo:** 28 fontes determinísticas registradas em `SourceRegistry::standard()` (**22 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/domain/catalog.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/catalog.rs).  
+> **Versão do Catálogo:** 28 fontes determinísticas registradas em `SourceRegistry::standard()` (**22 Country Pack Brasil + 6 Country Pack Global**), extraídas diretamente de [`crates/brhealth-core/src/sources/`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/mod.rs) e [`crates/brhealth-core/src/sources/catalog/mod.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/sources/catalog/mod.rs).  
 > **Padrões Garantidos:** Memória colunar Apache Arrow Zero-Copy, nulidade estrita (*zero defaults fictícios*), aliases equivalentes com ponto (`.`) ou sublinhado (`_`, ex.: `datasus.sim` $\equiv$ `datasus_sim`) e proveniência criptográfica **W3C PROV-O + SHA-256**.  
 > **Regras de cálculo e referências:** [Decisões Metodológicas](DECISOES_METODOLOGICAS.md). Série suportada é o intervalo que o código aceita; os anos mais recentes dependem da publicação na origem.
 
@@ -165,7 +165,7 @@ O servidor MCP consulta três destas bases, SIH, SIM e SINASC, e devolve só tot
 
 ## 5. Tabela de Referência Rápida: Dicionários Oficiais do SUS (`PT-BR / EN / ES`)
 
-Extraído literalmente de `brhealth_core::domain::catalog::source_dictionary` e `decode_sus_label`. Todos os nomes aceitam também seus aliases canônicos (`sex`, `race_ethnicity`, `education`, `admission_type`, `closure_outcome`, `gestational_status`).
+Extraído literalmente de `brhealth_core::sources::catalog::source_dictionary` e `decode_sus_label`. Todos os nomes aceitam também seus aliases canônicos (`sex`, `race_ethnicity`, `education`, `admission_type`, `closure_outcome`, `gestational_status`).
 
 ### 5.1 `SEXO` (Alias: `sex`, `patient_sex`)
 

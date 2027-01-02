@@ -50,7 +50,8 @@ Este arquivo vale para pessoas e para qualquer agente de IA.
 |---|---|
 | `crates/brhealth-core/src/domain/` | Cálculos, classificações, esquemas e contratos (`ports/`, `source_spi.rs`) |
 | `crates/brhealth-core/src/decoders/` | Leitura de `.dbc`, `.dbf`, CSV, JSON e NetCDF |
-| `crates/brhealth-core/src/sources/` | Uma fonte por arquivo, por órgão |
+| `crates/brhealth-core/src/sources/` | Uma fonte por arquivo, por órgão. `catalog/`: descrição, colunas e dicionários |
+| `crates/brhealth-core/src/application/` | O serviço que junta tudo: cache, leitura, transformações e tabela municipal |
 | `crates/brhealth-core/src/infrastructure/` | Download, cache e estado |
 | `crates/brhealth-core/tests/sources/` | Testes das fontes, um arquivo por órgão |
 | `crates/brhealth-core/tests/fixtures/` | `fontes/`: trechos de arquivos dos órgãos. `referencia/`: tabelas oficiais e valores do R |

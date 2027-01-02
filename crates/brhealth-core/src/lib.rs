@@ -34,8 +34,5 @@ pub use domain::transforms::ibge::{
 pub use domain::transforms::pipeline::{BatchTransformationStep, TransformationPipeline};
 pub use infrastructure::cache::{default_cache_dir, default_data_dir};
 pub use infrastructure::storage::hive_parquet::{CacheStorageStatus, HiveParquetStore};
-pub use infrastructure::transport::{
-    HealthReport, MultiProtocolTransport, RecordingTransport, SourceHealthChecker,
-    SourceHealthEntry, SourceStatus,
-};
+pub use infrastructure::transport::{MultiProtocolTransport, RecordingTransport};
 pub use sources::{create_pack_brasil, create_pack_global};
