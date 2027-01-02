@@ -11,9 +11,9 @@ or a commercial license agreement directly with the author.
 </p>
 
 <p align="center">
-  <a href="MANUAL.md" class="md-button md-button--primary">Manual do Usuário</a>
-  <a href="INSTALLATION.md" class="md-button">Instalação</a>
-  <a href="FUNCIONALIDADES.md" class="md-button">Funcionalidades</a>
+  <a href="https://marceldevbr.github.io/brhealth/MANUAL/" class="md-button md-button--primary">Manual do Usuário</a>
+  <a href="https://marceldevbr.github.io/brhealth/INSTALLATION/" class="md-button">Instalação</a>
+  <a href="https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/" class="md-button">Funcionalidades</a>
   <a href="https://github.com/MarcelDevBr/brhealth" class="md-button">GitHub</a>
 </p>
 

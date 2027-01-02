@@ -182,7 +182,7 @@ mindmap
    - Detecção antecipada de surtos de arboviroses (Dengue, Chikungunya, Zika, Oropouche) ao correlacionar notificações parciais com anomalias de precipitação e calor em células H3 de resolução fina.
 3. **Economia da Saúde e Auditoria de Gastos Evitáveis (CSAP)**:
    - Identificação de custos hospitalares gerados por falhas na atenção básica (como internações e amputações por Diabetes Mellitus descompensado), demonstrando o **Retorno sobre o Investimento (ROI)** da Atenção Primária.
-   - *Consulte o caso de uso detalhado e script completo em: [exemplo_analise_custos_csap.md](https://github.com/MarcelDevBr/brhealth/blob/main/exemplo_analise_custos_csap.md).*
+   - *Consulte o caso de uso detalhado e script completo em: [exemplo_analise_custos_csap.md](../architecture/exemplo_analise_custos_csap.md).*
 4. **Alimentação de Modelos Fundacionais de Inteligência Artificial em Saúde**:
    - Ingestão contínua de milhões de registros hospitalares e ambulatoriais diretamente para tensores PyTorch via Arrow C Data Interface / DLPack sem sobrecarga de serialização.
 

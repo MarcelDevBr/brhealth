@@ -108,7 +108,7 @@ Auditoria módulo a módulo dos **15 arquivos de implementação** (excluindo `m
 | `analytics/` | [`csap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/csap.rs) | ✅ Sim | 3 | ✅ Sim (1) | ✅ Sim | 7 |
 | `analytics/` | [`guardrails.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/guardrails.rs) | ✅ Sim | 5 | ✅ Sim (1) | ✅ Sim | 6 |
 | `analytics/` | [`mortality.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/mortality.rs) | ✅ Sim | 3 | ❌ Não | ✅ Sim | 4 |
-| `analytics/` | [`survey.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/survey.rs) | ✅ Sim | 4 | ✅ Sim (1) | ✅ Sim | 6 |
+| `analytics/` | [`survey.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/incubadora/survey_tcp/survey.rs) | ✅ Sim | 4 | ✅ Sim (1) | ✅ Sim | 6 |
 | `spatial/` | [`h3.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/h3.rs) | ✅ Sim *(inline)* | 0 | ❌ Não | ✅ Sim | 4 |
 | `spatial/` | [`join.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/join.rs) | ➖ N/A *(join Arrow)* | 0 | ❌ Não | ❌ Não | 1 |
 | `spatial/` | [`s2.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/spatial/s2.rs) | ✅ Sim | 3 | ❌ Não | ❌ Não | 3 |
