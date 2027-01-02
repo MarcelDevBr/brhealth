@@ -361,9 +361,9 @@ brhealth/
 │   ├── brhealth-python/               # Bindings PyO3 e Acessores Semânticos
 │   ├── brhealth-mcp/                  # Servidor MCP
 │   └── brhealth-r/                    # Pacote R
-└── .agents/
-    ├── rules/
-    └── skills/
+├── AGENTS.md                          # Regras do projeto, para pessoas e agentes de IA
+├── .agents/skills/                    # Skills por tarefa
+└── .claude/                           # Atalho para as skills e agente revisor
 ```
 
 ### Otimizações do Compilador em Release

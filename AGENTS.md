@@ -1,43 +1,87 @@
-# Diretrizes Arquiteturais e de Engenharia - BRHealth
+# Diretrizes de Engenharia — BRHealth
 
-Este repositório implementa o **BRHealth**, um motor analítico colunar de alta performance para dados de saúde coletiva, bioestatística e determinantes sociais, desenvolvido sob a arquitetura **Hexagonal Orientada a Dados (Hexagonal DOD)**.
+O **BRHealth** lê dados públicos de saúde (DATASUS, IBGE e outros), harmoniza e calcula indicadores. O núcleo é em Rust, com Apache Arrow, e é usado em Python, R, linha de comando, MCP, C++ e Java. Os resultados vão para artigos científicos: **um número errado é pior que um erro na tela.**
 
----
+Este arquivo vale para pessoas e para qualquer agente de IA.
 
-## 1. Princípios de Engenharia Obrigatórios
+## 1. Regras obrigatórias
 
-1. **Separação Rígida de Camadas (Hexagonal DOD)**:
-   - **`domain/` (Núcleo Puro)**: Não pode conter dependências de I/O, rede, banco de dados ou `tokio`. O domínio opera exclusivamente sobre estruturas de memória contígua (Apache Arrow), transformações matemáticas, validações ontológicas e interfaces abstratas (traits/ports).
-   - **`ports/`**: Define contratos estritos de entrada (`InboundPorts`) e saída (`OutboundPorts` / `HealthDataSourceSPI`).
-   - **`decoders/` e `infrastructure/`**: Implementam os adaptadores concretos (descompressor Blast PKWARE DCL, parsers DBF/GeoArrow, clientes assíncronos HTTP/FTP, cache Hive-Parquet).
+### Dados
+1. **Ausente é nulo.** Nunca preencha com valor padrão ou fictício.
+2. **Falha é erro.** Arquivo, coluna ou mês faltando devolve `Err`, nunca tabela vazia nem total parcial.
+3. **Fonte oficial antes de memória.** Códigos, listas e fórmulas vêm do texto publicado pelo órgão ou do artigo original, com link. Não escreva de cabeça.
+4. **Não remova fontes do catálogo.** Se uma parar, conserte.
+5. **Rastreio.** Todo download passa por `context.transport`, que calcula o SHA-256 para o manifesto. Todo cálculo devolve fórmula, entradas, referências e versão em `trace`.
 
-2. **Memória Contígua e Zero-Copy (Apache Arrow)**:
-   - Toda estrutura tabular interna reside em `RecordBatch` alinhado a 64 bytes conforme o padrão Apache Arrow.
-   - Qualquer travessia de linguagem (Rust $\to$ Python, C++20, Java 21+) deve ser realizada estritamente via **Arrow C Data Interface** ou **DLPack**, sendo expressamente proibidas cópias intermediárias de buffers ou serializações de/para JSON, CSV ou Protobuf em pipelines de alto volume.
+### Arquitetura (Hexagonal DOD)
+6. **`domain/` é puro:** sem rede, disco, `tokio` ou dependência das camadas externas. `tests/test_architecture.rs` confere parte disso.
+7. **Fonte nova** implementa `HealthDataSourceSPI`, sem mudar o núcleo.
+8. **Entre linguagens**, tabelas passam pela **Arrow C Data Interface**, sem cópia intermediária em JSON ou CSV. Resultados pequenos de cálculo podem ser JSON.
+9. **Decodificadores nativos:** `.dbc` e `.dbf` são lidos em Rust seguro, sem programa externo nem biblioteca em C.
+10. **CPU pesada** dentro de código assíncrono vai para `tokio::task::spawn_blocking`.
 
-3. **Independência de Binários Externos**:
-   - Todo decodificador (notadamente o algoritmo PKWARE DCL / Blast do DATASUS para arquivos `.dbc`) deve ser implementado de forma 100% nativa e segura em Rust, sem invocação de comandos de shell (`dbc2dbf`) ou bibliotecas dinâmicas externas legadas em C.
+### Código
+11. **Sem `.unwrap()` nem `.expect()` em `src/`.** Propague `Result<T, PortError>`.
+12. **Clippy sem avisos**, com `-D warnings`. O GitHub usa o Rust estável mais novo, que pode acusar o que o seu não acusa.
+13. **SOLID e simplicidade:** funções curtas, uma responsabilidade, nada que ninguém use.
+14. **Cabeçalho de direitos autorais** em todo arquivo novo de código:
+    ```rust
+    // Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+    // Licensed under the GNU Affero General Public License v3 (AGPLv3)
+    // or a commercial license agreement directly with the author.
+    ```
+    A licença é AGPLv3, com licença comercial exclusiva do autor. Dependência nova precisa ser compatível com as duas.
 
-4. **Reprodutibilidade Científica e Padrões FAIR (W3C PROV-O)**:
-   - Toda extração e agregação analítica deve ser acompanhada de geração de manifesto de linhagem criptográfica com hashes **SHA-256** dos dados brutos consumidos, carimbos temporais UTC e versionamento de ontologias.
+### Testes
+15. **Meta de 100% de cobertura** em `domain/` e nos decodificadores: testes unitários, de propriedades (`proptest`) e doc-tests nas funções públicas.
+16. **Decodificador binário** também é testado com arquivo vazio, truncado e aleatório, e nunca entra em pânico.
+17. **Sem rede nos testes.** Use trechos de arquivos reais em `crates/brhealth-core/tests/fixtures/`. Não desligue testes com `#[ignore]`.
+18. **Número novo precisa de conferência independente:** R, TabNet, tabela oficial ou exemplo publicado. Comparar o BRHealth com ele mesmo não conta.
 
-5. **SOLID, Clean Code e Rigor Tecnológico**:
-   - **Single Responsibility**: Funções e módulos concisos e desacoplados.
-   - **Open/Closed**: Extensibilidade contínua via contratos SPI sem modificação do núcleo do domínio.
-   - **Liskov Substitution & Interface Segregation**: Portas outbound atômicas e polimorfismo rigorosamente verificado.
-   - **Dependency Inversion**: O domínio depende exclusivamente de abstrações, com injeção de dependência via traits assíncronas.
-   - **Zero Unwraps**: Expressamente proibido o uso de `.unwrap()` ou `.expect()` em código de produção (`src/`). Todo tratamento de falha deve ser tipado e propagado via `Result<T, PortError>`.
-   - **Clippy Estrito**: Todo código deve compilar sem avisos sob `cargo clippy -- -D warnings`.
+### Documentação
+19. **Fórmulas em LaTeX** na docstring e, se for indicador, em `formulas.yaml`.
+20. **Os `.md` são lidos no GitHub e no site.** Use `> [!NOTE]` para avisos e blocos ```` ```math ```` para equações, nunca cifrão duplo nem `!!!`.
+21. **Mudou o comportamento?** Atualize o [CHANGELOG](CHANGELOG.md) e a página correspondente. Regra de cálculo vai em [Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md).
+22. **Só afirme o que foi testado.** O que não foi conferido é declarado como limite.
 
-6. **Pirâmide de Testes e Cobertura Total**:
-   - Meta de **100% de cobertura** no domínio analítico, algoritmos de transformação matemática e decodificadores binários.
-   - Todo módulo público deve conter: testes unitários exaustivos, testes baseados em propriedades (*Property-Based Testing* via `proptest`), doc-tests executáveis (`cargo test --doc`) e testes de robustez/fuzzing para formatos binários.
+## 2. Onde fica cada coisa
 
-7. **Rigor Acadêmico Máximo e Documentação Formal**:
-   - Algoritmos de cálculo, taxas epidemiológicas e transformações territoriais devem ter suas formulações matemáticas formalmente documentadas em **LaTeX** nas docstrings.
-   - Validações contra tabelas e dados canônicos oficiais (IBGE, Ministério da Saúde, OMS).
+| Caminho | O que é |
+|---|---|
+| `crates/brhealth-core/src/domain/` | Cálculos, classificações, esquemas e contratos (`ports/`, `source_spi.rs`) |
+| `crates/brhealth-core/src/decoders/` | Leitura de `.dbc`, `.dbf`, CSV, JSON e NetCDF |
+| `crates/brhealth-core/src/sources/` | Uma fonte por arquivo, por órgão |
+| `crates/brhealth-core/src/infrastructure/` | Download, cache e estado |
+| `crates/brhealth-python/`, `crates/brhealth-r/` | Pacotes de Python e R. **O R tem o próprio `Cargo.lock`**, em `src/rust/` |
+| `crates/brhealth-cli/`, `crates/brhealth-mcp/` | Linha de comando e servidor para IA |
+| `crates/brhealth-ffi/`, `bindings/` | Interface C, usada por C++ e Java |
+| `docs/` | Site e manual. `docs/historico/` é registro antigo: não siga como instrução |
+| `incubadora/` | Código guardado para uso futuro, fora da compilação |
 
-8. **Direitos Autorais e Licenciamento**:
-   - O projeto é licenciado sob a **GNU Affero General Public License v3 (AGPLv3)** com modelo de duplo licenciamento comercial exclusivo do criador.
-   - O aviso de direitos autorais perpétuo deve ser rigorosamente mantido em todos os cabeçalhos de arquivos e documentações:
-     `Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.`
+## 3. Antes de concluir
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+python3 scripts/check_markdown.py      # se mexeu em .md
+python3 scripts/check_docs.py          # se mexeu em exemplos ou na API de Python
+python3 scripts/formulas_page.py --check   # se mexeu em formulas.yaml (precisa de PyYAML)
+brhealth status                        # se mexeu em fontes: baixa uma amostra real
+```
+
+`scripts/test_sources.*` usa dados simulados e **não** mostra se uma fonte está no ar.
+
+O repositório é **público**: não inclua dados pessoais, credenciais nem arquivos de terceiros sem licença. Commits seguem *Conventional Commits*, em português.
+
+## 4. Skills e agente
+
+Ficam em `.agents/skills/`. O Claude Code as lê por `.claude/skills`, um atalho para a mesma pasta.
+
+| Tarefa | Use |
+|---|---|
+| Criar ou mudar indicador, fórmula ou classificação | `calculo-epidemiologico` |
+| Criar ou consertar uma fonte ou um leitor de arquivo | `fonte-de-dados` |
+| Número diferente do TabNet ou de outro programa; rastrear um valor | `conferir-resultado` |
+| Publicar uma versão | `publicar-versao` |
+| Revisar o método e as referências de uma mudança | agente `revisor-metodologico` (`.claude/agents/`) |
