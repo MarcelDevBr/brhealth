@@ -72,7 +72,7 @@ Conversa real no Claude Code, com o modelo Claude Sonnet, em 02/01/2027.
 | *Quais foram as 5 principais causas de morte em Rio Branco em 2022?* | Sim. Códigos mal definidos, como R99, também aparecem na contagem |
 | *Quantos partos cesáreos houve no Acre em 2022?* | Sim |
 | *J45.9 é condição sensível à atenção primária?* | Sim |
-| *Quantas mulheres foram internadas por asma?* | Não: as internações ainda não têm sexo nem idade |
+| *Quantas mulheres foram internadas por asma em Campinas em 2024?* | Sim |
 | *Quantos casos de dengue houve em 2024?* | Não pela IA. Use Python, R ou o terminal |
 | *Qual o total do Brasil?* | Não em uma só pergunta: é uma UF por consulta |
 
@@ -146,9 +146,9 @@ Conta internações, óbitos ou nascidos vivos de uma UF ou município em um ano
 | `month` | Só internações: um mês de processamento |
 | `cid10` | Códigos ou intervalos: `J45`, `J45-J46`, `I10,I11` |
 | `csap_only` | Só internações: apenas condições sensíveis à atenção primária |
-| `sex`, `age_min`, `age_max` | Óbitos e nascimentos. Nos nascimentos, a idade é a da mãe |
+| `sex`, `age_min`, `age_max` | As três bases. Nos nascimentos, a idade é a da mãe |
 | `maternal_only` | Só óbitos maternos |
-| `group_by` | `month`, `municipality`, `cause`, `chapter`, `csap_group`, `sex`, `age_band`, `race` ou `delivery_type` |
+| `group_by` | `month`, `municipality`, `cause`, `chapter`, `csap_group`, `sex`, `age_band`, `race` ou `delivery_type`. Nas internações, `race` só existe a partir de 2008 |
 | `limit` | Maiores grupos a mostrar, até 100 (padrão: 20). O resto é somado em "Demais" |
 
 Antes de usar o número:
@@ -224,6 +224,5 @@ A consulta grava os microdados no cache do computador que roda o servidor (`~/.b
 
 - consulta às outras 24 bases;
 - taxas por habitante na própria consulta e total do país em uma só pergunta;
-- sexo e idade nas internações, que o BRHealth ainda não extrai do SIH;
 - busca de CID-10 por termo clínico;
 - exportação em Excel ou de pacote para artigo.

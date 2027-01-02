@@ -72,7 +72,16 @@ Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao
 ```
 
 - O BRHealth não exclui essas linhas sozinho, porque valor pago e dias de permanência dependem delas. Filtre ao contar internações; o efeito é maior em psiquiatria e tuberculose.
-- Referência: dicionário `SIHSUS/200801_/Doc/IT_SIHSUS_1603.pdf`.
+- **Sexo:** `SEXO` 1 é masculino; 2 e 3 são feminino. Outro valor é nulo.
+- **Idade:** `IDADE` vem na unidade de `COD_IDADE`: 1 horas, 2 dias, 3 meses, 4 anos e 5 anos acima de 100. Em anos completos:
+
+```math
+\text{idade} = \begin{cases} 0 & \text{horas, dias e 0 a 12 meses} \\ \text{IDADE} & \text{anos} \\ 100 + \text{IDADE} & \text{código 5} \end{cases}
+```
+
+- Como no TabWin, 12 meses contam como menor de 1 ano. Acima disso, ou com outra unidade, a idade é nula.
+- **Raça/cor:** só a partir de 2008. No SIH, **3 é parda e 4 é amarela**, o contrário do SIM; 99 é nulo.
+- Referências: dicionário `SIHSUS/200801_/Doc/IT_SIHSUS_1603.pdf` e tabelas `SEXO.CNV`, `RACACOR.CNV` e `IDADE18.CNV` do `TAB_SIH.zip`, em [SIHSUS/200801_/Auxiliar](ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Auxiliar/).
 - **Conferido:** Acre, 2022: 12 arquivos e 49.547 linhas. O SHA-256 de `RDAC2207.dbc`, calculado à parte, é igual ao do manifesto.
 
 ### 3.3 SIA — produção ambulatorial
@@ -206,6 +215,7 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 | SIA, mês em duas partes | São Paulo, 12/2011 | 4.555.085 linhas; 80.931.940 apresentadas; 79.395.731 aprovadas; R$ 369.030.406,71 | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qauf.def) |
 | SIH | Moradores de Campinas, 2024 | 60.552 AIH; 60.452 sem as 100 de tipo 5 | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def): 60.550 AIH aprovadas e 60.450 internações. Veja 9.2 |
 | Consulta do MCP | Moradores de Campinas, 2024 | 533 internações por asma (J45-J46), R$ 646.590,07 e 2 óbitos; 11.465 nascidos vivos; 8.972 óbitos, 4.351 de mulheres | **Igual** ao TabNet ([SIH](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def), [SINASC](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sinasc/cnv/nvsp.def), [SIM](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sim/cnv/obt10sp.def)) |
+| SIH por sexo, idade e raça | Internações por asma (J45-J46) de moradores de Campinas, 2024 | 285 homens e 248 mulheres; 12 faixas de idade, no total e só mulheres; 256 brancas, 20 pretas e 257 pardas | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def) em todas as células |
 | CSAP, classificação | 28.600 códigos, de A00 a Z99.9, com e sem subcategoria | 19 grupos | **Igual** ao [csapAIH 0.0.5.1](https://github.com/fulvionedel/csapAIH), código a código |
 | CSAP, contagem | Moradores de Campinas internados em 2024 | 60.039 internações, 9.200 por CSAP | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp): 60.039 e 9.190. Veja 9.2 |
 | MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |

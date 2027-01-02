@@ -35,7 +35,7 @@ or a commercial license agreement directly with the author.
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
 | `datasus.sim` | Sistema de Informações sobre Mortalidade (SIM/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–atual | Anos mais recentes podem ser preliminares; audite causas mal definidas (CID-10 `R00–R99`) e padronize por idade em comparações inter-regionais. |
 | `datasus.sinasc` | Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Diária / Anual | 1996–atual | Verifique completude de escolaridade materna, raça/cor e consultas pré-natal, especialmente antes de 2011 (revisão da DNV). |
-| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–atual | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. Para contar internações como o TabNet, exclua `aih_type = "5"`. |
+| `datasus.sih` | Sistema de Informações Hospitalares (SIHSUS RD/AIH - DATASUS) | Ministério da Saúde (Brasil) | `Stable` | Mensal / Competência | 1998–atual | Cobre exclusivamente internações financiadas pelo SUS (AIH), excluindo saúde suplementar; um mesmo paciente pode gerar múltiplas AIHs/ano. Para contar internações como o TabNet, exclua `aih_type = "5"`. Traz sexo, idade em anos e, a partir de 2008, raça/cor. |
 | `datasus.sinan` | SINAN - Sistema de Informação de Agravos de Notificação | DATASUS / Ministério da Saúde | `Stable` | Diária / Semanal / Mensal | 2000–atual | Sujeito a atraso de digitação, encerramento tardio de casos e subnotificação durante picos epidêmicos. |
 | `datasus.siasus` | SIASUS - Sistema de Informações Ambulatoriais do SUS | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2008–atual | Exige o mês. O valor é o aprovado e corresponde a `quantity_approved`. Volume elevado de produção ambulatorial (BPA/APAC); verifique regras de competência e notas técnicas da tabela SIGTAP antes de séries longas. |
 | `datasus.cnes` | CNES - Cadastro Nacional de Estabelecimentos de Saúde | DATASUS / Ministério da Saúde | `Stable` | Mensal | 2005–atual | Exige o mês. Cadastro mensal de estabelecimentos, leitos e equipes; filtre por competência (`ano/mês`) e distinga leitos SUS de não-SUS. |
@@ -174,7 +174,9 @@ Extraído literalmente de `brhealth_core::domain::catalog::source_dictionary` e 
 | `2` *(ou `F`)* | Feminino | Female | Femenino |
 | `0` / `9` *(ou `I`)* | Ignorado | Unknown | Ignorado |
 
-### 5.2 `RACACOR` (Alias: `RACA_COR`, `race_ethnicity`)
+### 5.2 `RACACOR` (Alias: `race_ethnicity`)
+
+Códigos do SIM e do SINASC. No SIH, o campo é `RACA_COR` e **3 é parda e 4 é amarela**; use `dictionary("datasus.sih", "RACA_COR")` em Python ou `source_dictionary()` em R.
 
 | Código | Português (`pt`) | English (`en`) | Español (`es`) |
 | :---: | :--- | :--- | :--- |

@@ -647,6 +647,14 @@ async fn test_source_sih() {
     assert_eq!(column_sum(&batch, "icu_days"), 1_613.0);
     assert_eq!(count(&batch, "death_outcome", "true"), 210);
     assert_eq!(count(&batch, "aih_type", "1"), 3977); // nenhuma continuação neste mês
+    // Somados no arquivo original, com as tabelas SEXO.CNV e RACACOR.CNV do TabWin
+    assert_eq!(count(&batch, "sex", "F"), 2556);
+    assert_eq!(count(&batch, "sex", "M"), 1421);
+    assert_eq!(count(&batch, "race_ethnicity", "Parda"), 2652);
+    assert_eq!(count(&batch, "race_ethnicity", "Amarela"), 108);
+    assert_eq!(count(&batch, "race_ethnicity", ""), 1082);
+    assert_eq!(count(&batch, "age_years", "0"), 137 + 71); // dias e meses
+    assert_eq!(count(&batch, "age_years", ""), 0);
     // DIAG_SECUN vem zerado desde 2014; o diagnóstico está em DIAGSEC1
     assert_eq!(count(&batch, "secondary_diagnosis_icd10", ""), 3977 - 358);
 

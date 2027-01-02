@@ -31,6 +31,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **SIH com sexo, idade e raça/cor:** colunas `sex`, `age_years` e `race_ethnicity`, também como filtro e grupo na consulta do MCP. Iguais ao TabNet nas internações por asma de Campinas, 2024.
 - **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.
 - **Fórmulas e rastro:** `formula()` em Python e `formula_info()` em R devolvem equação em LaTeX, suposições, quando não usar e referências. Cada resultado traz os valores de entrada e a versão do programa. Veja [docs/FORMULAS.md](docs/FORMULAS.md).
 - **Links do site:** os botões da página inicial abriam erro 404. Os endereços antigos da documentação agora levam à página atual, e `check_markdown.py` confere também os links para o site e para o repositório.
@@ -63,6 +64,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Arquivos `.dbc`:** lidos em blocos. No SIA de São Paulo de dezembro de 2011 (4,5 milhões de linhas), o pico de memória caiu de 2,4 GB para 0,75 GB, com o mesmo resultado.
 
 ### Corrigido
+- **Dicionário de raça/cor do SIH:** trocava parda e amarela, porque usava os códigos do SIM. No SIH, 3 é parda e 4 é amarela.
 - **Documentação:** fórmulas, avisos, menus e links internos que apareciam quebrados no GitHub ou no site. `scripts/check_markdown.py` confere isso em cada pull request.
 - **Cache em Python, R e C:** era lido, mas nunca gravado, e cada consulta baixava tudo de novo. Agora a cópia é gravada, compactada e conferida pelo SHA-256 antes do uso.
 - **CSAP igual à Portaria SAS/MS 221/2008.** Entram A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77; saem O15, O20.0 e O60; A51 a A53 passam do grupo 19 para o 1. `is_csap` do SIH é sempre calculado.

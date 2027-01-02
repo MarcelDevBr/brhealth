@@ -135,6 +135,25 @@ async fn deaths_by_sex_and_age() {
     assert_eq!(groups[0]["key"], "80+");
 }
 
+/// Valores contados nas colunas originais `SEXO`, `COD_IDADE` e `IDADE` do arquivo.
+#[tokio::test]
+async fn admissions_by_sex_and_age() {
+    let (state, _cache) = state(false);
+    for (filter, expected) in [
+        (json!({"sex": "F"}), 2556),
+        (json!({"sex": "M"}), 1421),
+        (json!({"sex": "F", "age_min": 60, "age_max": 99}), 356),
+        (json!({"age_min": 100}), 5),
+    ] {
+        let mut args = json!({"dataset": "admissions", "uf": "AC", "year": 2022, "month": 1});
+        for (key, value) in filter.as_object().expect("filtro") {
+            args[key] = value.clone();
+        }
+        let r = query(&state, args).await;
+        assert_eq!(r["result"]["total"]["events"], expected, "{filter}: {r:#}");
+    }
+}
+
 #[tokio::test]
 async fn doubtful_requests_are_refused_instead_of_answered() {
     let (state, _cache) = state(false);
@@ -144,8 +163,8 @@ async fn doubtful_requests_are_refused_instead_of_answered() {
             "sexo",
         ),
         (
-            json!({"dataset": "admissions", "uf": "AC", "year": 2022, "sex": "F"}),
-            "Sexo",
+            json!({"dataset": "admissions", "uf": "AC", "year": 2022, "maternal_only": true}),
+            "matern",
         ),
         (
             json!({"dataset": "deaths", "uf": "AC", "year": 2022, "month": 1}),

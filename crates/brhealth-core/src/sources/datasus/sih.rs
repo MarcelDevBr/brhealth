@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use arrow::array::{ArrayRef, StringArray};
+use arrow::array::{ArrayRef, StringArray, UInt16Array};
 use arrow::compute::concat_batches;
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
@@ -15,7 +15,8 @@ use async_trait::async_trait;
 use super::helpers::{
     build_code_opt_col, build_computed_bool_col, build_csap_col, build_date32_opt_col,
     build_f64_opt_col, build_ibge_opt_col, build_u16_opt_col, canonical_batch,
-    ensure_supported_year, fetch_table, get_code, require_columns, required_month, required_uf,
+    ensure_supported_year, fetch_table, get_code, get_str_value, get_u16_value, require_columns,
+    required_month, required_uf,
 };
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
@@ -24,7 +25,7 @@ use crate::domain::source_spi::{
     SourceMaturity, SourceMetadata, current_year,
 };
 
-const COLUMNS: [&str; 14] = [
+const COLUMNS: [&str; 18] = [
     "N_AIH",
     "MUNIC_RES",
     "MUNIC_MOV",
@@ -39,7 +40,47 @@ const COLUMNS: [&str; 14] = [
     "UTI_MES_TO",
     "MORTE",
     "IDENT",
+    "SEXO",
+    "COD_IDADE",
+    "IDADE",
+    "RACA_COR", // só a partir de 2008
 ];
+
+/// Sexo pela tabela `SEXO.CNV` do TabWin: no SIH, feminino é `3` (ou `2`), não só `2` como no SIM.
+fn decode_sex(code: &str) -> Option<&'static str> {
+    match code {
+        "1" => Some("M"),
+        "2" | "3" => Some("F"),
+        _ => None,
+    }
+}
+
+/// Raça/cor pela tabela `RACACOR.CNV` do TabWin do SIH.
+///
+/// A ordem difere da do SIM e do SINASC: aqui `03` é parda e `04`, amarela.
+fn decode_race(code: &str) -> Option<&'static str> {
+    match code.trim_start_matches('0') {
+        "1" => Some("Branca"),
+        "2" => Some("Preta"),
+        "3" => Some("Parda"),
+        "4" => Some("Amarela"),
+        "5" => Some("Indígena"),
+        _ => None,
+    }
+}
+
+/// Idade em anos completos, conforme a unidade $u$ (`COD_IDADE`) e o valor $v$ (`IDADE`), pela
+/// tabela `IDADE18.CNV` do TabWin:
+///
+/// $$\text{anos} = \begin{cases} 0 & u \in \{1, 2, 3\} \text{ (horas, dias, meses)} \\ v & u = 4 \\ 100 + v & u = 5 \end{cases}$$
+fn decode_age(unit: &str, value: u16) -> Option<u16> {
+    match (unit, value) {
+        ("1" | "2", _) | ("3", 0..=12) => Some(0),
+        ("4", 0..=99) => Some(value),
+        ("5", 0..=99) => Some(100 + value),
+        _ => None,
+    }
+}
 
 /// Adaptador SPI para o SIHSUS (AIH Reduzida - RD) do DATASUS.
 ///
@@ -85,6 +126,9 @@ impl SihDataSource {
                 "DIAG_PRINC",
                 "VAL_TOT",
                 "MORTE",
+                "SEXO",
+                "COD_IDADE",
+                "IDADE",
             ],
         )?;
         let n = raw.num_rows();
@@ -93,6 +137,17 @@ impl SihDataSource {
             Arc::new(StringArray::from_iter((0..n).map(|i| {
                 get_code(raw, "PROC_REA", i).filter(|code| code.len() == 10)
             })));
+        let decoded = |column: &str, decode: fn(&str) -> Option<&'static str>| -> ArrayRef {
+            Arc::new(StringArray::from_iter(
+                (0..n).map(|i| get_str_value(raw, column, i).and_then(decode)),
+            ))
+        };
+        let age: ArrayRef = Arc::new(UInt16Array::from_iter((0..n).map(|i| {
+            decode_age(
+                get_str_value(raw, "COD_IDADE", i)?,
+                get_u16_value(raw, "IDADE", i)?,
+            )
+        })));
         canonical_batch(
             self.target_schema(),
             vec![
@@ -110,6 +165,9 @@ impl SihDataSource {
                 build_computed_bool_col(raw, "MORTE", "1", n),
                 build_csap_col(raw, "DIAG_PRINC", n),
                 build_code_opt_col(raw, &["IDENT"], n),
+                decoded("SEXO", decode_sex),
+                age,
+                decoded("RACA_COR", decode_race),
             ],
         )
     }
@@ -206,5 +264,37 @@ impl HealthDataSourceSPI for SihDataSource {
             None => self.fetch_year(params, context).await?,
         };
         Ok(vec![batch])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    #[test]
+    fn codes_follow_the_official_sih_tables() {
+        assert_eq!(decode_sex("1"), Some("M"));
+        assert_eq!((decode_sex("2"), decode_sex("3")), (Some("F"), Some("F")));
+        assert_eq!((decode_sex("0"), decode_sex("9")), (None, None));
+        assert_eq!(decode_race("03"), Some("Parda"));
+        assert_eq!(decode_race("04"), Some("Amarela"));
+        assert_eq!((decode_race("99"), decode_race("00")), (None, None));
+    }
+
+    #[test]
+    fn age_uses_the_unit() {
+        assert_eq!(decode_age("2", 28), Some(0));
+        assert_eq!((decode_age("3", 12), decode_age("3", 13)), (Some(0), None));
+        assert_eq!(decode_age("4", 63), Some(63));
+        assert_eq!(decode_age("5", 8), Some(108));
+        assert_eq!((decode_age("0", 0), decode_age("9", 99)), (None, None));
+    }
+
+    proptest! {
+        #[test]
+        fn age_is_never_implausible(unit in "[0-9]", value in any::<u16>()) {
+            prop_assert!(decode_age(&unit, value).is_none_or(|age| age < 200));
+        }
     }
 }

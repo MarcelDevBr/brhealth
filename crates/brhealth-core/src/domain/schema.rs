@@ -42,6 +42,9 @@ impl CanonicalSchemas {
             Field::new("death_outcome", DataType::Boolean, true),
             Field::new("is_csap", DataType::Boolean, true),
             Field::new("aih_type", DataType::Utf8, true),
+            Field::new("sex", DataType::Utf8, true),
+            Field::new("age_years", DataType::UInt16, true),
+            Field::new("race_ethnicity", DataType::Utf8, true),
         ]))
     }
 
