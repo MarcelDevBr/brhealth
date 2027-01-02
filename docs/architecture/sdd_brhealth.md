@@ -188,7 +188,7 @@ Os schemas canônicos definem a estrutura formal unificada para cada domínio te
 - `maternal_death`: Boolean (Indicador de morte materna)
 
 #### 2. Morbidade Hospitalar (SIHSUS - RD/AIH)
-- `aih_number`: Utf8
+- `record_id`: Utf8
 - `municipality_residence`: Utf8 (7 dígitos)
 - `municipality_hospital`: Utf8 (7 dígitos)
 - `admission_date`: Date32
@@ -201,6 +201,8 @@ Os schemas canônicos definem a estrutura formal unificada para cada domínio te
 - `icu_days`: UInt16 (Dias em UTI)
 - `death_outcome`: Boolean (Desfecho em óbito)
 - `is_csap`: Boolean (Indicador de Condição Sensível à Atenção Primária)
+- `aih_type`: Utf8 (Tipo da AIH; `5` é continuação de internação longa)
+- `csap_group_id` e `csap_group_name`: grupo de CSAP, de 1 a 19 (com `enrich_csap`)
 
 ---
 
@@ -284,6 +286,24 @@ Implementação nativa dos critérios da **Portaria MS/SAS nº 221/2008**:
 ---
 
 ## 7. Estrutura do Cargo Workspace e Engenharia de Build
+
+### Tecnologias
+
+| Área | Tecnologia | Para quê |
+|---|---|---|
+| Linguagem | Rust, edição 2024 (1.89 ou mais novo) | Núcleo, terminal e servidor |
+| Dados em memória e disco | Apache Arrow e Parquet 60.3 | Tabelas colunares, troca sem cópia e cache |
+| Rede | `tokio` e `reqwest` com `rustls` | Downloads assíncronos por HTTP; o FTP tem cliente próprio |
+| Arquivos do DATASUS | Descompressor PKWARE DCL e leitor DBF próprios | `.dbc` e `.dbf` sem programas externos |
+| Outros formatos | `csv`, `calamine`, `zip`, `flate2`, `encoding_rs` | CSV, planilhas, compactados, CRC-32 e acentos |
+| Espacial | `h3o` e implementação própria do S2 | Células H3 e S2 |
+| Proveniência | `sha2` e JSON-LD | SHA-256 e W3C PROV-O |
+| Fontes declarativas | `serde_yaml` | Bases novas descritas em YAML |
+| Terminal e MCP | `clap` e `axum` | Comandos e servidor HTTP |
+| Python | PyO3 0.30 (`abi3-py310`) e `maturin` | Um pacote para Python 3.10 ou mais novo |
+| R | `extendr` 0.9, `arrow_extendr` e `nanoarrow` | Pacote nativo |
+| C, C++ e Java | C ABI, C++20 e Foreign Function & Memory API | Uso em outros sistemas |
+| Testes | `proptest` e `criterion` | Testes por propriedade e desempenho |
 
 ### Estrutura de Diretórios do Workspace
 ```text

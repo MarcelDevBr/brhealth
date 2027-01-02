@@ -1,6 +1,6 @@
 # Painel Executivo de Status — BRHealth (Visão PO / GP / Arquiteto / SM)
 
-> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
 
 > **Propósito:** Painel único de controle para acompanhar, em 10 segundos, o que cada agente autônomo está planejando, executando, testando ou já entregou via commit/push — sem precisar ler código linha por linha.
 >

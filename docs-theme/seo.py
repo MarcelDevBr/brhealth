@@ -29,21 +29,21 @@ PAGES = {
         "Instalar o BRHealth em Python, R e linha de comando",
         "Como instalar o BRHealth para usar dados do DATASUS e do IBGE em Python, R, linha de comando, C++ e Java, no Linux, macOS e Windows.",
     ),
-    "USAGE_GUIDE.md": (
-        "Manual do BRHealth: linha de comando, Python e R",
-        "Manual do BRHealth com exemplos para baixar dados do DATASUS e do IBGE, classificar internações evitáveis e calcular indicadores de saúde.",
+    "MANUAL.md": (
+        "Manual do BRHealth: dados do SUS em Python, R e terminal",
+        "Manual completo: baixar dados do DATASUS e do IBGE, abrir .dbc, exportar para Excel, calcular internações evitáveis e mortalidade e citar a fonte.",
     ),
-    "PYTHON_QUICKSTART.md": (
-        "Guia rápido: dados de saúde do Brasil em Python",
-        "Receitas prontas em Python para dados do DATASUS: óbitos, internações, códigos de município do IBGE, CSAP, APVP e taxas padronizadas.",
+    "FUNCIONALIDADES.md": (
+        "O que o BRHealth faz em Python, R e no terminal",
+        "Lista completa de funções do BRHealth para dados do DATASUS e do IBGE, com o que existe em Python, R, terminal, assistentes de IA e Rust.",
+    ),
+    "DESENVOLVEDORES.md": (
+        "Dados do DATASUS em Rust, C++ e Java",
+        "Como usar o BRHealth em sistemas Rust, C++ e Java para ler dados do DATASUS, classificar CSAP e validar municípios do IBGE.",
     ),
     "PYTHON_GUIDE.md": (
         "Guia completo de Python para DATASUS e IBGE",
         "Todas as funções do BRHealth em Python, com exemplos para Google Colab e Jupyter usando dados do DATASUS, do IBGE e de clima.",
-    ),
-    "BRHealth_API_Python_Ciencia_de_Dados.md": (
-        "API Python para pesquisadores em saúde",
-        "Referência da API Python do BRHealth para pesquisa em saúde coletiva e epidemiologia com dados do DATASUS.",
     ),
     "DECISOES_METODOLOGICAS.md": (
         "Metodologia: regras de cálculo e conferência com o TabNet",
@@ -81,17 +81,17 @@ PAGES = {
 
 # Registros internos antigos: continuam no site, mas fora dos buscadores.
 NOT_INDEXED = {
-    "BRHealth_Analise_Tecnica.md",
-    "architecture/ideia.md",
-    "ROADMAP_MELHORIAS.md",
-    "STATUS_BOARD.md",
-    "logs/AGENT_ACTIVITY_LOG.md",
-    "academic/RESEARCH_LOG.md",
-    "academic/AGENTIC_FRAMEWORK_PLAYBOOK.md",
-    "academic/QA_AUDIT_REPORT.md",
-    "architecture/backlog_pendencias_implementacao.md",
-    "ai/ANTIGRAVITY_DEV_PLAYBOOK.md",
-    "ai/AGENTES_INDEPENDENTES.md",
+    "historico/AGENTES_INDEPENDENTES.md",
+    "historico/AGENTIC_FRAMEWORK_PLAYBOOK.md",
+    "historico/AGENT_ACTIVITY_LOG.md",
+    "historico/ANTIGRAVITY_DEV_PLAYBOOK.md",
+    "historico/BRHealth_Analise_Tecnica.md",
+    "historico/QA_AUDIT_REPORT.md",
+    "historico/RESEARCH_LOG.md",
+    "historico/ROADMAP_MELHORIAS.md",
+    "historico/STATUS_BOARD.md",
+    "historico/backlog_pendencias_implementacao.md",
+    "historico/ideia.md",
 }
 
 
@@ -108,6 +108,8 @@ def on_page_context(context, page, config, nav):
     source = page.file.src_uri
     if source in PAGES:
         page.meta["seo_title"], page.meta["description"] = PAGES[source]
+    if source == "FUNCIONALIDADES.md":
+        page.meta["hide"] = ["toc"]  # a tabela precisa da largura toda
     if source in NOT_INDEXED:
         page.meta["robots"] = "noindex"
     return context

@@ -4,7 +4,7 @@ Licensed under the GNU Affero General Public License v3 (AGPLv3)
 or a commercial license agreement directly with the author.
 -->
 
-# Guia de Instalação e Configuração Modular - BRHealth
+# Instalação
 
 O **BRHealth** foi projetado com uma arquitetura estritamente desacoplada. O núcleo do motor analítico (**Core & CLI**) não possui dependências externas além do compilador Rust.
 
@@ -19,7 +19,7 @@ O BRHealth tem como foco principal de análise as linguagens **Python** e **R**.
 ```text
                                +-----------------------------+
                                |     BRHealth Core (Rust)    |
-                               |    (Apenas Rust 1.85+)      |
+                               |    (Apenas Rust 1.89+)      |
                                +--------------+--------------+
                                               |
         +----------------------+--------------+--------------+----------------------+
@@ -56,7 +56,7 @@ O BRHealth tem como foco principal de análise as linguagens **Python** e **R**.
 > Se você pretende utilizar o BRHealth apenas via **Linha de Comando (CLI)** ou como **biblioteca Rust**, você **NÃO precisa de Python, R, Java, CMake ou Clang**. Apenas o Rust é necessário.
 
 ### Pré-requisitos:
-- **Rust Toolchain 1.85+** (Edição 2024).
+- **Rust Toolchain 1.89+** (Edição 2024).
 - **Git**.
 
 ### Instalação:
@@ -73,6 +73,11 @@ cd brhealth
 # 3. Compilar e instalar a CLI globalmente
 cargo install --path crates/brhealth-cli
 ```
+
+Sem clonar o repositório: `cargo install --git https://github.com/MarcelDevBr/brhealth.git brhealth-cli`.
+
+> [!NOTE]
+> Ainda não há executável pronto para baixar: a versão 0.1.0 publicou só os pacotes de Python. Os scripts `scripts/install.sh` e `scripts/install.ps1` passam a funcionar na próxima versão.
 
 ### Verificação do CLI:
 ```bash
@@ -114,7 +119,7 @@ Recomendado para contribuidores que desejam modificar o código em Rust ou na ex
 
 #### Pré-requisitos Adicionais:
 - **Python 3.10+** (Recomendado: 3.11 ou 3.12).
-- **Rust Toolchain 1.85+** (Edição 2024).
+- **Rust Toolchain 1.89+** (Edição 2024).
 - **Maturin** (compilador de extensões nativas PyO3).
 
 #### Passo a Passo de Instalação:
@@ -298,8 +303,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 ## 8. Solução de Problemas Comuns (Troubleshooting)
 
-### A. "error: package require rustc 1.85.0 or newer"
-- **Causa**: Sua versão do compilador Rust está abaixo da Edição 2024.
+### A. "error: package require rustc 1.89.0 or newer"
+- **Causa**: Sua versão do compilador Rust é antiga. O projeto exige a 1.89 ou mais nova.
 - **Solução**:
   ```bash
   rustup update stable

@@ -14,7 +14,7 @@ Native R bindings for the **BRHealth** high-performance Rust + Apache Arrow publ
 ## Prerequisites
 
 - **R** (>= 4.2) with `jsonlite` and `nanoarrow`
-- **Rust toolchain** (`cargo` >= 1.88)
+- **Rust toolchain** (`cargo` >= 1.89)
 
 ## Installation (Local Development)
 

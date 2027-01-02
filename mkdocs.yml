@@ -100,42 +100,41 @@ validation:
 
 nav:
   - Início: README.md
-  - Primeiros Passos:
-      - Instalação Modular: INSTALLATION.md
-      - Manual Prático Geral: USAGE_GUIDE.md
+  - Usar:
+      - Manual do Usuário: MANUAL.md
+      - Instalação: INSTALLATION.md
+      - Funcionalidades: FUNCIONALIDADES.md
+      - As 27 Bases: CATALOGO_BASES.md
+      - Referência de Python: PYTHON_GUIDE.md
+      - Cache e Objetos Devolvidos: BRHealth_Objetos_API_Universal.md
   - Guias Práticos:
       - Baixar Dados do DATASUS em Python: guias/baixar-dados-datasus-python.md
       - Ler Arquivos .dbc: guias/ler-arquivo-dbc.md
       - Internações por Município (SIH): guias/internacoes-sih-por-municipio.md
-  - 🐍 Python:
-      - ⚡ Guia Rápido (Quickstart): PYTHON_QUICKSTART.md
-      - 📘 Guia Definitivo: PYTHON_GUIDE.md
-      - 📋 API para Pesquisadores: BRHealth_API_Python_Ciencia_de_Dados.md
-  - 🏥 Bioestatística & Economia:
-      - 📐 Decisões Metodológicas e Referências: DECISOES_METODOLOGICAS.md
-      - Custos Hospitalares de CSAP: architecture/exemplo_analise_custos_csap.md
-  - 📐 Arquitetura & Engenharia:
-      - Software Design Document (SDD): architecture/sdd_brhealth.md
-      - Objetos da API Universal: BRHealth_Objetos_API_Universal.md
-      - Extensão de Fontes (SPI): EXTENDING_BRHEALTH.md
+      - Custo das Internações Evitáveis: architecture/exemplo_analise_custos_csap.md
+  - Metodologia:
+      - Decisões Metodológicas: DECISOES_METODOLOGICAS.md
       - Governança e LGPD: LGPD_GOVERNANCE.md
-      - Testes e Publicação (CI/CD): CICD_AND_WORKFLOWS.md
-      - 🏎️ Desempenho: BENCHMARKS.md
-      - 📚 Catálogo das 27 Bases: CATALOGO_BASES.md
+      - Desempenho: BENCHMARKS.md
       - Quando Usar Outra Ferramenta: ALTERNATIVAS.md
+  - Assistentes de IA:
+      - Servidor MCP: ai/BRHEALTH_MCP_SPEC.md
+      - Segurança dos Dados e Limites da IA: ai/DATA_SAFETY_AND_GUARDRAILS.md
+  - Desenvolvimento:
+      - Arquitetura e Tecnologias: architecture/sdd_brhealth.md
+      - Rust, C++ e Java: DESENVOLVEDORES.md
+      - Acrescentar uma Base: EXTENDING_BRHEALTH.md
+      - Testes e Publicação: CICD_AND_WORKFLOWS.md
       - O Que Vem a Seguir: ROADMAP.md
-  - 🤖 Assistentes de IA (MCP):
-      - 🔌 Servidor MCP: ai/BRHEALTH_MCP_SPEC.md
-      - 🛡️ Segurança dos Dados e Limites da IA: ai/DATA_SAFETY_AND_GUARDRAILS.md
-  - 🗂️ Registros Históricos:
-      - Análise Técnica: BRHealth_Analise_Tecnica.md
-      - Manifesto Conceitual: architecture/ideia.md
-      - 🏆 Plano de Melhorias (2026): ROADMAP_MELHORIAS.md
-      - 📋 Painel Executivo de Status: STATUS_BOARD.md
-      - 📝 Log de Atividades dos Agentes: logs/AGENT_ACTIVITY_LOG.md
-      - 🎓 Diário Científico (Pesquisa): academic/RESEARCH_LOG.md
-      - 🧩 Framework Multi-Agente (Lições): academic/AGENTIC_FRAMEWORK_PLAYBOOK.md
-      - 🔬 Relatório de Auditoria QA: academic/QA_AUDIT_REPORT.md
-      - Lacunas de Implementação: architecture/backlog_pendencias_implementacao.md
-      - 🎮 Playbook Antigravity: ai/ANTIGRAVITY_DEV_PLAYBOOK.md
-      - 🐝 Agentes Independentes: ai/AGENTES_INDEPENDENTES.md
+  - Registros Históricos:
+      - Visão Inicial: historico/ideia.md
+      - Plano de Melhorias (2026): historico/ROADMAP_MELHORIAS.md
+      - Análise Técnica da 0.1.0: historico/BRHealth_Analise_Tecnica.md
+      - Painel de Status: historico/STATUS_BOARD.md
+      - Lacunas de Implementação: historico/backlog_pendencias_implementacao.md
+      - Auditoria de Qualidade: historico/QA_AUDIT_REPORT.md
+      - Diário de Pesquisa: historico/RESEARCH_LOG.md
+      - Atividades dos Agentes: historico/AGENT_ACTIVITY_LOG.md
+      - Catálogo de Agentes: historico/AGENTES_INDEPENDENTES.md
+      - Playbook do Antigravity: historico/ANTIGRAVITY_DEV_PLAYBOOK.md
+      - Lições do Processo: historico/AGENTIC_FRAMEWORK_PLAYBOOK.md

@@ -1,6 +1,6 @@
 # Análise Técnica — Projeto BRHealth
 
-> ⚠️ **Registro histórico (2026).** Avaliação da versão 0.1.0; boa parte dos problemas já foi corrigida. O estado atual está em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+> ⚠️ **Registro histórico (2026).** Avaliação da versão 0.1.0; boa parte dos problemas já foi corrigida. O estado atual está em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
 
 **Repositório analisado:** `MarcelDevBr/brhealth` (branch `main`)
 **Versão avaliada:** `0.1.0` (código-fonte + pacote publicado no PyPI)

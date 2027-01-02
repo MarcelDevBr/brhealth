@@ -97,6 +97,11 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - MCP remoto: alertas e médias não revelam contagens suprimidas.
 - O espelho de dados valida as entradas antes de usá-las no shell.
 
+### Documentação
+- **Documentação reorganizada:** README mais curto e voltado a quem usa; [Manual do Usuário](docs/MANUAL.md) completo, por tarefa, em Python, R e terminal; [lista de funcionalidades](docs/FUNCIONALIDADES.md) por interface; e página para [Rust, C++ e Java](docs/DESENVOLVEDORES.md). O guia rápido e a página da API foram unidos ao manual e à referência de Python, e os registros antigos foram para `docs/historico/`.
+- **Correções na documentação:** o Rust mínimo é 1.89, não 1.85; ainda não há executável pronto para baixar; e o esquema do SIH na página de arquitetura traz as colunas reais.
+- **Tipos do Python (`.pyi`):** acrescentados `evaluate_csap`, `max_cache_days` e `fetch_reanalysis`, e corrigidos os parâmetros dos acessores.
+
 ## [0.1.0] - 2026-09-11
 
 ### Adicionado

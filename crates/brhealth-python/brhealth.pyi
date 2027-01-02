@@ -29,7 +29,7 @@ def validate_ibge_code(code: Union[str, int]) -> bool: ...
 def reconcile_historical_ibge_code(raw_code: Union[str, int]) -> str: ...
 
 # Geoespacial Analítico (H3 & S2)
-def latlng_to_h3(lat: f64, lng: f64, resolution: int) -> int: ...
+def latlng_to_h3(lat: float, lng: float, resolution: int) -> int: ...
 def h3_to_latlng(h3_index: int) -> Tuple[float, float]: ...
 def h3_index_to_coord(h3_index: int) -> Tuple[float, float]: ...
 def h3_grid_disk(h3_index: int, k: int) -> List[int]: ...
@@ -85,6 +85,7 @@ def fetch(
     assign_h3: Optional[int] = None,
     enrich_csap: bool = False,
     extra_filters: Optional[Dict[str, str]] = None,
+    max_cache_days: Optional[int] = None,
 ) -> RecordBatchWrapper: ...
 def read_dbc(
     path: Union[str, os.PathLike[str]],
@@ -135,6 +136,7 @@ class RecordBatchWrapper:
     def to_pyarrow(self) -> Any: ...
     def to_dict(self) -> Dict[str, List[Any]]: ...
     def to_pydict(self) -> Dict[str, List[Any]]: ...
+    def to_arrow_pointers(self) -> Tuple[int, int]: ...
     def export_fair_manifest(self, path: str) -> None: ...
     def missing_values(self) -> Dict[str, Dict[str, Union[int, float]]]: ...
     def quality_report(self, lang: str = "pt") -> Dict[str, Any]: ...
@@ -159,7 +161,8 @@ class VitalStatisticsAccessor:
         self,
         source: str = "SIM",
         jurisdiction: Optional[str] = None,
-        year: int = 2022,
+        year: int = 2024,
+        month: Optional[int] = None,
         harmonize_ibge: bool = True,
         assign_h3: Optional[int] = None,
     ) -> RecordBatchWrapper: ...
@@ -167,19 +170,21 @@ class VitalStatisticsAccessor:
 class NotificationsAccessor:
     def fetch(
         self,
-        disease: str,
+        disease: str = "DENG",
         jurisdiction: Optional[str] = None,
-        year: int = 2023,
+        year: int = 2024,
+        month: Optional[int] = None,
         harmonize_ibge: bool = True,
         assign_h3: Optional[int] = None,
     ) -> RecordBatchWrapper: ...
 
 class GlobalClimateAccessor:
-    def fetch(
+    def fetch_reanalysis(
         self,
-        source: str = "copernicus_era5",
-        year: int = 2023,
+        jurisdiction: Optional[str] = None,
+        year: int = 2024,
         month: Optional[int] = None,
+        grid_type: Optional[str] = None,
     ) -> RecordBatchWrapper: ...
 
 class DemographicsAccessor:
@@ -188,13 +193,16 @@ class DemographicsAccessor:
         source: str = "censo",
         jurisdiction: Optional[str] = None,
         year: int = 2022,
+        month: Optional[int] = None,
+        harmonize_ibge: bool = True,
     ) -> RecordBatchWrapper: ...
 
 class AmbulatoryAccessor:
     def fetch(
         self,
+        source: str = "SIA",
         jurisdiction: Optional[str] = None,
-        year: int = 2023,
+        year: int = 2024,
         month: Optional[int] = None,
         harmonize_ibge: bool = True,
     ) -> RecordBatchWrapper: ...
@@ -204,7 +212,7 @@ class EnvironmentalAccessor:
         self,
         source: str = "inmet",
         jurisdiction: Optional[str] = None,
-        year: int = 2023,
+        year: int = 2024,
         month: Optional[int] = None,
     ) -> RecordBatchWrapper: ...
 
@@ -212,8 +220,9 @@ class SocialAccessor:
     def fetch(
         self,
         jurisdiction: Optional[str] = None,
-        year: int = 2023,
+        year: int = 2024,
         month: Optional[int] = None,
+        harmonize_ibge: bool = True,
     ) -> RecordBatchWrapper: ...
 
 class Engine:
@@ -221,6 +230,7 @@ class Engine:
     def version(self) -> str: ...
     def source_count(self) -> int: ...
     def list_sources(self) -> List[str]: ...
+    def validate_ibge_code(self, code: Union[str, int]) -> bool: ...
     def validate_biological_consistency(self, icd10: str, sex: str, age_years: int) -> bool: ...
     def fetch(
         self,
@@ -232,7 +242,13 @@ class Engine:
         assign_h3: Optional[int] = None,
         enrich_csap: bool = False,
         extra_filters: Optional[Dict[str, str]] = None,
+        max_cache_days: Optional[int] = None,
     ) -> RecordBatchWrapper: ...
+    def evaluate_csap(
+        self,
+        wrapper: RecordBatchWrapper,
+        reference_population: Optional[int] = None,
+    ) -> Dict[str, Any]: ...
     @property
     def hospital_morbidity(self) -> HospitalMorbidityAccessor: ...
     @property

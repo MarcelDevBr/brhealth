@@ -26,8 +26,8 @@ Todos os agentes deste catálogo seguem o mesmo fluxo enxuto (modo hobby, **sem 
    - **Somente se 100% dos checks passarem:** executa `git add`, `git commit` (seguindo *Conventional Commits*, ex.: `feat(mcp): ...`, `refactor(core): ...`, `fix(cache): ...`) e **`git push` direto** (sem precisar abrir PR);
    - Se algum teste falhar, o agente corrige e retesta até ficar verde — **nunca faz push com teste quebrado**.
 3. **Etapa 3 — Relatório Executivo (Visão PO / GP / Arquiteto / SM) & Registro de Atividades:**
-   - Todo agente atualiza sua linha em **[docs/STATUS_BOARD.md](../STATUS_BOARD.md)** ao propor plano (`🟠 Aguardando OK`), iniciar (`🔵 Em Execução`), travar (`🔴 Bloqueado`) ou finalizar (`🟢 Concluído` + hash do commit).
-   - Todo agente registra suas atividades (arquivos tocados, decisões, resultados do gate e observações) em **[docs/logs/AGENT_ACTIVITY_LOG.md](../logs/AGENT_ACTIVITY_LOG.md)** para rastreabilidade de PO/GP e dados empíricos de pesquisa.
+   - Todo agente atualiza sua linha em **[docs/STATUS_BOARD.md](STATUS_BOARD.md)** ao propor plano (`🟠 Aguardando OK`), iniciar (`🔵 Em Execução`), travar (`🔴 Bloqueado`) ou finalizar (`🟢 Concluído` + hash do commit).
+   - Todo agente registra suas atividades (arquivos tocados, decisões, resultados do gate e observações) em **[docs/logs/AGENT_ACTIVITY_LOG.md](AGENT_ACTIVITY_LOG.md)** para rastreabilidade de PO/GP e dados empíricos de pesquisa.
    - Sempre que você pedir status (ou ao encerrar uma entrega), o agente responde em **5 linhas executivas, sem ruído técnico desnecessário**:
      - **Status & Progresso:** `🔵 Em Execução (70%)` ou `🟢 Concluído (100%)`
      - **O que entregou (PO):** valor prático para o usuário/pesquisador
@@ -113,7 +113,7 @@ Inclua LaTeX nas docstrings, testes proptest e valide com cargo test e cargo cli
 - **Frente:** Usabilidade (Sem TI) & Inovação IA
 - **Dono dos arquivos:** `crates/brhealth-mcp/` (novo crate no workspace) e integração em `crates/brhealth-cli/` (`brhealth mcp`)
 - **Missão:**
-  1. Criar o crate `crates/brhealth-mcp` seguindo [docs/ai/BRHEALTH_MCP_SPEC.md](BRHEALTH_MCP_SPEC.md).
+  1. Criar o crate `crates/brhealth-mcp` seguindo [docs/ai/BRHEALTH_MCP_SPEC.md](../ai/BRHEALTH_MCP_SPEC.md).
   2. Suportar **Dual-Mode**: `--stdio` (Claude Desktop / Antigravity / Ollama local) e `--http` (**Streamable HTTP** para **Google Gemini Web** e **ChatGPT Web**).
   3. Expor as 6 tools determinísticas (`list_sources`, `resolve_municipality`, `search_cid10`, `query_health_data`, `compute_epidemiological_report`, `export_research_bundle`) integradas aos guardrails bioestatísticos.
 - **Critério de Pronto (DoD):** Testes de integração validando handshake MCP + chamadas JSON-RPC de todas as 6 tools, zero `unwrap()`, Clippy limpo e documentação de conexão no Gemini/ChatGPT/Claude.
@@ -233,5 +233,5 @@ Quando quiser ver a mágica de vários agentes trabalhando ao mesmo tempo enquan
 ---
 
 ## Próxima Leitura
-- 🔌 **[Especificação Técnica do `brhealth-mcp`](BRHEALTH_MCP_SPEC.md)** — Detalhes de protocolo, tools e conexão no ChatGPT Web e Gemini Web.
-- 🗺️ **[Plano Mestre de Melhorias (5 Frentes)](../ROADMAP_MELHORIAS.md)** — Visão completa de prioridades e sprints.
+- 🔌 **[Especificação Técnica do `brhealth-mcp`](../ai/BRHEALTH_MCP_SPEC.md)** — Detalhes de protocolo, tools e conexão no ChatGPT Web e Gemini Web.
+- 🗺️ **[Plano Mestre de Melhorias (5 Frentes)](ROADMAP_MELHORIAS.md)** — Visão completa de prioridades e sprints.
