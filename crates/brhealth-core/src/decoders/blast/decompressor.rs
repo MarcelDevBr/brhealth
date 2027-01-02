@@ -14,6 +14,9 @@ use crate::domain::ports::outbound::PortError;
 /// Tamanho máximo da janela deslizante circular em bytes (4 KiB).
 pub const MAX_WINDOW_SIZE: usize = 4096;
 
+/// Tamanho a partir do qual a saída acumulada é entregue (64 KiB).
+const CHUNK_SIZE: usize = 1 << 16;
+
 /// Código de comprimento sentinela que demarca o fim do bloco/fluxo comprimido.
 pub const END_OF_STREAM_LENGTH: usize = 519;
 
@@ -90,6 +93,24 @@ impl BlastDecompressor {
     /// Retorna `PortError::DecompressionError` caso o cabeçalho seja inválido, ocorra término
     /// inesperado dos bits, corrupção da árvore de Huffman ou referência a histórico anterior ao início.
     pub fn decompress(&self, compressed_data: &[u8]) -> Result<Vec<u8>, PortError> {
+        let mut output = Vec::with_capacity(compressed_data.len().saturating_mul(3));
+        self.decompress_chunks(compressed_data, &mut |chunk| {
+            output.extend_from_slice(chunk);
+            Ok(())
+        })?;
+        Ok(output)
+    }
+
+    /// Como [`Self::decompress`], mas entrega a saída em blocos de cerca de 64 KiB.
+    ///
+    /// # Erros
+    ///
+    /// Os de [`Self::decompress`] e os que `sink` devolver, que interrompem a leitura.
+    pub fn decompress_chunks(
+        &self,
+        compressed_data: &[u8],
+        sink: &mut dyn FnMut(&[u8]) -> Result<(), PortError>,
+    ) -> Result<(), PortError> {
         if compressed_data.len() < 2 {
             return Err(PortError::DecompressionError(
                 "Fluxo PKWARE DCL vazio ou truncado (menos de 2 bytes de cabeçalho)".to_string(),
@@ -116,9 +137,13 @@ impl BlastDecompressor {
         let mut window = [0u8; MAX_WINDOW_SIZE];
         let mut next_pos: usize = 0;
         let mut first_window = true;
-        let mut output = Vec::with_capacity(compressed_data.len().saturating_mul(3));
+        let mut output = Vec::with_capacity(CHUNK_SIZE + END_OF_STREAM_LENGTH);
 
         loop {
+            if output.len() >= CHUNK_SIZE {
+                sink(&output)?;
+                output.clear();
+            }
             let is_match = reader.read_bit()?;
             if is_match == 1 {
                 // Sequência comprimida (match em histórico)
@@ -144,7 +169,6 @@ impl BlastDecompressor {
                     )));
                 }
 
-                output.reserve(length);
                 let mask = MAX_WINDOW_SIZE - 1;
                 for _ in 0..length {
                     let from_pos = next_pos.wrapping_sub(dist) & mask;
@@ -174,7 +198,7 @@ impl BlastDecompressor {
             }
         }
 
-        Ok(output)
+        sink(&output)
     }
 }
 

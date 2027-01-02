@@ -103,3 +103,48 @@ fn test_decompress_real_datasus_dbc_fixture() {
         "Campo CODMUNRES deve existir"
     );
 }
+
+/// O resultado não pode depender de onde os blocos são cortados.
+#[test]
+fn test_chunked_reading_matches_whole_file() {
+    use brhealth_core::decoders::dbf::{DbfDecoder, reader::DbfStreamReader};
+    use brhealth_core::domain::ports::outbound::DecompressorPort;
+
+    let dbc = include_bytes!("fixtures/RDAC2201.dbc");
+    let decompressor = DbcDecompressor::new().unwrap();
+    let dbf = decompressor.decompress(dbc).unwrap();
+    let columns = ["N_AIH", "DT_INTER", "VAL_TOT", "MORTE"];
+    let filter = Some(("SEXO", ["3"].as_slice()));
+    let whole = DbfDecoder::new()
+        .decode_columns(&dbf, &columns, filter)
+        .unwrap();
+    assert!(whole.num_rows() > 1000 && whole.num_rows() < 3977);
+
+    for size in [1, 31, 997, 65_536, dbf.len()] {
+        let mut reader = DbfStreamReader::new(Some(&columns), filter);
+        for chunk in dbf.chunks(size) {
+            reader.push(chunk).unwrap();
+        }
+        assert_eq!(reader.finish().unwrap(), whole, "blocos de {size} bytes");
+    }
+
+    let mut reader = DbfStreamReader::new(Some(&columns), filter);
+    decompressor
+        .decompress_chunks(dbc, &mut |chunk| reader.push(chunk))
+        .unwrap();
+    assert_eq!(reader.finish().unwrap(), whole);
+
+    // Arquivo alterado: os blocos chegam, mas o CRC-32 acusa no fim
+    let mut corrupted = dbc.to_vec();
+    let middle = corrupted.len() / 2;
+    corrupted[middle] ^= 1;
+    assert!(
+        decompressor
+            .decompress_chunks(&corrupted, &mut |_| Ok(()))
+            .is_err()
+    );
+    // Cabeçalho incompleto
+    let mut short = DbfStreamReader::new(None, None);
+    short.push(&dbf[..40]).unwrap();
+    assert!(short.finish().is_err());
+}

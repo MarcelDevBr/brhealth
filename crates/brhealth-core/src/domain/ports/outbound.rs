@@ -41,6 +41,17 @@ pub enum PortError {
 
 pub trait DecompressorPort: Send + Sync {
     fn decompress(&self, input: &[u8]) -> Result<Vec<u8>, PortError>;
+
+    /// Entrega o conteúdo em blocos, na ordem, sem guardá-lo inteiro na memória.
+    ///
+    /// A integridade só é conhecida no fim: se o retorno for erro, descarte o que já foi lido.
+    fn decompress_chunks(
+        &self,
+        input: &[u8],
+        sink: &mut dyn FnMut(&[u8]) -> Result<(), PortError>,
+    ) -> Result<(), PortError> {
+        sink(&self.decompress(input)?)
+    }
 }
 
 #[async_trait::async_trait]

@@ -13,11 +13,10 @@ use async_trait::async_trait;
 
 use super::helpers::{
     build_code_opt_col, build_constant_str_col, build_date32_opt_col, build_ibge_opt_col,
-    build_null_col, build_race_col, build_sex_col, canonical_batch, decode_sim_age,
+    build_null_col, build_race_col, build_sex_col, canonical_batch, decode_sim_age, decode_table,
     ensure_supported_year, fetch_final_or_preliminary, get_code, get_str_value, require_columns,
     uf_or_br,
 };
-use crate::decoders::dbf::DbfDecoder;
 use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
@@ -181,8 +180,7 @@ impl HealthDataSourceSPI for SimDataSource {
             Self::locator(params, "PRELIM")?,
         )
         .await?;
-        let dbf = context.decompressor.decompress(&bytes)?;
-        let raw = DbfDecoder::new().decode_columns(&dbf, &COLUMNS, None)?;
+        let raw = decode_table(context, &bytes, &COLUMNS, None)?;
         Ok(vec![self.harmonize_batch(&raw)?])
     }
 }
