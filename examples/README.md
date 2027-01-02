@@ -61,17 +61,27 @@ cargo run --example csap_health_economics_roi
 ## 📐 Fundamentação Teórica e Formulações Matemáticas
 
 ### 1. Retorno sobre Investimento (ROI) em Saúde Coletiva
-$$\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}$$
+```math
+\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}
+```
 Onde $\alpha \in [0.0, 1.0]$ é a parte do custo evitável que se **supõe** evitada pelo investimento. É premissa do analista, não um parâmetro oficial.
 
 ### 2. Anos Potenciais de Vida Perdidos (APVP / YLL)
-$$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L$$
+```math
+\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L
+```
 Onde $L$ é a idade limite (70 anos é o padrão do BRHealth; a OCDE usa 75; informe na publicação o limite usado).
 
 ### 3. Taxa Padronizada Direta de Mortalidade (OMS)
-$$\text{TME}_{\text{OMS}} = \sum_{k=1}^{18} w_k \cdot \left( \frac{D_k}{P_k} \right) \times 100.000$$
+```math
+\text{TME}_{\text{OMS}} = \sum_{k=1}^{18} w_k \cdot \left( \frac{D_k}{P_k} \right) \times 100.000
+```
 Onde $w_k$ são os pesos das 18 faixas etárias quinquenais da População Padrão Mundial da Organização Mundial da Saúde.
 
 ### 4. Dígito Verificador Territorial IBGE (Luhn Módulo 10)
-$$s = \sum_{i=1}^{6} \left( \lfloor (w_i \cdot c_i) / 10 \rfloor + ((w_i \cdot c_i) \bmod 10) \right), \quad w = (1, 2, 1, 2, 1, 2)$$
-$$\text{DV} = (10 - (s \bmod 10)) \bmod 10$$
+```math
+s = \sum_{i=1}^{6} \left( \lfloor (w_i \cdot c_i) / 10 \rfloor + ((w_i \cdot c_i) \bmod 10) \right), \quad w = (1, 2, 1, 2, 1, 2)
+```
+```math
+\text{DV} = (10 - (s \bmod 10)) \bmod 10
+```

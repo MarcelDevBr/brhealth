@@ -46,6 +46,7 @@ theme:
 # Título e descrição de cada página nos buscadores
 hooks:
   - docs-theme/seo.py
+  - docs-theme/github_alerts.py
 
 extra:
   # Código da "Tag HTML" do Google Search Console
@@ -56,7 +57,13 @@ markdown_extensions:
   - attr_list
   - admonition
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        # Blocos ```math, que o GitHub também entende
+        - name: math
+          class: arithmatex
+          format: !!python/object/apply:pymdownx.arithmatex.arithmatex_fenced_format
+            kwds: {mode: generic, tag: div}
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.highlight:
@@ -74,6 +81,8 @@ markdown_extensions:
       generic: true
   - toc:
       permalink: true
+      # Mesmas âncoras do GitHub, com acentos
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
 
 extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
@@ -85,7 +94,7 @@ exclude_docs: |
 validation:
   omitted_files: ignore
   links:
-    anchors: ignore
+    anchors: warn
     unrecognized_links: ignore
     not_found: warn
 

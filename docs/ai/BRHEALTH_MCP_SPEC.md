@@ -8,10 +8,12 @@ or a commercial license agreement directly with the author.
 
 O MCP (*Model Context Protocol*) permite que um assistente de IA chame funções do BRHealth. O cálculo é feito em Rust e volta pronto: o modelo escolhe a função e os parâmetros, mas não faz a conta.
 
-!!! info "Uma função lê dados; as outras cinco, não"
-    `query_health_data` baixa os arquivos do DATASUS e devolve **só totais**: nenhum registro de paciente vai para o assistente. Hoje cobre internações (SIH), óbitos (SIM) e nascimentos (SINASC).
-
-    As outras classificam códigos e fazem contas **com os números que o assistente informar**. O recibo mostra a diferença: `"inputs_verified"` é `true` na consulta e `false` nas demais.
+> [!NOTE]
+> **Uma função lê dados; as outras cinco, não**
+>
+> `query_health_data` baixa os arquivos do DATASUS e devolve **só totais**: nenhum registro de paciente vai para o assistente. Hoje cobre internações (SIH), óbitos (SIM) e nascimentos (SINASC).
+>
+> As outras classificam códigos e fazem contas **com os números que o assistente informar**. O recibo mostra a diferença: `"inputs_verified"` é `true` na consulta e `false` nas demais.
 
 ## 1. Como iniciar
 
@@ -42,8 +44,10 @@ O modo HTTP atende nestes endereços:
 | `GET /api/v1/health` | Situação do servidor |
 | `GET /receipt/{id}` | Recibo de um cálculo, em HTML |
 
-!!! danger "Sem senha e sem limite de uso"
-    O modo HTTP não tem autenticação, HTTPS nem limite de requisições, e qualquer pessoa com acesso pode mandar o servidor baixar arquivos grandes. Ele faz uma consulta por vez. Use `127.0.0.1` no próprio computador. Para abrir na internet, coloque-o atrás de um proxy com HTTPS, autenticação e limite de acesso. O projeto não mantém um servidor público.
+> [!CAUTION]
+> **Sem senha e sem limite de uso**
+>
+> O modo HTTP não tem autenticação, HTTPS nem limite de requisições, e qualquer pessoa com acesso pode mandar o servidor baixar arquivos grandes. Ele faz uma consulta por vez. Use `127.0.0.1` no próprio computador. Para abrir na internet, coloque-o atrás de um proxy com HTTPS, autenticação e limite de acesso. O projeto não mantém um servidor público.
 
 Clientes que só aceitam endereços HTTPS, como os assistentes na web, precisam dessa hospedagem. Não testamos a conexão com cada um deles.
 

@@ -1,6 +1,6 @@
 # O que vem a seguir
 
-Lista curta do que falta, em 2027-01-01. O que já foi feito está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md), e as conferências, nas [Decisões Metodológicas](DECISOES_METODOLOGICAS.md#9-conferencias-e-limites). Não há datas prometidas.
+Lista curta do que falta, em 2027-01-01. O que já foi feito está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md), e as conferências, nas [Decisões Metodológicas](DECISOES_METODOLOGICAS.md#9-conferências-e-limites). Não há datas prometidas.
 
 ## Próximos passos
 

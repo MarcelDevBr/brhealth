@@ -57,6 +57,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Arquivos `.dbc`:** lidos em blocos. No SIA de São Paulo de dezembro de 2011 (4,5 milhões de linhas), o pico de memória caiu de 2,4 GB para 0,75 GB, com o mesmo resultado.
 
 ### Corrigido
+- **Documentação:** fórmulas, avisos, menus e links internos que apareciam quebrados no GitHub ou no site. `scripts/check_markdown.py` confere isso em cada pull request.
 - **Cache em Python, R e C:** era lido, mas nunca gravado, e cada consulta baixava tudo de novo. Agora a cópia é gravada, compactada e conferida pelo SHA-256 antes do uso.
 - **CSAP igual à Portaria SAS/MS 221/2008.** Entram A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77; saem O15, O20.0 e O60; A51 a A53 passam do grupo 19 para o 1. `is_csap` do SIH é sempre calculado.
 - **Datas** de SIM, SINASC, SIH e SIA, que vinham como 1970, e **óbitos** do SIH, que vinham zerados.

@@ -13,20 +13,34 @@ Esta skill descreve as regras e formulações matemáticas para validação e re
 ## 1. Formulação Matemática Oficial do Dígito Verificador (IBGE Módulo 10)
 
 Dado o vetor de dígitos do código municipal de 6 dígitos:
-$$D = [d_1, d_2, d_3, d_4, d_5, d_6] \in \{0, \dots, 9\}^6$$
+```math
+D = [d_1, d_2, d_3, d_4, d_5, d_6] \in \{0, \dots, 9\}^6
+```
 E o vetor de pesos oficiais alternados:
-$$W = [1, 2, 1, 2, 1, 2]$$
+```math
+W = [1, 2, 1, 2, 1, 2]
+```
 
 Para cada posição $i \in \{1, \dots, 6\}$:
-$$p_i = d_i \times w_i$$
-$$s_i = \lfloor p_i / 10 \rfloor + (p_i \pmod{10})$$
+```math
+p_i = d_i \times w_i
+```
+```math
+s_i = \lfloor p_i / 10 \rfloor + (p_i \pmod{10})
+```
 
 Calcula-se a soma total dos dígitos dos produtos:
-$$S = \sum_{i=1}^{6} s_i$$
+```math
+S = \sum_{i=1}^{6} s_i
+```
 O resto da divisão por 10:
-$$R = S \pmod{10}$$
+```math
+R = S \pmod{10}
+```
 O Dígito Verificador (DV) é obtido por:
-$$\text{DV} = (10 - R) \pmod{10}$$
+```math
+\text{DV} = (10 - R) \pmod{10}
+```
 
 ### Casos Canônicos de Teste Oficial
 - **São Paulo/SP** (`355030`): $S = 12 \implies R = 2 \implies \text{DV} = \mathbf{8}$ $\implies$ **`3550308`**

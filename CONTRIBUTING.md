@@ -54,6 +54,7 @@ Ao enviar um Pull Request (PR), você concorda que:
    ```bash
    python3 scripts/check_sources.py   # baixa uma amostra de cada base
    python3 scripts/check_docs.py      # roda os exemplos em Python da documentação
+   python3 scripts/check_markdown.py  # confere links, títulos e fórmulas dos arquivos .md
    ```
 4. Regra de cálculo nova ou alterada precisa de fonte oficial em [Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md) e de registro no [CHANGELOG](CHANGELOG.md).
 5. Abra um Pull Request detalhando a motivação da mudança, testes executados e referências às Issues resolvidas.

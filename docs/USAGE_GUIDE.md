@@ -447,7 +447,9 @@ Todas as transformações, taxas e modelos econômicos do BRHealth são estritam
 
 Os Anos Potenciais de Vida Perdidos mensuram o impacto social e epidemiológico das mortes prematuras:
 
-$$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i) \quad \forall \; a_i < L$$
+```math
+\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i) \quad \forall \; a_i < L
+```
 
 Onde:
 - $L$: Idade de corte para morte prematura (canonicamente $L = 70$ anos no Brasil, ou conforme tábua de vida da OMS).
@@ -456,7 +458,9 @@ Onde:
 
 A **Taxa Padronizada de APVP** por 100.000 habitantes é expressa por:
 
-$$\text{Taxa APVP} = \left( \frac{\text{APVP}}{\text{População de Referência}} \right) \times 100.000$$
+```math
+\text{Taxa APVP} = \left( \frac{\text{APVP}}{\text{População de Referência}} \right) \times 100.000
+```
 
 ---
 
@@ -464,7 +468,9 @@ $$\text{Taxa APVP} = \left( \frac{\text{APVP}}{\text{População de Referência}
 
 A Taxa de Internações por Condições Sensíveis à Atenção Primária por 10.000 habitantes é dada por:
 
-$$\text{Taxa Bruta CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000$$
+```math
+\text{Taxa Bruta CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000
+```
 
 Onde $\sum_{i \in \text{CSAP}} N_i$ representa o número total de internações classificadas nos 19 grupos de causas evitáveis no período.
 
@@ -474,10 +480,12 @@ Onde $\sum_{i \in \text{CSAP}} N_i$ representa o número total de internações 
 
 Avalia a eficiência orçamentária dos investimentos na Estratégia Saúde da Família (ESF) frente aos custos hospitalares diretos evitáveis:
 
-$$\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}$$
+```math
+\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}
+```
 
 Onde:
-- $\text{Custo Evitável}$: Custo total hospitalar direto gerado por internações CSAP ($\sum \text{VAL\_TOT}$ do SIH-SUS).
+- $\text{Custo Evitável}$: Custo total hospitalar direto gerado por internações CSAP (soma de `VAL_TOT` do SIH-SUS).
 - $\alpha$: Fração de impacto atribuível à Atenção Primária ($0.0 < \alpha \le 1.0$; é uma hipótese de quem faz a conta: cite a referência e mostre mais de um valor ([exemplo](architecture/exemplo_analise_custos_csap.md)).
 - $\text{Investimento}_{\text{APS}}$: Montante orçamentário liquidado no período na Atenção Básica.
 
@@ -487,10 +495,18 @@ Onde:
 
 Para um código municipal de 6 dígitos $C = d_1 d_2 d_3 d_4 d_5 d_6$, os pesos alternados são $w_i = (1, 2, 1, 2, 1, 2)$:
 
-$$p_i = d_i \times w_i$$
+```math
+p_i = d_i \times w_i
+```
 
-$$s_i = \begin{cases} p_i, & \text{se } p_i < 10 \\ \lfloor p_i / 10 \rfloor + (p_i \pmod{10}), & \text{se } p_i \ge 10 \end{cases}$$
+```math
+s_i = \begin{cases} p_i, & \text{se } p_i < 10 \\ \lfloor p_i / 10 \rfloor + (p_i \pmod{10}), & \text{se } p_i \ge 10 \end{cases}
+```
 
-$$S = \sum_{i=1}^{6} s_i$$
+```math
+S = \sum_{i=1}^{6} s_i
+```
 
-$$\text{DV} = (10 - (S \pmod{10})) \pmod{10}$$
+```math
+\text{DV} = (10 - (S \pmod{10})) \pmod{10}
+```

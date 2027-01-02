@@ -8,8 +8,10 @@ or a commercial license agreement directly with the author.
 
 O `.dbc` é o formato em que o DATASUS publica microdados como SIM, SIH, SINASC e SINAN. É uma tabela DBF comprimida com o algoritmo PKWARE DCL ("blast"). Excel, pandas e programas que abrem DBF não leem esse arquivo diretamente.
 
-!!! note "Não confunda"
-    Existem outros formatos com a extensão `.dbc`, como os de redes CAN de veículos e os do Visual FoxPro. Esta página trata só do `.dbc` do DATASUS.
+> [!NOTE]
+> **Não confunda**
+>
+> Existem outros formatos com a extensão `.dbc`, como os de redes CAN de veículos e os do Visual FoxPro. Esta página trata só do `.dbc` do DATASUS.
 
 ## Se você quer os dados, não precisa abrir o arquivo
 

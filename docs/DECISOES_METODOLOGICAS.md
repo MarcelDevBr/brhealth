@@ -11,7 +11,7 @@ Este documento registra cada regra que altera um número calculado pelo BRHealth
 **Como ler a conferência:**
 
 - **Conferido**: comparado com a fonte oficial ou com um programa independente, em teste automático ou em verificação registrada aqui.
-- **Não conferido**: a regra está documentada, mas falta essa comparação. A lista completa está na [seção 9](#9-o-que-ainda-nao-foi-conferido).
+- **Não conferido**: a regra está documentada, mas falta essa comparação. A lista completa está na [seção 9](#9-conferências-e-limites).
 
 ## 1. Princípios
 
@@ -37,12 +37,14 @@ Os dicionários de dados estão no FTP público, a partir de `ftp://ftp.datasus.
 - **Dado preliminar:** usado só quando o final ainda não existe, e registrado no manifesto.
 - **Óbito materno**, para a razão de mortalidade materna. Seja $c$ a causa básica, $G$ "morte na gravidez, parto, aborto ou até 42 dias" e $T$ "morte fora desse período":
 
-$$M = \begin{cases}
+```math
+M = \begin{cases}
 1 & c \in \text{O00–O95} \cup \text{O98–O99} \\
 \lnot T \lor G & c \in \{\text{A34}, \text{F53}, \text{M83.0}\} \\
 G & c \in \{\text{B20–B24}, \text{D39.2}, \text{E23.0}\} \\
 0 & \text{caso contrário}
-\end{cases}$$
+\end{cases}
+```
 
 O96 (morte materna tardia) e O97 (sequela) ficam fora.
 
@@ -65,7 +67,9 @@ Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao
 - **Cobertura:** a partir de 1998, quando o diagnóstico passou à CID-10.
 - **Cada linha é uma AIH, não uma internação.** Nas internações de longa permanência, sai uma AIH por mês. As continuações têm `aih_type = "5"` (campo `IDENT`), e o TabNet não as conta como internações:
 
-$$\text{Internações} = \left|\{\, a \in \text{AIH} : \text{IDENT}(a) \neq 5 \,\}\right|$$
+```math
+\text{Internações} = \left|\{\, a \in \text{AIH} : \text{IDENT}(a) \neq 5 \,\}\right|
+```
 
 - O BRHealth não exclui essas linhas sozinho, porque valor pago e dias de permanência dependem delas. Filtre ao contar internações; o efeito é maior em psiquiatria e tuberculose.
 - Referência: dicionário `SIHSUS/200801_/Doc/IT_SIHSUS_1603.pdf`.
@@ -108,7 +112,9 @@ A conversão de códigos extintos não redistribui população nem eventos entre
 
 ### 5.2 Padronização direta por idade
 
-$$\text{TP} = 100.000 \sum_{k=1}^{18} w_k \frac{O_k}{P_k}, \qquad w_k = \frac{s_k}{\sum_j s_j}$$
+```math
+\text{TP} = 100.000 \sum_{k=1}^{18} w_k \frac{O_k}{P_k}, \qquad w_k = \frac{s_k}{\sum_j s_j}
+```
 
 $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publicados somam 100,035 por arredondamento e por isso são divididos pela soma. A faixa de 85 anos ou mais reúne 85–89, 90–94, 95–99 e 100+ (0,635).
 

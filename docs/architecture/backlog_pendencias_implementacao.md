@@ -36,7 +36,7 @@
 8. [Eixo 7: Matriz de Fontes Expandidas](#8-eixo-7-matriz-de-fontes-expandidas)
    - [8.1 Fontes Nacionais Complementares (Brasil)](#81-fontes-nacionais-complementares-brasil)
    - [8.2 Fontes Globais Complementares](#82-fontes-globais-complementares)
-9. [Matriz de Priorização e Cronograma Sugerido](#9-matriz-de-priorização-e-cronograma-sugerido)
+9. [Matriz de Priorização e Cronograma Sugerido](#9-matriz-de-priorização-e-status-de-implementação)
 
 ---
 
@@ -57,26 +57,32 @@ O presente documento inventaria os itens especificados nos documentos conceituai
 
 ### 2.1 Anos Potenciais de Vida Perdidos (APVP / YLL)
 - **Documentação de Origem:** [`exemplo_analise_custos_csap.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/exemplo_analise_custos_csap.md) (Seção 2) e [`ideia.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/ideia.md) (Tabela 4.1).
-- **Descrição da Lacuna:** O módulo atual [`crates/brhealth-core/src/domain/analytics/csap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/csap.rs) contempla custos evitáveis ($\sum \text{VAL\_TOT}$) e diárias hospitalares ($\sum \text{DIAS\_PERM}$), mas carece do cálculo formal de **APVP** (*Anos Potenciais de Vida Perdidos* / *Years of Life Lost - YLL*), indicador primordial da bioestatística para mortalidade prematura.
+- **Descrição da Lacuna:** O módulo atual [`crates/brhealth-core/src/domain/analytics/csap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/csap.rs) contempla custos evitáveis (soma de `VAL_TOT`) e diárias hospitalares (soma de `DIAS_PERM`), mas carece do cálculo formal de **APVP** (*Anos Potenciais de Vida Perdidos* / *Years of Life Lost - YLL*), indicador primordial da bioestatística para mortalidade prematura.
 - **Formulação Matemática Requerida:**
   Seja $n$ o número total de óbitos por determinada causa, $a_i$ a idade do indivíduo no momento do óbito e $L$ a idade limite de referência de vida útil pré-definida (canonicamente $L = 70$ ou $L = 75$ anos segundo o Ministério da Saúde e OMS):
-  $$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad \text{onde } d_i = \begin{cases} 1, & \text{se } a_i < L \\ 0, & \text{se } a_i \ge L \end{cases}$$
+  ```math
+  \text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad \text{onde } d_i = \begin{cases} 1, & \text{se } a_i < L \\ 0, & \text{se } a_i \ge L \end{cases}
+  ```
   A taxa de APVP por 100.000 habitantes na faixa etária $< L$ é expressa por:
-  $$\text{Taxa APVP} = \left( \frac{\text{APVP}}{\text{População}_{< L}} \right) \times 100.000$$
+  ```math
+  \text{Taxa APVP} = \left( \frac{\text{APVP}}{\text{População}_{< L}} \right) \times 100.000
+  ```
 - **Localização Sugerida no Código:**
   - Criar [`crates/brhealth-core/src/domain/analytics/mortality.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/analytics/mortality.rs) com funções vetorizadas sobre colunas Arrow `age_years` e `underlying_cause_icd10`.
 
 ### 2.2 Padronização Direta e Indireta de Taxas Epidemiológicas
 - **Documentação de Origem:** [`ideia.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/ideia.md) (Seções 1.1 e 2.1).
 - **Descrição da Lacuna:** Comparação de taxas brutas de mortalidade e morbidade entre municípios com pirâmides etárias díspares (ex.: municípios envelhecidos vs. jovens) induz a viés ecológico. Requer-se o método de **Padronização Direta por Idade** aplicando a População Padrão da OMS (*WHO Standard Population 2000–2025*):
-  $$\text{Taxa Padronizada Direta} = \sum_{k=1}^{M} w_k \cdot \left( \frac{O_k}{P_k} \right)$$
+  ```math
+  \text{Taxa Padronizada Direta} = \sum_{k=1}^{M} w_k \cdot \left( \frac{O_k}{P_k} \right)
+  ```
   Onde $w_k = \frac{P_k^{\text{padrão}}}{\sum P^{\text{padrão}}}$ é o peso relativo da faixa etária $k$, $O_k$ os óbitos observados e $P_k$ a população exposta local.
 
 ---
 
 ## 3. Eixo 2: Harmonização Ontológica e Padronização Semântica
 
-### 3.1 Mapeamento Transversal Histórico CID-9 $\leftrightarrow$ CID-10
+### 3.1 Mapeamento Transversal Histórico CID-9 ↔ CID-10
 - **Documentação de Origem:** [`ideia.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/ideia.md) (Seções 1.1 item 5 e 8.3).
 - **Descrição da Lacuna:** O [`MedicalOntologyHarmonizer`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/ontology.rs) atualmente realiza a ponte entre CID-10 e CID-11 e a conversão para SNOMED-CT. Todavia, dados do SIM anteriores a 1996 no DATASUS utilizam a **CID-9** (Revisão 9 da OMS). Estudos longitudinais de 30+ anos requerem a tabela de compatibilização transversal bidirecional CID-9 $\leftrightarrow$ CID-10 para causas cardiovasculares, respiratórias, neoplasias e causas externas.
 - **Entregável Técnico:**
@@ -85,7 +91,9 @@ O presente documento inventaria os itens especificados nos documentos conceituai
 ### 3.2 Tabela de Procedimentos do SUS (SIGTAP) e Eventos Sentinela
 - **Documentação de Origem:** [`ideia.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/ideia.md) (Seção 1.1 item 5) e [`exemplo_analise_custos_csap.md`](https://github.com/MarcelDevBr/brhealth/blob/main/docs/architecture/exemplo_analise_custos_csap.md) (Seção 4).
 - **Descrição da Lacuna:** O schema canônico de morbidade hospitalar (SIH) e ambulatorial (SIA) define o campo `procedure_sigtap`. O exemplo prático documentado identifica procedimentos sentinela de amputação de membros inferiores (`0407040080`, `0407040098`, `0407040101`, `0407040110`), mas não existe um analisador tipado de SIGTAP no domínio que valide a estrutura de 10 dígitos:
-  $$\text{Código SIGTAP: } \underbrace{XX}_{\text{Grupo}} \cdot \underbrace{XX}_{\text{Subgrupo}} \cdot \underbrace{XX}_{\text{Forma Org.}} \cdot \underbrace{XXX}_{\text{Procedimento}} - \underbrace{X}_{\text{DV}}$$
+  ```math
+  \text{Código SIGTAP: } \underbrace{XX}_{\text{Grupo}} \cdot \underbrace{XX}_{\text{Subgrupo}} \cdot \underbrace{XX}_{\text{Forma Org.}} \cdot \underbrace{XXX}_{\text{Procedimento}} - \underbrace{X}_{\text{DV}}
+  ```
 - **Entregável Técnico:**
   - Módulo [`domain/transforms/sigtap.rs`](https://github.com/MarcelDevBr/brhealth/blob/main/crates/brhealth-core/src/domain/transforms/sigtap.rs) com categorização de procedimentos cirúrgicos, clínicos, diagnósticos e eventos sentinela evitáveis (amputações por diabetes, diálise, partos cesáreos desnecessários).
 

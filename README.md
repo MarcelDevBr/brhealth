@@ -130,16 +130,22 @@ O projeto é **modular por design**: o núcleo colunar em Rust opera de forma pu
 
 ### 5. Bioestatística, Epidemiologia e Mortalidade Prematura (APVP / YLL)
 - Cálculo formal dos **Anos Potenciais de Vida Perdidos** (APVP / *Years of Life Lost* - YLL):
-  $$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i)$$
+  ```math
+  \text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i)
+  ```
 - Taxa padronizada de APVP por 100.000 habitantes e Padronização Direta de Mortalidade com a População Padrão da OMS.
 
 ### 6. Analítica de CSAP e Economia da Saúde
 - Classificação completa dos **19 Grupos de Causas** da **Portaria MS/SAS nº 221/2008**.
 - Taxa Bruta de CSAP por 10.000 habitantes:
-  $$\text{Taxa Bruta CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000$$
-- Custos hospitalares evitáveis ($\sum \text{VAL\_TOT}$) e dias evitáveis ($\sum \text{DIAS\_PERM}$).
+  ```math
+  \text{Taxa Bruta CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000
+  ```
+- Custos hospitalares evitáveis (soma de `VAL_TOT`) e dias evitáveis (soma de `DIAS_PERM`).
 - Retorno sobre Investimento (ROI) em Saúde Coletiva na Atenção Primária à Saúde:
-  $$\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}$$
+  ```math
+  \text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}
+  ```
 
 ### 7. Governança FAIR e Rastreabilidade Criptográfica
 - Linhagem científica rastreável com manifestos **W3C PROV-O** em JSON-LD e hashes SHA-256 calculados no voo.

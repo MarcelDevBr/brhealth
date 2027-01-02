@@ -115,8 +115,10 @@ csap = (
 
 `files()` lista **todas** as consultas guardadas. Filtre por `uf`, `year`, `month` e `filters`, para não somar o mesmo dado duas vezes (por exemplo, o ano inteiro e um mês dele).
 
-!!! warning "O cache contém microdados"
-    Em computador compartilhado, apague-o ao terminar com `engine.cache.clear()` ou mude a pasta pela variável `BRHEALTH_CACHE_DIR`. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
+> [!WARNING]
+> **O cache contém microdados**
+>
+> Em computador compartilhado, apague-o ao terminar com `engine.cache.clear()` ou mude a pasta pela variável `BRHEALTH_CACHE_DIR`. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
 
 ---
 
@@ -185,7 +187,9 @@ print(f"Grupo {grupo_has}: {brhealth.csap_group_name(grupo_has)}") # 'Hipertens�
 
 ### 4.2 Avaliação Econômica e Retorno sobre o Investimento (ROI)
 
-$$ROI = \frac{\text{Custo Evitado} \times \text{Fração Atribuível} - \text{Investimento}}{\text{Investimento}}$$
+```math
+ROI = \frac{\text{Custo Evitado} \times \text{Fração Atribuível} - \text{Investimento}}{\text{Investimento}}
+```
 
 ```python
 # Cálculo do ROI de ampliação de Equipes de Saúde da Família (eSF)
@@ -208,7 +212,9 @@ print(f"Retorno sobre Investimento (ROI): {roi * 100:.1f}%") # 150.0%
 
 Calcula a carga de mortalidade prematura abaixo de uma idade limite de referência ($L = 70$ anos conforme Ministério da Saúde, ou $L = 75$ pela OMS):
 
-$$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L$$
+```math
+\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L
+```
 
 ```python
 import brhealth

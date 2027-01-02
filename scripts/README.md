@@ -130,3 +130,9 @@ Todos os scripts são licenciados sob a **GNU Affero General Public License v3 (
 ```bash
 python3 scripts/check_docs.py
 ```
+
+`check_markdown.py` confere links, títulos e sintaxe, para os textos funcionarem no GitHub e no site. Não precisa de internet e roda nos pull requests.
+
+```bash
+python3 scripts/check_markdown.py
+```

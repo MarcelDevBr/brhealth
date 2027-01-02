@@ -276,7 +276,7 @@ Com `as_of_snapshot`, a consulta usa o snapshot mais recente até a data informa
 Implementação nativa dos critérios da **Portaria MS/SAS nº 221/2008**:
 - 19 grupos diagnósticos de CSAP (doenças preveníveis por imunização, gastroenterites infecciosas, anemia, deficiências nutricionais, infecções de ouvido/nariz/garganta, pneumonias bacterianas, asma, doenças pulmonares, hipertensão, angina, insuficiência cardíaca, doenças cerebrovasculares, diabetes mellitus, epilepsias, infecção do trato urinário, infecções de pele, doença inflamatória pélvica feminina, úlcera gastrointestinal e doenças relacionadas ao pré-natal).
 - Cálculo automatizado de:
-  - Custo hospitalar direto evitável ($\sum \text{VAL\_TOT}$).
+  - Custo hospitalar direto evitável (soma de `VAL_TOT`).
   - Diárias de leito hospitalar ocupadas por causas evitáveis.
   - Taxas de amputação de membros inferiores por diabetes descompensado (`PROC_REA` SIGTAP).
   - Projeção de Retorno sobre Investimento (ROI) com fortalecimento da Estratégia Saúde da Família (ESF).

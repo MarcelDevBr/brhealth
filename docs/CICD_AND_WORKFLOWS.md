@@ -33,8 +33,10 @@ Em pull requests e tags, os testes em Rust rodam no Linux, no macOS e no Windows
 
 Mudanças que só tocam `docs/`, arquivos `.md` da raiz ou notebooks não disparam esse workflow. Um push novo cancela a execução anterior do mesmo branch.
 
-!!! note "Os testes não acessam a internet"
-    Eles usam trechos de arquivos reais guardados no repositório, para não falhar quando o DATASUS está fora do ar. Por isso, **não mostram se um endereço mudou**. Para isso, há o teste semanal da seção 5; no seu computador, rode `python3 scripts/check_sources.py`.
+> [!NOTE]
+> **Os testes não acessam a internet**
+>
+> Eles usam trechos de arquivos reais guardados no repositório, para não falhar quando o DATASUS está fora do ar. Por isso, **não mostram se um endereço mudou**. Para isso, há o teste semanal da seção 5; no seu computador, rode `python3 scripts/check_sources.py`.
 
 O Clippy do GitHub usa sempre a versão estável mais nova do Rust e pode apontar avisos que a sua versão local não tem. Rode `rustup update` antes de enviar.
 
@@ -48,6 +50,7 @@ cargo bench --workspace --no-run
 
 python3 scripts/check_sources.py   # baixa uma amostra de cada base
 python3 scripts/check_docs.py      # roda os exemplos em Python da documentação
+python3 scripts/check_markdown.py  # confere links, títulos e fórmulas dos arquivos .md
 mkdocs build --strict              # confere o site e os links internos
 ```
 
