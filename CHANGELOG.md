@@ -33,6 +33,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 ### Adicionado
 - **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.
 - **Fórmulas e rastro:** `formula()` em Python e `formula_info()` em R devolvem equação em LaTeX, suposições, quando não usar e referências. Cada resultado traz os valores de entrada e a versão do programa. Veja [docs/FORMULAS.md](docs/FORMULAS.md).
+- **README e guia do MCP:** cada exemplo mostra o resultado real; o guia traz uma conversa completa com o assistente e o que dá para perguntar.
 - **Agentes de IA:** `AGENTS.md` atualizado e quatro skills por tarefa, lidas pelo Claude Code e por outros programas. Substituem as seis skills e seis regras da fase inicial, que repetiam o `AGENTS.md` e citavam recursos que não existem mais.
 - **Arquivos locais:** `read_dbc()` em Python e R e `brhealth convert` na linha de comando abrem um `.dbc` ou `.dbf` que já está no computador, com todas as colunas originais. Em Rust, `infrastructure::storage::local_table::read_local_table`.
 - **Guias:** como baixar dados do DATASUS em Python, ler arquivos `.dbc` e contar internações por município.

@@ -611,7 +611,7 @@ No Claude Code:
 claude mcp add brhealth -- brhealth mcp --stdio
 ```
 
-Consulta internações, óbitos e nascimentos. Outros programas, as seis funções e os limites: [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md).
+Consulta internações, óbitos e nascimentos. O guia [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md) mostra essa conversa passo a passo, o que dá para perguntar, outros programas e os limites.
 
 ---
 
