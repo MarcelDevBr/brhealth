@@ -163,7 +163,7 @@ impl Engine {
             h3_coord_columns: None,
             enrich_csap,
             reference_population: None,
-            persist_to_cache: false,
+            persist_to_cache: true,
             max_cache_days,
             cache_base_path: None,
             custom_steps: Vec::new(),

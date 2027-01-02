@@ -37,6 +37,21 @@ fetch_source <- function(source_id, uf = NULL, year, month = NULL,
   data
 }
 
+#' List the local Parquet files of a source
+#'
+#' Every download is kept in the local cache (`~/.brhealth/cache`). Use the paths to open the data
+#' without loading it all, for example with `arrow::open_dataset()` or DuckDB.
+#'
+#' @param source_id Canonical source ID (e.g., `"datasus.sih"`).
+#' @return A `data.frame` with one row per query (latest copy only), or an empty one.
+#' @export
+cached_files <- function(source_id) {
+  result <- .Call(wrap__cached_files_json, as.character(source_id))
+  if (inherits(result, "error")) stop(result)
+  files <- jsonlite::fromJSON(result)
+  if (length(files) == 0) data.frame(path = character()) else files
+}
+
 #' Read the provenance of data returned by BRHealth
 #'
 #' Subsetting or transforming a `data.frame` may drop the manifest; read it from the original.

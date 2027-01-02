@@ -173,7 +173,7 @@ fn fetch_source(
         h3_coord_columns: None,
         enrich_csap,
         reference_population: None,
-        persist_to_cache: false,
+        persist_to_cache: true,
         max_cache_days: None,
         cache_base_path: None,
         custom_steps: Vec::new(),
@@ -206,6 +206,30 @@ fn fetch_source(
     ))
 }
 
+/// Lista em JSON os arquivos Parquet de uma fonte no cache local.
+#[extendr]
+fn cached_files_json(source_id: &str) -> extendr_api::Result<String> {
+    let app = BRHealthApplicationService::standard_in_memory()
+        .map_err(|e| Error::Other(e.to_string()))?;
+    let files: Vec<_> = app
+        .cached_files(source_id)
+        .map_err(|e| Error::Other(e.to_string()))?
+        .into_iter()
+        .map(|(record, path)| {
+            serde_json::json!({
+                "path": path,
+                "uf": record.uf,
+                "year": record.year,
+                "month": record.month,
+                "num_rows": record.num_rows,
+                "created_at": record.created_at,
+                "filters": record.filter_hash,
+            })
+        })
+        .collect();
+    serde_json::to_string(&files).map_err(|e| Error::Other(e.to_string()))
+}
+
 /// Verifica se um código CID-10 pertence à Lista Brasileira de CSAP (Portaria MS/SAS 221/2008).
 #[extendr]
 fn is_csap_r(cid: &str) -> bool {
@@ -230,6 +254,7 @@ extendr_module! {
     fn source_variables_json;
     fn source_dictionary_json;
     fn fetch_source;
+    fn cached_files_json;
     fn is_csap_r;
     fn validate_ibge_r;
     fn validate_cns_r;

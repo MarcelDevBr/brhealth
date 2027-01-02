@@ -4,7 +4,7 @@
 
 //! Transporte que registra cada arquivo baixado, com hash, tamanho e horário.
 
-use std::io::Read;
+use std::io::{IsTerminal, Read, Write};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -19,12 +19,55 @@ const MAX_TAIL: u64 = 4 * 1024 * 1024;
 
 type Log = Arc<Mutex<Vec<SourceFile>>>;
 
+/// Linha de andamento no terminal, apagada no fim. Fora de um terminal, não escreve nada.
+struct Progress {
+    enabled: bool,
+    /// Arquivos concluídos e bytes recebidos
+    totals: Mutex<(usize, u64)>,
+}
+
+impl Progress {
+    fn new() -> Self {
+        Self {
+            enabled: std::io::stderr().is_terminal(),
+            totals: Mutex::new((0, 0)),
+        }
+    }
+
+    fn add(&self, files: usize, bytes: u64, uri: &str) {
+        if !self.enabled {
+            return;
+        }
+        if let Ok(mut totals) = self.totals.lock() {
+            totals.0 += files;
+            totals.1 += bytes;
+            let name = uri.rsplit('/').next().unwrap_or(uri);
+            let name: String = name.chars().take(40).collect();
+            let _ = write!(
+                std::io::stderr(),
+                "\r\x1b[2K↓ {} arquivo(s), {:.1} MB · {name}",
+                totals.0,
+                totals.1 as f64 / 1e6
+            );
+        }
+    }
+}
+
+impl Drop for Progress {
+    fn drop(&mut self) {
+        if self.enabled {
+            let _ = write!(std::io::stderr(), "\r\x1b[2K");
+        }
+    }
+}
+
 /// Envolve um transporte e anota a procedência de tudo o que passa por ele.
 ///
 /// Cada consulta usa o próprio registrador, para que o manifesto cite só os arquivos dela.
 pub struct RecordingTransport {
     inner: Arc<dyn TransportPort>,
     log: Log,
+    progress: Arc<Progress>,
 }
 
 impl RecordingTransport {
@@ -34,6 +77,7 @@ impl RecordingTransport {
         Self {
             inner,
             log: Log::default(),
+            progress: Arc::new(Progress::new()),
         }
     }
 
@@ -53,7 +97,9 @@ fn record(log: &Log, file: SourceFile) {
 #[async_trait]
 impl TransportPort for RecordingTransport {
     async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
+        self.progress.add(0, 0, uri);
         let bytes = self.inner.fetch_bytes(uri).await?;
+        self.progress.add(1, bytes.len() as u64, uri);
         record(
             &self.log,
             SourceFile {
@@ -72,6 +118,8 @@ impl TransportPort for RecordingTransport {
             hasher: Sha256::new(),
             uri: uri.to_string(),
             size: 0,
+            unreported: 0,
+            progress: self.progress.clone(),
             finished: false,
             failed: false,
             log: self.log.clone(),
@@ -85,6 +133,8 @@ struct HashingReader {
     hasher: Sha256,
     uri: String,
     size: u64,
+    unreported: u64,
+    progress: Arc<Progress>,
     finished: bool,
     failed: bool,
     log: Log,
@@ -98,6 +148,11 @@ impl Read for HashingReader {
             .inspect_err(|_| self.failed = true)?;
         self.hasher.update(&buffer[..count]);
         self.size += count as u64;
+        self.unreported += count as u64;
+        if self.unreported >= 1 << 20 {
+            self.progress
+                .add(0, std::mem::take(&mut self.unreported), &self.uri);
+        }
         self.finished |= count == 0 && !buffer.is_empty();
         Ok(count)
     }
@@ -117,6 +172,7 @@ impl Drop for HashingReader {
                 break;
             }
         }
+        self.progress.add(1, self.unreported, &self.uri);
         let hash = format!("{:x}", self.hasher.finalize_reset());
         record(
             &self.log,

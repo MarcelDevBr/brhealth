@@ -16,6 +16,8 @@ use arrow::record_batch::RecordBatch;
 use chrono::{DateTime, Utc};
 use parquet::arrow::ArrowWriter;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use parquet::basic::{Compression, ZstdLevel};
+use parquet::file::properties::WriterProperties;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -144,7 +146,10 @@ impl HiveParquetStore {
         // Escrever arquivo Parquet com Apache ArrowWriter
         {
             let file = File::create(&full_file).map_err(PortError::IoError)?;
-            let mut writer = ArrowWriter::try_new(file, batch.schema(), None)
+            let properties = WriterProperties::builder()
+                .set_compression(Compression::ZSTD(ZstdLevel::default()))
+                .build();
+            let mut writer = ArrowWriter::try_new(file, batch.schema(), Some(properties))
                 .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
             writer
                 .write(batch)
@@ -204,9 +209,15 @@ impl HiveParquetStore {
             })?;
 
         let full_file = self.base_dir.join(&record.file_path);
-        let file = File::open(&full_file).map_err(PortError::IoError)?;
+        let bytes = fs::read(&full_file).map_err(PortError::IoError)?;
+        if compute_sha256(&bytes) != record.sha256_parquet {
+            return Err(PortError::CacheError(format!(
+                "A cópia local {} foi alterada depois de gravada",
+                full_file.display()
+            )));
+        }
 
-        let builder = ParquetRecordBatchReaderBuilder::try_new(file)
+        let builder = ParquetRecordBatchReaderBuilder::try_new(bytes::Bytes::from(bytes))
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
         let schema = builder.schema().clone();
         let reader = builder
@@ -280,6 +291,38 @@ impl HiveParquetStore {
         Ok(catalog.snapshots)
     }
 
+    /// Cópia mais recente de cada partição de uma base, com o caminho completo do Parquet.
+    ///
+    /// Serve para abrir o cache em outra ferramenta (Polars, DuckDB, Arrow) sem carregá-lo inteiro.
+    pub fn latest_files(
+        &self,
+        dataset_id: &str,
+    ) -> Result<Vec<(SnapshotRecord, PathBuf)>, PortError> {
+        let mut latest = BTreeMap::new();
+        for record in self.load_catalog(dataset_id)?.snapshots {
+            let partition = (
+                record.uf.clone(),
+                record.year,
+                record.month,
+                record.filter_hash.clone(),
+            );
+            let newer = latest
+                .get(&partition)
+                .is_none_or(|kept: &SnapshotRecord| kept.created_at <= record.created_at);
+            if newer {
+                latest.insert(partition, record);
+            }
+        }
+        Ok(latest
+            .into_values()
+            .map(|record| {
+                let path = self.base_dir.join(&record.file_path);
+                (record, path)
+            })
+            .filter(|(_, path)| path.is_file())
+            .collect())
+    }
+
     /// Bases gravadas aqui: pastas que têm o catálogo do BRHealth. Outras pastas são ignoradas.
     fn dataset_ids(&self) -> Result<Vec<String>, PortError> {
         if !self.base_dir.exists() {
@@ -323,6 +366,7 @@ impl HiveParquetStore {
 
         let mut total_purged = 0;
         for dataset_id in self.dataset_ids()? {
+            let _between_processes = self.lock_catalog(&dataset_id)?;
             let mut catalog = self.load_catalog(&dataset_id)?;
             let original_count = catalog.snapshots.len();
 
@@ -346,10 +390,7 @@ impl HiveParquetStore {
 
             if retained.len() != original_count {
                 catalog.snapshots = retained;
-                let serialized = serde_json::to_string_pretty(&catalog)
-                    .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
-                fs::write(self.catalog_path(&dataset_id), serialized)
-                    .map_err(PortError::IoError)?;
+                self.write_catalog(&dataset_id, &catalog)?;
             }
         }
 
@@ -414,19 +455,32 @@ impl HiveParquetStore {
         dataset_id: &str,
         record: &SnapshotRecord,
     ) -> Result<(), PortError> {
+        let _between_processes = self.lock_catalog(dataset_id)?;
         let mut catalog = self.load_catalog(dataset_id)?;
         catalog.snapshots.push(record.clone());
+        self.write_catalog(dataset_id, &catalog)
+    }
 
-        let path = self.catalog_path(dataset_id);
+    /// Trava o catálogo entre processos: dois programas podem gravar a mesma base ao mesmo tempo.
+    /// A trava se solta quando o arquivo devolvido sai de escopo.
+    fn lock_catalog(&self, dataset_id: &str) -> Result<File, PortError> {
+        let path = self.catalog_path(dataset_id).with_extension("lock");
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).map_err(PortError::IoError)?;
         }
+        let file = File::create(path).map_err(PortError::IoError)?;
+        file.lock().map_err(PortError::IoError)?;
+        Ok(file)
+    }
 
-        let serialized = serde_json::to_string_pretty(&catalog)
+    /// Troca o catálogo de uma vez, para que ninguém o leia pela metade.
+    fn write_catalog(&self, dataset_id: &str, catalog: &SnapshotCatalog) -> Result<(), PortError> {
+        let path = self.catalog_path(dataset_id);
+        let temporary = path.with_extension("tmp");
+        let serialized = serde_json::to_string_pretty(catalog)
             .map_err(|e| PortError::TabularDecodeError(e.to_string()))?;
-        fs::write(&path, serialized).map_err(PortError::IoError)?;
-
-        Ok(())
+        fs::write(&temporary, serialized).map_err(PortError::IoError)?;
+        fs::rename(&temporary, &path).map_err(PortError::IoError)
     }
 }
 
@@ -457,6 +511,35 @@ mod tests {
             Field::new("ibge_code", DataType::UInt32, false),
         ]));
         RecordBatch::try_new(schema, vec![names, codes]).unwrap()
+    }
+
+    #[test]
+    fn test_concurrent_stores_keep_every_record() {
+        let dir = tempdir().unwrap();
+        let batch = create_sample_batch();
+        std::thread::scope(|scope| {
+            for year in 2000..2012 {
+                let (path, batch) = (dir.path(), &batch);
+                // Um store por thread, como se fossem programas diferentes
+                scope.spawn(move || {
+                    let store = HiveParquetStore::new(path).unwrap();
+                    store.save_batch("fonte", "AC", year, batch).unwrap();
+                });
+            }
+        });
+        let store = HiveParquetStore::new(dir.path()).unwrap();
+        assert_eq!(store.list_snapshots("fonte").unwrap().len(), 12);
+
+        // Nova cópia da mesma partição: só a mais recente é listada
+        let newest = store.save_batch("fonte", "AC", 2000, &batch).unwrap();
+        let files = store.latest_files("fonte").unwrap();
+        assert_eq!(files.len(), 12);
+        assert!(
+            files
+                .iter()
+                .any(|(r, _)| r.snapshot_id == newest.snapshot_id)
+        );
+        assert!(files.iter().all(|(_, path)| path.is_file()));
     }
 
     #[test]
