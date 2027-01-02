@@ -2,350 +2,166 @@
 
 # BRHealth
 
-**Motor Analítico Colunar de Alta Performance para Saúde Coletiva e Determinantes Sociais**
+**Dados do DATASUS, do IBGE e de outras fontes de saúde do Brasil, prontos para analisar em Python, R ou no terminal**
 
 [![CI/CD](https://github.com/MarcelDevBr/brhealth/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcelDevBr/brhealth/actions)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL_3.0--or--later-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Rust: 2024 Edition](https://img.shields.io/badge/Rust-2024_Edition-orange.svg)](https://www.rust-lang.org/)
-[![Apache Arrow](https://img.shields.io/badge/Apache_Arrow-60.3-brightgreen.svg)](https://arrow.apache.org/)
-[![W3C PROV-O](https://img.shields.io/badge/FAIR-W3C_PROV--O-blueviolet.svg)](https://www.w3.org/TR/prov-o/)
-[![Clippy: Zero Warnings](https://img.shields.io/badge/Clippy-Strict_Zero_Warnings-success.svg)](https://github.com/rust-lang/rust-clippy)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://marceldevbr.github.io/brhealth/INSTALLATION/)
+[![R 4.2+](https://img.shields.io/badge/R-4.2+-blue.svg)](https://marceldevbr.github.io/brhealth/INSTALLATION/)
+[![Licença: AGPL-3.0-or-later](https://img.shields.io/badge/Licen%C3%A7a-AGPL_3.0--or--later-green.svg)](https://www.gnu.org/licenses/agpl-3.0)
+
+[**Manual do Usuário**](https://marceldevbr.github.io/brhealth/MANUAL/) · [Instalação](https://marceldevbr.github.io/brhealth/INSTALLATION/) · [Funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) · [As 27 bases](https://marceldevbr.github.io/brhealth/CATALOGO_BASES/) · [Documentação completa](https://marceldevbr.github.io/brhealth/)
 
 </div>
 
----
+Você pede a base, o estado e o ano. O BRHealth baixa da fonte oficial, abre o `.dbc`, padroniza datas e municípios e devolve uma tabela.
 
-## 📌 Navegação Rápida na Documentação
-
-| Guia | Público-Alvo | Descrição |
-| :--- | :--- | :--- |
-| 🏥 **[Portal de Documentação (com Menus)](docs/README.md)** | **Todos** | **Portal central com menus interativos por tópicos, mapa de leitura e catálogo unificado.** |
-| ⚡ **[Guia Rápido de Python (Quickstart)](docs/PYTHON_QUICKSTART.md)** | Cientistas de Dados | Receitas práticas "como faço para...", cookbook e **Cheat Sheet de Bolso** com todas as funções. |
-| 📖 **[Guia de Instalação Modular](docs/INSTALLATION.md)** | Pesquisadores, Devs | Instalação desacoplada: Core (Rust puro), Python (Polars/PyTorch), R, C++20 e Java 22+. |
-| 🚀 **[Manual de Utilização Geral](docs/USAGE_GUIDE.md)** | Bioestatísticos, Gestores | Manual prático completo: CLI, Python, R, Rust e formulações científicas em LaTeX. |
-| 🧩 **[Guia de Extensão e SPI](docs/EXTENDING_BRHEALTH.md)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
-| 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
-| 📐 **[Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md)** | Pesquisadores | Regra de cálculo, referência oficial e conferência de cada indicador, e o que falta conferir. |
-| 📚 **[Catálogo das 27 Bases](docs/CATALOGO_BASES.md)** | **Todos** | Origem, anos disponíveis e limites de cada fonte. |
-| 🤖 **[Servidor MCP](docs/ai/BRHEALTH_MCP_SPEC.md)** | Quem usa assistentes de IA | Consulta de internações, óbitos e nascimentos, cálculos, como ligar a um assistente e os limites. |
-
----
-
-## Visão Geral
-
-O **BRHealth** é um motor analítico colunar de alta performance desenvolvido em Rust para ingestão, harmonização, análise bioestatística e modelagem econômica de dados do Sistema Único de Saúde (SUS) e determinantes sociais brasileiros.
-
-O projeto é **modular por design**: o núcleo colunar em Rust opera de forma puramente independente, oferecendo interfaces de primeira classe para **Python** e **R** (para epidemiologia e ciência de dados), além de bindings nativos para **C++20** e **Java 22+/Kotlin (Project Panama FFM)** para microsserviços e sistemas hospitalares.
-
----
-
-## Arquitetura: Hexagonal Data-Oriented Design (Hexagonal DOD)
-
-```text
-               +-------------------------------------------------------------+
-               |                       INBOUND PORTS                         |
-               |     (CLI / Python PyO3 / Arrow C-API / Java 22+ Panama)     |
-               +------------------------------+------------------------------+
-                                              |
-                                              v
-+------------------------------------------------------------------------------------------+
-|                                     DOMAIN CORE                                          |
-|                       (Puro - Zero I/O, Zero Unwraps, 64-bit Aligned)                    |
-|                                                                                          |
-|   +-----------------------+   +-----------------------+   +--------------------------+   |
-|   |   Canonical Schemas   |   |   Spatial Indexing    |   |     IBGE Harmonizer      |   |
-|   |     (Apache Arrow)    |   |    (Uber H3 & S2)     |   |   (Luhn Modulo 10 DV)    |   |
-|   +-----------------------+   +-----------------------+   +--------------------------+   |
-|                                                                                          |
-|   +----------------------------------------------------------------------------------+   |
-|   |                       Health Economics & CSAP Analytics                          |   |
-|   |              (Portaria MS/SAS nº 221/2008 - 19 Grupos de Causas,                 |   |
-|   |                  Custos Evitáveis, Dias Evitáveis e ROI da APS)                  |   |
-|   +----------------------------------------------------------------------------------+   |
-|                                                                                          |
-|   +----------------------------------------------------------------------------------+   |
-|   |                         FAIR Cryptographic Lineage                               |   |
-|   |                (W3C PROV-O JSON-LD, SHA-256 On-the-Fly Hashing)                  |   |
-|   +----------------------------------------------------------------------------------+   |
-+------------------------------------------------------------------------------------------+
-                                              |
-                                              v
-               +-------------------------------------------------------------+
-               |                       OUTBOUND PORTS                        |
-               |          HealthDataSourceSPI / Transport / Decompressor     |
-               +------------------------------+------------------------------+
-                                              |
-                                              v
-+------------------------------------------------------------------------------------------+
-|                               ADAPTERS & INFRASTRUCTURE                                  |
-|                                                                                          |
-|   +-------------------------+   +------------------------+   +-----------------------+   |
-|   |  Native Blast Decoder   |   |  Country Pack Brasil   |   |  Hive-Parquet Storage |   |
-|   |    (PKWARE DCL .dbc)    |   |  (SIM, SINASC, SIH)    |   |     (Time-Travel)     |   |
-|   +-------------------------+   +------------------------+   +-----------------------+   |
-|                                                                                          |
-|   +----------------------------------------------------------------------------------+   |
-|   |                       Zero-Copy Arrow C Data Interface                           |   |
-|   |              (Ponteiros FFI diretos para Python / C++20 / Java 22+)              |   |
-|   +----------------------------------------------------------------------------------+   |
-+------------------------------------------------------------------------------------------+
-```
-
----
-
-## Principais Capacidades
-
-### 1. Descompressor DATASUS Blast PKWARE DCL 100% Nativo
-- Decodificação limpa em Rust seguro sem binários externos (`dbc2dbf`) ou bibliotecas C legadas.
-- Cada arquivo é conferido pelo CRC-32; os corrompidos são recusados.
-- Tempos medidos e comparação com outras ferramentas em [Benchmarks](docs/BENCHMARKS.md).
-
-### 2. Harmonização Territorial IBGE (1970–2026)
-- Validação e cálculo canônico do Dígito Verificador (DV) via **Luhn Módulo 10**.
-- Tabela imutável de transições históricas municipais (desmembramentos e fusões).
-
-### 3. Indexação Espacial Discreta Uber H3 e Google S2 Geometry
-- Resoluções configuráveis (ex: Resolução H3 8 para células de $\sim 0.7\text{ km}^2$; Nível S2 10 para células municipais).
-- Funções vetorizadas sobre colunas de coordenadas (`append_h3_column`, `append_s2_column`).
-- Análise de vizinhança em anel concêntrico (`grid_disk`) e *spatial joins* colunares contíguos em Arrow (`spatial_join_on_index`).
-
-### 4. Catálogo Unificado de 27 Fontes Oficiais de Dados
-- **Country Pack Brasil (`pack_brasil`)**:
-  - **DATASUS / MS**: SIM (Mortalidade), SINASC (Nascidos Vivos), SIH (Internações), SINAN (Agravos), SIASUS (Ambulatorial), CNES (Leitos e Unidades), SI-PNI (Vacinas), SISVAN (Nutrição), SISCAN (Câncer), BPS (Preços de Medicamentos).
-  - **IBGE & MDS**: Censo Demográfico, PNAD Contínua, POF (Orçamentos Familiares), PeNSE (Saúde Escolar), MUNIC (Gestão Municipal), CadÚnico (Vulnerabilidade Social).
-  - **Clima, Ambiente e Saneamento**: INMET (Meteorologia), BDQueimadas / INPE (Focos de Calor), PRODES / INPE (Desmatamento), SISAGUA / SNIS (Qualidade da Água).
-- **Country Pack Global (`pack_global`)**:
-  - **WHO GHO** (Indicadores Globais da OMS / ODS 3)
-  - **IHME GBD** (Carga Global de Doenças - DALYs, YLLs, YLDs)
-  - **Copernicus ERA5** (Reanálise Climática Planetária em Grade)
-  - **WorldPop** (População em Grade Georreferenciada de 100m)
-  - **PAHO / OPAS PLISA** (Vigilância de Arboviroses das Américas)
-  - **OpenAQ** (Monitoramento de Qualidade do Ar e Poluentes)
-
-### 5. Bioestatística, Epidemiologia e Mortalidade Prematura (APVP / YLL)
-- Cálculo formal dos **Anos Potenciais de Vida Perdidos** (APVP / *Years of Life Lost* - YLL):
-  $$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i)$$
-- Taxa padronizada de APVP por 100.000 habitantes e Padronização Direta de Mortalidade com a População Padrão da OMS.
-
-### 6. Analítica de CSAP e Economia da Saúde
-- Classificação completa dos **19 Grupos de Causas** da **Portaria MS/SAS nº 221/2008**.
-- Taxa Bruta de CSAP por 10.000 habitantes:
-  $$\text{Taxa Bruta CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000$$
-- Custos hospitalares evitáveis ($\sum \text{VAL\_TOT}$) e dias evitáveis ($\sum \text{DIAS\_PERM}$).
-- Retorno sobre Investimento (ROI) em Saúde Coletiva na Atenção Primária à Saúde:
-  $$\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{Investimento}_{\text{APS}}}{\text{Investimento}_{\text{APS}}}$$
-
-### 7. Governança FAIR e Rastreabilidade Criptográfica
-- Linhagem científica rastreável com manifestos **W3C PROV-O** em JSON-LD e hashes SHA-256 calculados no voo.
-- Armazenamento particionado em **Apache Hive-Parquet** com suporte a consultas históricas reproduzíveis bit a bit (`as_of_snapshot`).
-
----
-
-## ⚡ Guia de Início Rápido (Quickstart)
-
-### 1. Cientistas de Dados (Python / Polars / PyTorch)
-
-#### Instalação do Pacote
-
-```bash
-pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
-pip install polars pyarrow pandas   # opcionais, para converter as tabelas
-```
-
-> [!WARNING]
-> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
-
-No Google Colab ou no Jupyter, coloque `!` antes de cada comando. A instalação compila o código e exige [Rust](https://rustup.rs).
-
-#### Exemplo Prático
+**Exemplo:** quais internações evitáveis mais ocorreram no Acre em janeiro de 2022, e quanto custaram?
 
 ```python
 import brhealth
 import polars as pl
 
-# Óbitos do Acre em 2022: baixa do DATASUS na primeira vez e usa o cache depois
-sim = brhealth.sim("AC", 2022)
-df = sim.to_polars()  # ou .to_pandas() e .to_pyarrow()
-print(df.group_by("sex").agg(pl.len()))
-
-# Internações de janeiro de 2022, com a classificação de CSAP
-sih = brhealth.sih("AC", 2022, month=1)
-metricas = brhealth.Engine().evaluate_csap(sih)
-print(f"CSAP: {metricas['csap_proportion']:.1%} das AIH")
-print(f"Valor pago: R$ {metricas['avoidable_cost']:,.2f}")
-
-# Endereço, data e SHA-256 de cada arquivo usado, em W3C PROV-O
-sih.export_fair_manifest("manifesto.jsonld")
+sih = brhealth.sih("AC", 2022, month=1).to_polars()
+print(
+    sih.filter(pl.col("is_csap"))
+    .group_by("csap_group_name")
+    .agg(pl.len().alias("aih"), pl.col("total_paid_amount").sum().round(2).alias("valor_pago"))
+    .sort("aih", descending=True)
+    .head(5)
+)
 ```
 
-> Para a documentação exaustiva com todos os exemplos executáveis em Google Colab e Jupyter, consulte o [Guia Completo de Python](docs/PYTHON_GUIDE.md) e a pasta [`examples/`](examples/README.md).
+| Grupo | AIH | Valor pago (R$) |
+|---|---:|---:|
+| Doenças pulmonares | 100 | 68.241,13 |
+| Infecção do trato urinário | 74 | 19.064,61 |
+| Doenças cerebrovasculares | 47 | 74.148,83 |
+| Pneumonias bacterianas | 43 | 21.474,18 |
+| Diabetes mellitus | 42 | 44.310,33 |
 
----
+## Para quem é
 
-### 2. Bioestatísticos e Epidemiologistas (R)
+| Você é | O BRHealth ajuda a |
+|---|---|
+| **Pesquisador ou estudante** | Baixar microdados, calcular indicadores e citar a origem exata de cada número |
+| **Gestor ou técnico de saúde** | Medir internações evitáveis, mortalidade e custos do seu município |
+| **Cientista de dados** | Levar dados do SUS direto para pandas, Polars ou R |
+| **Jornalista** | Conferir números e perguntar em português, por um assistente de IA |
+| **Desenvolvedor** | Embutir tudo isso em sistemas Rust, C++ ou Java |
 
-```r
-install.packages(c("jsonlite", "nanoarrow"))
-# Na raiz do repositório; exige Rust instalado. Testado no Linux.
-install.packages("crates/brhealth-r", repos = NULL, type = "source")
+## O que dá para fazer
+
+- **Baixar 27 bases** com o mesmo comando, e reaproveitar o que já foi baixado.
+- **Abrir arquivos `.dbc` e `.dbf`** que você já tem e convertê-los para CSV ou Parquet.
+- **Achar internações evitáveis (CSAP)**, com grupo, valor pago e dias de internação.
+- **Calcular indicadores:** anos potenciais de vida perdidos, mortalidade padronizada por idade e retorno do investimento em atenção primária.
+- **Corrigir códigos de município** do IBGE, de 6 para 7 dígitos, e agrupar pontos no mapa (H3 e S2).
+- **Consultar códigos** de doenças (CID-9, CID-10, CID-11, SNOMED), procedimentos (SIGTAP) e medicamentos (ATC).
+- **Conferir a qualidade:** dados ausentes, alertas e registros incoerentes.
+- **Comprovar a origem:** endereço, data e SHA-256 de cada arquivo usado.
+- **Perguntar a um assistente de IA**, que recebe só totais, nunca registros de pacientes.
+
+A [lista de funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) mostra o que existe em Python, R, terminal, IA e Rust.
+
+### As 27 bases
+
+| Grupo | Bases |
+|---|---|
+| **DATASUS e Ministério da Saúde** | Óbitos (SIM), internações (SIH), nascimentos (SINASC), agravos (SINAN), ambulatório (SIA), estabelecimentos (CNES), vacinação (SI-PNI), atenção primária (SISAB), nutrição (SISVAN), câncer (SISCAN), preços (BPS) |
+| **IBGE** | Censo, PNAD Contínua, POF, PeNSE, MUNIC |
+| **Clima e ambiente** | INMET, BDQueimadas, PRODES, SISAGUA, Copernicus ERA5, OpenAQ |
+| **Social** | CadÚnico |
+| **Internacionais** | OMS (GHO), OPAS (PLISA), IHME (GBD), WorldPop |
+
+O IHME exige um arquivo exportado com o seu cadastro. Anos e limites de cada base estão no [catálogo](https://marceldevbr.github.io/brhealth/CATALOGO_BASES/).
+
+## Instalar
+
+A instalação compila o código e exige o [Rust](https://rustup.rs) 1.89 ou mais novo.
+
+```bash
+# Python (no Colab ou no Jupyter, coloque ! antes)
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
+pip install polars pyarrow pandas
+
+# Terminal
+cargo install --git https://github.com/MarcelDevBr/brhealth.git brhealth-cli
 ```
+
+Para R, C++ e Java, veja a [Instalação](https://marceldevbr.github.io/brhealth/INSTALLATION/).
+
+> [!WARNING]
+> Por enquanto, não use `pip install brhealth`: o PyPI ainda tem a versão 0.1.0, com erros já corrigidos aqui.
+
+## Usar
+
+**Python**
+
+```python
+import brhealth
+
+obitos = brhealth.sim("AC", 2022).to_pandas()
+dengue = brhealth.fetch("datasus.sinan", jurisdiction="AC", year=2022, extra_filters={"disease": "DENG"}).to_pandas()
+print(len(obitos), len(dengue))
+```
+
+**R**
 
 ```r
 library(brhealth)
-library(dplyr)
-
-# Validações
-validate_ibge(c("3550308", "3550309"))  # TRUE FALSE
-is_csap(c("J450", "S060"))              # TRUE FALSE
-
-# Internações do Acre em janeiro de 2022, como data.frame (o que falta é NA)
-sih <- sih_data("AC", year = 2022, month = 1)
-
-sih |>
-  filter(is_csap) |>
-  group_by(csap_group_name) |>
-  summarise(aih = n(), valor = sum(total_paid_amount, na.rm = TRUE)) |>
-  arrange(desc(aih)) |>
-  head()
-
-# Endereço, data e SHA-256 de cada arquivo usado
-provenance(sih)$sources
+internacoes <- sih_data("AC", 2022, month = 1)
+mean(internacoes$is_csap)
 ```
 
----
-
-### 3. Gestores de Saúde e Vigilância Epidemiológica (CLI)
-
-#### Instalação Rápida (Binários Pré-compilados)
-
-O BRHealth disponibiliza binários nativos de alta performance para **Linux** (x86_64 glibc/musl e ARM64), **macOS** (Apple Silicon e Intel) e **Windows** (x86_64).
-
-**Via Script One-Liner:**
-```bash
-# Linux e macOS (extrai o binário correto e instala em ~/.local/bin ou ~/.cargo/bin)
-# Instala a versão 0.1.0: veja o aviso acima
-curl -fsSL https://raw.githubusercontent.com/MarcelDevBr/brhealth/main/scripts/install.sh | bash
-```
-
-**No Windows (PowerShell):**
-```powershell
-irm https://raw.githubusercontent.com/MarcelDevBr/brhealth/main/scripts/install.ps1 | iex
-```
-
-**Via `cargo-binstall` (download binário sem compilar):**
-```bash
-cargo binstall brhealth-cli
-```
-
-**Download Direto:**
-Você também pode baixar os arquivos compactados (`.tar.gz` ou `.zip`) e seus manifestos de hash SHA-256 diretamente na página de [GitHub Releases](https://github.com/MarcelDevBr/brhealth/releases).
-
-**Compilação a partir dos fontes (Rust):**
-```bash
-cargo install --path crates/brhealth-cli
-```
-
-#### Uso da CLI
+**Terminal**
 
 ```bash
-# Validar município do IBGE
-brhealth dv 355030
-
-# Classificar internação sob a Portaria 221/2008
-brhealth csap J45.0
-
-# Avaliar ROI da Atenção Primária (ESF)
-brhealth roi --avoidable-cost 500000 --investment 100000 --attributable-fraction 0.50
-
-# Calcular APVP (Anos Potenciais de Vida Perdidos)
-brhealth apvp 35 42 18 55 62 --cutoff 70 --population 100000
-
-# Baixar, enriquecer e exportar Parquet do SIH (gravando em ~/.brhealth/data/)
-brhealth fetch --source datasus.sih --uf RJ --year 2023 --month 3 --enrich-csap --out-parquet ~/.brhealth/data/sih_rj.parquet
+brhealth fetch --source datasus.sim --uf AC --year 2022 --out-parquet obitos.parquet
+brhealth convert DOAC2022.dbc -o obitos.csv
 ```
 
----
-
-### 4. Engenheiros de Sistemas (Rust / `brhealth-core`)
-
-```rust
-use brhealth_core::domain::analytics::csap::{classify_cid10, compute_primary_care_roi, CsapGroup};
-use brhealth_core::domain::transforms::ibge::calculate_ibge_dv;
-use brhealth_core::domain::spatial::h3::coord_to_h3_index;
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Validação de DV do IBGE
-    let dv = calculate_ibge_dv("355030")?;
-    println!("São Paulo: 355030{}", dv);
-
-    // Classificação de CSAP
-    let group = classify_cid10("J45.0");
-    assert_eq!(group, Some(CsapGroup::Asma));
-
-    // Indexação H3
-    let cell = coord_to_h3_index(-23.55052, -46.633308, 8)?;
-    println!("Célula H3: {:#x}", cell);
-
-    // Retorno sobre Investimento na APS
-    let roi = compute_primary_care_roi(500_000.0, 100_000.0, 0.40)?;
-    println!("ROI: {:.1}%", roi * 100.0);
-
-    Ok(())
-}
-```
-
----
-
-## Estrutura do Workspace Cargo
-
-```text
-brhealth/
-├── Cargo.toml                         # Workspace raiz (LTO fat, opt-level 3)
-├── docs/                              # Documentação oficial completa
-│   ├── INSTALLATION.md                # Guia de instalação multiplataforma
-│   ├── USAGE_GUIDE.md                 # Manual de utilização e fórmulas científicas
-│   ├── EXTENDING_BRHEALTH.md          # Guia de extensão de fontes e SPI
-│   ├── CICD_AND_WORKFLOWS.md          # Engenharia de CI/CD, esteiras e automação
-│   └── architecture/                  # SDD e backlog arquitetural
-├── bindings/
-│   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
-│   └── jvm/BRHealthEngine.java        # Interface Java 22+ (Foreign Function & Memory API)
-└── crates/
-    ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes
-    ├── brhealth-cli/                  # CLI nativo de alta performance
-    ├── brhealth-ffi/                  # Interface C para C, C++20 e Java 22+ (Arrow C Data Interface)
-    ├── brhealth-mcp/                  # Servidor MCP para agentes de IA
-    ├── brhealth-python/               # Bindings PyO3 e Acessores Semânticos
-    └── brhealth-r/                    # Pacote R (fora do workspace Cargo)
-```
-
----
-
-## Compilação e Validação
+**Assistente de IA (MCP)**, aqui no Claude Code:
 
 ```bash
-# Compilar todo o workspace em modo release
-cargo build --release --workspace
-
-# Executar suíte completa de testes 
-cargo test --workspace
-
-# Executar doc-tests executáveis
-cargo test --workspace --doc
-
-# Validar com Clippy estrito (Zero Warnings)
-cargo clippy --workspace --all-targets -- -D warnings
-
-# Executar micro-benchmarks científicos com Criterion
-cargo bench -p brhealth-core
+claude mcp add brhealth -- brhealth mcp --stdio
 ```
 
----
+Depois, pergunte: *"Quantas internações por asma houve em Campinas em 2024?"*
 
-## Licenciamento e Direitos Autorais
+O [Manual do Usuário](https://marceldevbr.github.io/brhealth/MANUAL/) explica cada tarefa em Python, R e terminal.
 
-```text
+## Por que confiar
+
+- **Conferido com o TabNet:** em Campinas, em 2024, os totais são iguais para asma (533 internações, R$ 646.590,07), nascimentos (11.465) e óbitos (8.972).
+- **Método aberto:** cada regra tem referência oficial, conferência e limites nas [Decisões Metodológicas](https://marceldevbr.github.io/brhealth/DECISOES_METODOLOGICAS/).
+- **Nada inventado:** o que falta na origem fica vazio.
+- **Rápido:** baixar e abrir um mês de internações do RJ levou 1,8 s, contra 3,7 s no healthbR, 7,4 s no microdatasus e 14,0 s no PySUS. Parte da diferença vem de entregar menos colunas; veja [como foi medido](https://marceldevbr.github.io/brhealth/BENCHMARKS/).
+
+## Limites
+
+- Cada base traz uma seleção de colunas padronizadas. Para todas as colunas originais, use `read_dbc`.
+- No SIH, cada linha é uma AIH, e uma internação longa pode ter várias. O manual explica [como contar](https://marceldevbr.github.io/brhealth/MANUAL/#24-cuidados-ao-contar).
+- O pacote de R não funciona no Windows.
+- Conforme a tarefa, [outra ferramenta](https://marceldevbr.github.io/brhealth/ALTERNATIVAS/) pode servir melhor.
+
+## Saber mais
+
+| Quero | Página |
+|---|---|
+| Seguir um passo a passo | [Baixar dados](https://marceldevbr.github.io/brhealth/guias/baixar-dados-datasus-python/) · [Ler `.dbc`](https://marceldevbr.github.io/brhealth/guias/ler-arquivo-dbc/) · [Internações por município](https://marceldevbr.github.io/brhealth/guias/internacoes-sih-por-municipio/) |
+| Ver todas as funções de Python | [Referência de Python](https://marceldevbr.github.io/brhealth/PYTHON_GUIDE/) |
+| Usar em Rust, C++ ou Java | [Desenvolvedores](https://marceldevbr.github.io/brhealth/DESENVOLVEDORES/) |
+| Entender a arquitetura e as tecnologias | [Arquitetura](https://marceldevbr.github.io/brhealth/architecture/sdd_brhealth/) |
+| Acrescentar uma base | [Guia de extensão](https://marceldevbr.github.io/brhealth/EXTENDING_BRHEALTH/) |
+| Contribuir | [CONTRIBUTING.md](https://github.com/MarcelDevBr/brhealth/blob/main/CONTRIBUTING.md) |
+| Ver o que mudou e o que vem | [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md) · [Próximos passos](https://marceldevbr.github.io/brhealth/ROADMAP/) |
+
+Dúvida ou erro? [Abra uma issue](https://github.com/MarcelDevBr/brhealth/issues).
+
+## Citação e licença
+
+Para citar, use o [CITATION.cff](https://github.com/MarcelDevBr/brhealth/blob/main/CITATION.cff) e cite também a base de dados.
+
+Licença [GNU AGPLv3](https://github.com/MarcelDevBr/brhealth/blob/main/LICENSE), com licença comercial disponível com o autor.
+
 Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
-```
-
-O projeto é licenciado sob a **GNU Affero General Public License v3 (AGPLv3)** com modelo de duplo licenciamento comercial exclusivo do criador.

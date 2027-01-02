@@ -612,11 +612,17 @@ Seja o código de 6 dígitos $D = [d_1, d_2, d_3, d_4, d_5, d_6]$ e o vetor de p
 1. Para cada posição $i \in \{1, \dots, 6\}$, calcula-se o produto $p_i = d_i \times w_i$.
 2. Se $p_i > 9$, soma-se os algarismos do produto (exemplo: $5 \times 2 = 10 \implies 1 + 0 = 1$; $6 \times 2 = 12 \implies 1 + 2 = 3$). De forma equivalente: $s_i = (p_i \div 10) + (p_i \pmod{10})$.
 3. Soma-se todos os valores parciais:
-   $$S = \sum_{i=1}^{6} s_i$$
+   ```math
+   S = \sum_{i=1}^{6} s_i
+   ```
 4. O resto da divisão por 10 define o complemento:
-   $$R = S \pmod{10}$$
-   $$\text{DV} = (10 - R) \pmod{10}$$
-   *(Se $R = 0$, então $\text{DV} = 0$)*.
+   ```math
+   R = S \pmod{10}
+   ```
+   ```math
+   \text{DV} = (10 - R) \pmod{10}
+   ```
+   (Se $R = 0$, então $\text{DV} = 0$).
 
 #### Exemplos de Validação Canônica:
 - **São Paulo/SP** (`355030`):

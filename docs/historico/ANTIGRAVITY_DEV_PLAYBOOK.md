@@ -81,4 +81,4 @@ Se quiser ir evoluindo passo a passo, se divertindo e vendo resultado concreto t
 
 ## Próxima Leitura
 - 🐝 **[Catálogo de Agentes Independentes](AGENTES_INDEPENDENTES.md)** — Copie e cole os prompts para lançar agentes autônomos agora mesmo.
-- 🔌 **[Especificação do `brhealth-mcp`](BRHEALTH_MCP_SPEC.md)** — Como construir o servidor MCP Dual-Mode para ChatGPT, Gemini, Claude e Ollama.
+- 🔌 **[Especificação do `brhealth-mcp`](../ai/BRHEALTH_MCP_SPEC.md)** — Como construir o servidor MCP Dual-Mode para ChatGPT, Gemini, Claude e Ollama.

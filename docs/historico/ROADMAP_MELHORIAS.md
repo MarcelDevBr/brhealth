@@ -1,6 +1,6 @@
 # BRHealth — Plano Mestre de Melhorias (5 Frentes Estratégicas)
 
-> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O que falta hoje está em [O que vem a seguir](ROADMAP.md), e o estado atual, em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O que falta hoje está em [O que vem a seguir](../ROADMAP.md), e o estado atual, em [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
 
 > **Missão:** Tornar o **BRHealth** inquestionavelmente a melhor ferramenta de dados de saúde coletiva do Brasil — deixando todos os concorrentes para trás sem perder o foco no que realmente importa: **disponibilidade dos dados, desempenho extremo, usabilidade radical para quem não sabe TI nem estatística, segurança e consistência à prova de dados inventados, inovação de ponta e utilidade prática imediata.**
 >
@@ -123,7 +123,7 @@ Em vez de competir apenas em um nicho, o BRHealth **abraça o melhor de cada fer
 - [ ] **Assistente Conversacional Dual-Mode via `crates/brhealth-mcp`:**
   - **Modo Remoto (`--http` / Streamable HTTP sobre HTTPS):** Conecta direto no chat do **Google Gemini Web** e **ChatGPT Web** (`@BRHealth`), sem instalar nada no computador do médico/enfermeiro;
   - **Modo Local (`--stdio`):** Roda 100% offline no **Claude Desktop, Antigravity, Cursor ou Ollama local** para privacidade total (LGPD) e dados nominais internos.
-  - Consulte a especificação completa em [docs/ai/BRHEALTH_MCP_SPEC.md](ai/BRHEALTH_MCP_SPEC.md).
+  - Consulte a especificação completa em [docs/ai/BRHEALTH_MCP_SPEC.md](../ai/BRHEALTH_MCP_SPEC.md).
 - [ ] **`BRHealth Studio` (App Desktop em Tauri — O Substituto do TabNet):**
   - Instalador em 2 cliques (Windows/macOS/Linux) — sem Python, sem R, sem terminal;
   - Interface limpa em português com **Chat + Filtros Visuais + Mapas + Gráficos interativos**;
@@ -219,7 +219,7 @@ Concorrentes como `healthbR`, `microdatasus` e `Base dos Dados` brilham porque o
 
 ## 8. Guias Relacionados de Desenvolvimento com IA no Antigravity
 
-- 🤖 **[Playbook de Desenvolvimento com IA no Antigravity](ai/ANTIGRAVITY_DEV_PLAYBOOK.md):** Como dominar Skills, Rules, Hooks, MCPs e Slash Commands neste projeto.
-- 🐝 **[Catálogo de Agentes Independentes](ai/AGENTES_INDEPENDENTES.md):** 6 agentes prontos para lançar em paralelo e acompanhar nas frentes do BRHealth.
-- 🔌 **[Especificação Técnica do `brhealth-mcp`](ai/BRHEALTH_MCP_SPEC.md):** Arquitetura Dual-Mode (`stdio` + `Streamable HTTP`) para ChatGPT Web, Gemini Web, Claude e Ollama.
-- 🛡️ **[Segurança dos Dados, Consistência e Guardrails Anti-Alucinação](ai/DATA_SAFETY_AND_GUARDRAILS.md):** Blindagem em 4 camadas para garantir zero dados inventados, consistência biológica/estatística, política *Fail-Closed* na IA e LGPD ($k$-anonimato).
+- 🤖 **[Playbook de Desenvolvimento com IA no Antigravity](ANTIGRAVITY_DEV_PLAYBOOK.md):** Como dominar Skills, Rules, Hooks, MCPs e Slash Commands neste projeto.
+- 🐝 **[Catálogo de Agentes Independentes](AGENTES_INDEPENDENTES.md):** 6 agentes prontos para lançar em paralelo e acompanhar nas frentes do BRHealth.
+- 🔌 **[Especificação Técnica do `brhealth-mcp`](../ai/BRHEALTH_MCP_SPEC.md):** Arquitetura Dual-Mode (`stdio` + `Streamable HTTP`) para ChatGPT Web, Gemini Web, Claude e Ollama.
+- 🛡️ **[Segurança dos Dados, Consistência e Guardrails Anti-Alucinação](../ai/DATA_SAFETY_AND_GUARDRAILS.md):** Blindagem em 4 camadas para garantir zero dados inventados, consistência biológica/estatística, política *Fail-Closed* na IA e LGPD ($k$-anonimato).

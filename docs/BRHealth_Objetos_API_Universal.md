@@ -4,7 +4,7 @@ Licensed under the GNU Affero General Public License v3 (AGPLv3)
 or a commercial license agreement directly with the author.
 -->
 
-# Guia Unificado da API e Resolução de Fontes com Cache — BRHealth (Agnóstico à Linguagem)
+# Cache, acessores e dados devolvidos
 
 Esta documentação descreve a **API conceitual, o modelo de resolução transparente de dados e o catálogo de fontes** do **BRHealth**, de forma **independente de linguagem de programação** (Rust, Python, C/C++, Java, R).
 
@@ -112,7 +112,6 @@ df_pandas = batch_ac.to_pandas()
 ### 4.2. Consulta Unificada em Rust (`brhealth-core`)
 
 ```rust
-use chrono::Utc;
 use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 

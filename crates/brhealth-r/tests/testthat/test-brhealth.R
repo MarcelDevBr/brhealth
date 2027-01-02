@@ -24,3 +24,14 @@ test_that("SIH returns rows, missing values and provenance", {
   expect_match(provenance(sih)$sources$uri, "RDAC2201.dbc")
   expect_true(all(file.exists(cached_files("datasus.sih")$path)))
 })
+
+test_that("read_dbc keeps the original columns of a local file", {
+  path <- test_path("../../../brhealth-core/tests/fixtures/RDAC2201.dbc")
+  skip_if_not(file.exists(path), "needs the repository files")
+  sih <- read_dbc(path)
+  expect_equal(dim(sih), c(3977, 113))
+  expect_match(provenance(sih)$sources$uri, "file:RDAC2201.dbc")
+  expect_named(read_dbc(path, columns = c("SEXO", "VAL_TOT")), c("SEXO", "VAL_TOT"))
+  expect_error(read_dbc(path, columns = "NADA"), "NADA")
+  expect_error(read_dbc("nao_existe.dbc"), "nao_existe.dbc")
+})

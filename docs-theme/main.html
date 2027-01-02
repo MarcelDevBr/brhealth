@@ -1,0 +1,48 @@
+{#-
+  Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+  Licensed under the GNU Affero General Public License v3 (AGPLv3)
+  or a commercial license agreement directly with the author.
+-#}
+{% extends "base.html" %}
+
+{% set seo_title = page.meta.seo_title if page and page.meta and page.meta.seo_title else (page.title if page else config.site_name) %}
+{% set seo_description = page.meta.description if page and page.meta and page.meta.description else config.site_description %}
+
+{% block htmltitle %}
+  <title>{{ seo_title | striptags }}{% if "BRHealth" not in seo_title %} | BRHealth{% endif %}</title>
+{% endblock %}
+
+{% block extrahead %}
+  {{ super() }}
+  <style>.md-typeset td code { word-break: normal; overflow-wrap: normal; }</style>
+  {% if page and page.meta and page.meta.robots %}
+    <meta name="robots" content="{{ page.meta.robots }}">
+  {% endif %}
+  {% if config.extra.google_site_verification %}
+    <meta name="google-site-verification" content="{{ config.extra.google_site_verification }}">
+  {% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BRHealth">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="{{ seo_title | striptags }}">
+  <meta property="og:description" content="{{ seo_description }}">
+  {% if page and page.canonical_url %}
+    <meta property="og:url" content="{{ page.canonical_url }}">
+  {% endif %}
+  {% if page and page.is_homepage %}
+    <script type="application/ld+json">
+      {{ {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "BRHealth",
+        "description": seo_description,
+        "url": config.site_url,
+        "codeRepository": config.repo_url,
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "programmingLanguage": ["Python", "R", "Rust"],
+        "inLanguage": "pt-BR",
+        "author": {"@type": "Person", "name": "Marcel", "url": "https://github.com/MarcelDevBr"}
+      } | tojson }}
+    </script>
+  {% endif %}
+{% endblock %}

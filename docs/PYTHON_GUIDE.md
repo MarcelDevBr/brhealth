@@ -4,11 +4,9 @@ Licensed under the GNU Affero General Public License v3 (AGPLv3)
 or a commercial license agreement directly with the author.
 -->
 
-# Guia Definitivo do BRHealth em Python (Google Colab, Jupyter e Scripts)
+# Referência de Python
 
-O **BRHealth** (`import brhealth`) é o motor analítico colunar de alta performance para dados de saúde coletiva, bioestatística, determinantes sociais e vigilância epidemiológica no Brasil.
-
-Construído 100% em Rust sob a arquitetura **Hexagonal Orientada a Dados (Hexagonal DOD)**, o BRHealth troca dados sem cópia com **Polars** e **PyArrow**, e converte para **Pandas** e **PyTorch**.
+Todas as funções do `brhealth` em Python, com exemplos. Para aprender por tarefa, comece pelo [Manual do Usuário](MANUAL.md).
 
 ---
 
@@ -115,8 +113,10 @@ csap = (
 
 `files()` lista **todas** as consultas guardadas. Filtre por `uf`, `year`, `month` e `filters`, para não somar o mesmo dado duas vezes (por exemplo, o ano inteiro e um mês dele).
 
-!!! warning "O cache contém microdados"
-    Em computador compartilhado, apague-o ao terminar com `engine.cache.clear()` ou mude a pasta pela variável `BRHEALTH_CACHE_DIR`. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
+> [!WARNING]
+> **O cache contém microdados**
+>
+> Em computador compartilhado, apague-o ao terminar com `engine.cache.clear()` ou mude a pasta pela variável `BRHEALTH_CACHE_DIR`. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
 
 ---
 
@@ -185,7 +185,9 @@ print(f"Grupo {grupo_has}: {brhealth.csap_group_name(grupo_has)}") # 'Hipertens�
 
 ### 4.2 Avaliação Econômica e Retorno sobre o Investimento (ROI)
 
-$$ROI = \frac{\text{Custo Evitado} \times \text{Fração Atribuível} - \text{Investimento}}{\text{Investimento}}$$
+```math
+ROI = \frac{\text{Custo Evitado} \times \text{Fração Atribuível} - \text{Investimento}}{\text{Investimento}}
+```
 
 ```python
 # Cálculo do ROI de ampliação de Equipes de Saúde da Família (eSF)
@@ -208,7 +210,9 @@ print(f"Retorno sobre Investimento (ROI): {roi * 100:.1f}%") # 150.0%
 
 Calcula a carga de mortalidade prematura abaixo de uma idade limite de referência ($L = 70$ anos conforme Ministério da Saúde, ou $L = 75$ pela OMS):
 
-$$\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L$$
+```math
+\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad d_i = 1 \text{ se } a_i < L
+```
 
 ```python
 import brhealth
@@ -467,11 +471,42 @@ Aqui os dados são copiados. A troca **sem cópia**, pela Arrow C Data Interface
 
 ---
 
-## 10. Resumo de Todas as Funções e Classes Disponíveis
+## 10. O lote devolvido
+
+`fetch`, `sim`, `sih`, `sisab` e `read_dbc` devolvem um `RecordBatchWrapper`:
+
+| Membro | Devolve |
+| :--- | :--- |
+| `shape`, `num_rows`, `num_columns`, `columns`, `schema` | Dimensões, nomes e tipos |
+| `head(n)`, `tail(n)`, `lote["coluna"]` | Partes do lote, sem copiar os dados |
+| `to_polars()`, `to_pandas()`, `to_pyarrow()`, `to_dict()` | Conversões |
+| `missing_values()`, `quality_report(lang)` | Dados ausentes e alertas de qualidade |
+| `manifest_json`, `export_fair_manifest(caminho)` | Origem dos dados. Com a extensão `.jsonld`, em W3C PROV-O |
+
+## 11. Erros
+
+Todos herdam de `BRHealthError`:
+
+| Exceção | Quando |
+| :--- | :--- |
+| `SourceNotFoundError` | A fonte ou o arquivo não existe |
+| `ValidationError` | Parâmetro inválido, como UF inexistente ou mês que falta |
+| `TransportError` | A rede ou o servidor falhou |
+
+---
+
+## 12. Resumo de todas as funções
 
 | Assinatura | Tipo | Descrição |
 | :--- | :--- | :--- |
 | `fetch(source, jurisdiction, year, month)` | Função | Ingestão automática com política Cache-First (Hive-Parquet / DATASUS). |
+| `sim(uf, year)`, `sih(uf, year, month)`, `sisab(uf, year, month)` | Função | Atalhos para óbitos, internações e atenção primária. |
+| `read_dbc(path, columns, encoding)` | Função | Abre um `.dbc` ou `.dbf` do computador, com as colunas originais. |
+| `info(source_id, lang)` | Função | Descrição, ressalvas e citação da base. |
+| `variables(source_id, lang)` | Função | Colunas, com o nome original e o do BRHealth. |
+| `dictionary(source_id, column, lang)` | Função | Códigos e rótulos de uma coluna. |
+| `decode_label(column, code, lang)` | Função | Rótulo de um código. |
+| `Engine().evaluate_csap(batch, reference_population)` | Método | Total, proporção, custo, dias e taxa de CSAP. |
 | `check_environment()` | Função | Diagnóstico de bibliotecas opcionais instaladas (pyarrow, polars, pandas, torch). |
 | `calculate_ibge_dv(code)` | Função | Calcula o Dígito Verificador oficial de 6 dígitos pelo Módulo 10 Luhn. |
 | `harmonize_ibge_code(code)` | Função | Harmoniza código municipal de 6 ou 7 dígitos para 7 dígitos canônicos. |
@@ -479,6 +514,7 @@ Aqui os dados são copiados. A troca **sem cópia**, pela Arrow C Data Interface
 | `reconcile_historical_ibge_code(code)` | Função | Reconcilia municípios de transições históricas (TO/GO, Fernando de Noronha, etc.). |
 | `latlng_to_h3(lat, lng, res)` | Função | Converte coordenadas em índice hexagonal Uber H3 (uint64). |
 | `h3_to_latlng(h3_index)` | Função | Converte índice H3 de volta para coordenadas do centróide (lat, lon). |
+| `h3_index_to_coord(h3_index)`, `latlng_to_s2(lat, lon, level)` | Função | Outros nomes de `h3_to_latlng` e `coord_to_s2_cell`. |
 | `h3_grid_disk(h3_index, k)` | Função | Retorna lista de células vizinhas num anel/disco de raio $k$. |
 | `h3_grid_distance(orig, dest)` | Função | Retorna distância em passos de hexágonos entre células H3. |
 | `coord_to_s2_cell(lat, lon, level)` | Função | Converte coordenadas em Google S2 CellId de 64 bits. |
@@ -493,6 +529,7 @@ Aqui os dados são copiados. A troca **sem cópia**, pela Arrow C Data Interface
 | `icd10_chapter(code)` | Função | Retorna metadados do capítulo da CID-10 (número, algarismo romano e título). |
 | `validate_biological_consistency(cid, sex, age)` | Função | Valida consistência biológica estrita de patologia contra sexo e idade. |
 | `map_icd9_to_icd10(code)` | Função | Mapeia código histórico CID-9 para CID-10 canônico. |
+| `map_icd10_to_icd9(code)` | Função | Mapeia CID-10 para CID-9. |
 | `map_icd10_to_icd11(code)` | Função | Mapeia código CID-10 para CID-11. |
 | `map_icd10_to_snomed(code)` | Função | Mapeia CID-10 para identificador SNOMED-CT internacional. |
 | `is_amputation_procedure(code)` | Função | Verifica se o procedimento SIGTAP é amputação de membro inferior. |

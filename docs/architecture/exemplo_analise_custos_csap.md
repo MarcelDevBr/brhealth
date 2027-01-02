@@ -14,7 +14,9 @@ Na primeira vez, o script baixa as AIH de São Paulo de 2024 (cerca de 2,9 milh�
 - **Fonte:** arquivos reduzidos da AIH (`RDSP2401` a `RDSP2412`), pelo município de **residência** do paciente.
 - **Valor:** soma de `VAL_TOT`, o que o SUS pagou pela AIH. Não é o custo real do hospital.
 
-$$\text{Custo evitável} = \sum_{i \in \text{CSAP}} \text{VAL\_TOT}_i \qquad \text{Taxa} = \frac{N_{\text{CSAP}}}{\text{População}} \times 10.000$$
+```math
+\text{Custo evitável} = \sum_{i \in \text{CSAP}} \text{Valor total}_i \qquad \text{Taxa} = \frac{N_{\text{CSAP}}}{\text{População}} \times 10.000
+```
 
 ## 2. Resultados
 
@@ -47,13 +49,15 @@ O script lê só os hospitais de São Paulo. Somando os demais estados, onde tam
 | Dias de permanência | 2.754 | 2.773 | 2.773 |
 | Óbitos | 19 | 19 | 19 |
 
-Somando todas as causas, o BRHealth tem 60.552 AIH e o TabNet, 60.550. As duas a mais são internações por insuficiência renal presentes no arquivo do DATASUS, mas não no TabNet ([detalhes](../DECISOES_METODOLOGICAS.md#92-diferencas-conhecidas)). O TabNet mostra também 60.450 **internações**, medida que exclui as AIH de longa permanência (`aih_type = "5"`).
+Somando todas as causas, o BRHealth tem 60.552 AIH e o TabNet, 60.550. As duas a mais são internações por insuficiência renal presentes no arquivo do DATASUS, mas não no TabNet ([detalhes](../DECISOES_METODOLOGICAS.md#92-diferenças-conhecidas)). O TabNet mostra também 60.450 **internações**, medida que exclui as AIH de longa permanência (`aih_type = "5"`).
 
 ## 3. Quanto a atenção primária poderia evitar
 
 O custo evitável é um **teto**: nem toda CSAP deixa de acontecer com boa atenção primária. O retorno depende de uma redução $\alpha$, que é uma hipótese de quem faz a conta:
 
-$$\text{ROI} = \frac{\alpha \cdot \text{Custo evitável} - \text{Investimento}}{\text{Investimento}}$$
+```math
+\text{ROI} = \frac{\alpha \cdot \text{Custo evitável} - \text{Investimento}}{\text{Investimento}}
+```
 
 | Redução suposta ($\alpha$) | Valor de AIH evitado por ano |
 |---:|---:|

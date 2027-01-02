@@ -19,6 +19,10 @@ use chrono::NaiveDate;
 use crate::decoders::dbf::header::{DbfEncoding, DbfFieldDescriptor, DbfFieldType, DbfHeader};
 use crate::domain::ports::outbound::PortError;
 
+fn is_blank(raw: &[u8]) -> bool {
+    raw.iter().all(|b| *b == 0 || b.is_ascii_whitespace())
+}
+
 enum ColumnBuilder {
     Utf8(StringBuilder),
     Int64(Int64Builder),
@@ -46,75 +50,46 @@ impl ColumnBuilder {
         }
     }
 
-    fn append_value(&mut self, raw_bytes: &[u8], encoding: DbfEncoding) {
+    /// Acrescenta o valor; o que falta ou não pode ser lido vira nulo.
+    ///
+    /// Devolve `false` se havia conteúdo que não corresponde ao tipo declarado do campo.
+    fn append_value(&mut self, raw_bytes: &[u8], encoding: DbfEncoding) -> bool {
+        let text = || std::str::from_utf8(raw_bytes).map(str::trim).ok();
         match self {
             Self::Utf8(builder) => {
                 let text = encoding.decode(raw_bytes);
                 let trimmed = text.trim_end_matches('\0').trim_end();
-                if trimmed.is_empty() {
-                    builder.append_null();
-                } else {
-                    builder.append_value(trimmed);
-                }
+                builder.append_option((!trimmed.is_empty()).then_some(trimmed));
+                true
             }
             Self::Int64(builder) => {
-                let Ok(s) = std::str::from_utf8(raw_bytes) else {
-                    builder.append_null();
-                    return;
-                };
-                let trimmed = s.trim();
-                if trimmed.is_empty() {
-                    builder.append_null();
-                } else if let Ok(val) = trimmed.parse::<i64>() {
-                    builder.append_value(val);
-                } else {
-                    builder.append_null();
-                }
+                let value = text().and_then(|t| t.parse::<i64>().ok());
+                builder.append_option(value);
+                value.is_some() || is_blank(raw_bytes)
             }
             Self::Float64(builder) => {
-                let Ok(s) = std::str::from_utf8(raw_bytes) else {
-                    builder.append_null();
-                    return;
-                };
-                let trimmed = s.trim();
-                if trimmed.is_empty() {
-                    builder.append_null();
-                } else if let Ok(val) = trimmed.parse::<f64>() {
-                    builder.append_value(val);
-                } else {
-                    builder.append_null();
-                }
+                let value = text().and_then(|t| t.parse::<f64>().ok());
+                builder.append_option(value);
+                value.is_some() || is_blank(raw_bytes)
             }
             Self::Date32(builder) => {
-                let Ok(s) = std::str::from_utf8(raw_bytes) else {
-                    builder.append_null();
-                    return;
-                };
-                let trimmed = s.trim();
-                let parsed_days = if trimmed.len() == 8 {
-                    NaiveDate::parse_from_str(trimmed, "%Y%m%d")
-                        .ok()
-                        .and_then(|date| {
-                            let epoch = NaiveDate::from_ymd_opt(1970, 1, 1)?;
-                            i32::try_from(date.signed_duration_since(epoch).num_days()).ok()
-                        })
-                } else {
-                    None
-                };
-
-                if let Some(days) = parsed_days {
-                    builder.append_value(days);
-                } else {
-                    builder.append_null();
-                }
+                let days = text().filter(|t| t.len() == 8).and_then(|t| {
+                    let date = NaiveDate::parse_from_str(t, "%Y%m%d").ok()?;
+                    let epoch = NaiveDate::from_ymd_opt(1970, 1, 1)?;
+                    i32::try_from(date.signed_duration_since(epoch).num_days()).ok()
+                });
+                builder.append_option(days);
+                // Data zerada é a forma usual de gravar "sem data"
+                days.is_some() || is_blank(raw_bytes) || raw_bytes.iter().all(|b| *b == b'0')
             }
             Self::Boolean(builder) => {
-                let trimmed = raw_bytes.iter().find(|&&b| b != b' ');
-                match trimmed {
-                    Some(b'T' | b't' | b'Y' | b'y') => builder.append_value(true),
-                    Some(b'F' | b'f' | b'N' | b'n') => builder.append_value(false),
-                    _ => builder.append_null(),
-                }
+                let value = match raw_bytes.iter().find(|&&b| b != b' ') {
+                    Some(b'T' | b't' | b'Y' | b'y') => Some(true),
+                    Some(b'F' | b'f' | b'N' | b'n') => Some(false),
+                    _ => None,
+                };
+                builder.append_option(value);
+                value.is_some() || is_blank(raw_bytes) || raw_bytes == b"?"
             }
         }
     }
@@ -216,13 +191,27 @@ struct OpenTable {
     header: DbfHeader,
     filter_range: Option<std::ops::Range<usize>>,
     builders: Vec<ColumnBuilder>,
+    /// Por coluna, quantos valores não correspondem ao tipo declarado
+    unreadable: Vec<usize>,
     remaining: usize,
+}
+
+/// Tabela lida e o que ficou de fora dela.
+#[derive(Debug, Clone)]
+pub struct DbfTable {
+    /// Dados lidos
+    pub batch: RecordBatch,
+    /// Registros que o cabeçalho declara e que não estão no arquivo
+    pub missing_records: usize,
+    /// Colunas com valores que não correspondem ao tipo declarado, e quantos; no lote, são nulos
+    pub unreadable: Vec<(String, usize)>,
 }
 
 /// Leitor de DBF por blocos: guarda só as colunas pedidas, e não o arquivo inteiro.
 pub struct DbfStreamReader<'a> {
     columns: Option<&'a [&'a str]>,
     row_filter: Option<RowFilter<'a>>,
+    encoding: Option<DbfEncoding>,
     /// Cabeçalho ou registro que ainda não chegou inteiro
     pending: Vec<u8>,
     table: Option<OpenTable>,
@@ -235,9 +224,17 @@ impl<'a> DbfStreamReader<'a> {
         Self {
             columns,
             row_filter,
+            encoding: None,
             pending: Vec::new(),
             table: None,
         }
+    }
+
+    /// Usa esta codificação de texto em vez da declarada no cabeçalho.
+    #[must_use]
+    pub fn with_encoding(mut self, encoding: Option<DbfEncoding>) -> Self {
+        self.encoding = encoding;
+        self
     }
 
     /// Recebe o próximo bloco do arquivo, de qualquer tamanho.
@@ -267,6 +264,7 @@ impl<'a> DbfStreamReader<'a> {
 
     fn open(&self, start: &[u8]) -> Result<OpenTable, PortError> {
         let mut header = DbfHeader::parse(start)?;
+        header.encoding = self.encoding.unwrap_or(header.encoding);
         let filter_range = match self.row_filter {
             None => None,
             Some((name, _)) => {
@@ -296,6 +294,7 @@ impl<'a> DbfStreamReader<'a> {
                 .iter()
                 .map(|f| ColumnBuilder::new(f, capacity))
                 .collect(),
+            unreadable: vec![0; header.fields.len()],
             remaining: header.records_count,
             filter_range,
             header,
@@ -308,6 +307,15 @@ impl<'a> DbfStreamReader<'a> {
     ///
     /// Retorna `PortError::TabularDecodeError` se o cabeçalho não chegou inteiro.
     pub fn finish(self) -> Result<RecordBatch, PortError> {
+        self.finish_with_report().map(|table| table.batch)
+    }
+
+    /// Como [`Self::finish`], e informa o que não pôde ser lido.
+    ///
+    /// # Erros
+    ///
+    /// Os de [`Self::finish`].
+    pub fn finish_with_report(self) -> Result<DbfTable, PortError> {
         let table = match self.table {
             Some(table) => table,
             None => self.open(&self.pending)?,
@@ -318,10 +326,23 @@ impl<'a> DbfStreamReader<'a> {
             .into_iter()
             .map(ColumnBuilder::finish)
             .collect();
-        RecordBatch::try_new(schema, columns).map_err(|e| {
+        let unreadable = table
+            .header
+            .fields
+            .iter()
+            .zip(table.unreadable)
+            .filter(|(_, count)| *count > 0)
+            .map(|(field, count)| (field.name.clone(), count))
+            .collect();
+        let batch = RecordBatch::try_new(schema, columns).map_err(|e| {
             PortError::TabularDecodeError(format!(
                 "Falha na criação do RecordBatch Apache Arrow a partir do DBF: {e}"
             ))
+        })?;
+        Ok(DbfTable {
+            batch,
+            missing_records: table.remaining,
+            unreadable,
         })
     }
 }
@@ -366,10 +387,17 @@ impl OpenTable {
                 return;
             }
         }
-        for (builder, field) in self.builders.iter_mut().zip(&self.header.fields) {
+        for ((builder, field), unreadable) in self
+            .builders
+            .iter_mut()
+            .zip(&self.header.fields)
+            .zip(&mut self.unreadable)
+        {
             let start = 1 + field.offset;
             let raw = record.get(start..start + field.length).unwrap_or(&[]);
-            builder.append_value(raw, self.header.encoding);
+            if !builder.append_value(raw, self.header.encoding) {
+                *unreadable += 1;
+            }
         }
     }
 }

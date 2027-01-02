@@ -76,3 +76,30 @@ fn test_cli_roi() {
     assert!(stdout.contains("150.00%"));
     assert!(stdout.contains("ECONÔMICAMENTE SUPERAVITÁRIO"));
 }
+
+#[test]
+fn test_cli_convert_writes_csv_and_parquet_and_refuses_other_formats() {
+    let input = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../brhealth-core/tests/fixtures/RDAC2201.dbc"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let convert = |name: &str| {
+        Command::new(env!("CARGO_BIN_EXE_brhealth"))
+            .args(["convert", input, "-c", "N_AIH,VAL_TOT", "-o"])
+            .arg(dir.path().join(name))
+            .output()
+            .unwrap()
+    };
+    assert!(convert("a.csv").status.success());
+    let csv = std::fs::read_to_string(dir.path().join("a.csv")).unwrap();
+    assert_eq!(csv.lines().count(), 3978);
+    assert!(csv.starts_with("N_AIH,VAL_TOT\n"), "{}", &csv[..40]);
+
+    assert!(convert("a.parquet").status.success());
+    let parquet = std::fs::read(dir.path().join("a.parquet")).unwrap();
+    assert!(parquet.starts_with(b"PAR1") && parquet.ends_with(b"PAR1"));
+
+    assert!(!convert("a.xlsx").status.success());
+    assert!(!dir.path().join("a.xlsx").exists());
+}

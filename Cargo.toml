@@ -14,7 +14,7 @@ edition = "2024"
 authors = ["Marcel <MarcelDevBr>"]
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/MarcelDevBr/brhealth"
-homepage = "https://github.com/MarcelDevBr/brhealth"
+homepage = "https://marceldevbr.github.io/brhealth/"
 
 [workspace.dependencies]
 arrow = { version = "60.3", features = ["ffi", "ipc", "chrono-tz"] }

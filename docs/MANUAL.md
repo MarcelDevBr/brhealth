@@ -1,0 +1,539 @@
+<!--
+Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+Licensed under the GNU Affero General Public License v3 (AGPLv3)
+or a commercial license agreement directly with the author.
+-->
+
+# Manual do Usuário
+
+Este manual mostra, tarefa por tarefa, como usar o BRHealth em **Python**, em **R** e no **terminal**. Não é preciso ler em ordem.
+
+| Quero… | Seção |
+|---|---|
+| Instalar | [1](#1-instalar) |
+| Baixar dados do DATASUS, do IBGE ou de clima | [2](#2-baixar-dados) |
+| Saber o que significa cada coluna e cada código | [3](#3-entender-as-colunas-e-os-códigos) |
+| Abrir um arquivo `.dbc` que já tenho | [4](#4-abrir-um-arquivo-dbc) |
+| Salvar em CSV, Excel ou Parquet | [5](#5-salvar-o-resultado) |
+| Calcular internações evitáveis, mortalidade e custo | [6](#6-calcular-indicadores) |
+| Trabalhar com municípios e mapas | [7](#7-municípios-e-mapas) |
+| Converter códigos de doenças, procedimentos e remédios | [8](#8-doenças-procedimentos-e-medicamentos) |
+| Conferir a qualidade e citar a origem dos dados | [9](#9-qualidade-e-origem-dos-dados) |
+| Gerenciar os arquivos baixados | [10](#10-arquivos-guardados-no-computador) |
+| Perguntar a um assistente de IA | [11](#11-usar-com-um-assistente-de-ia) |
+| Ver todos os comandos do terminal | [12](#12-comandos-do-terminal) |
+| Resolver um erro | [13](#13-problemas-comuns) |
+
+## Antes de começar
+
+Cinco ideias bastam para usar tudo:
+
+- **Fonte:** cada base tem um nome, como `datasus.sim` (óbitos) ou `ibge.censo`. São 27, listadas no [catálogo](CATALOGO_BASES.md).
+- **Consulta:** você informa a fonte, a UF, o ano e, em algumas bases, o mês.
+- **Colunas padronizadas:** os nomes vêm em inglês e são os mesmos em Python, R e terminal. Municípios têm sempre 7 dígitos.
+- **Dado ausente fica vazio.** O BRHealth nunca preenche com um valor inventado.
+- **Cache:** o que foi baixado fica guardado por 30 dias. A primeira consulta usa a internet; as seguintes são quase imediatas.
+
+---
+
+## 1. Instalar
+
+Hoje a instalação compila o código e exige o [Rust](https://rustup.rs) 1.89 ou mais novo.
+
+**Python** (no Colab ou no Jupyter, coloque `!` antes):
+
+```bash
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
+pip install polars pyarrow pandas
+```
+
+**R** (Linux e macOS), numa cópia do repositório:
+
+```r
+install.packages(c("jsonlite", "nanoarrow"))
+install.packages("crates/brhealth-r", repos = NULL, type = "source")
+```
+
+**Terminal:**
+
+```bash
+cargo install --git https://github.com/MarcelDevBr/brhealth.git brhealth-cli
+```
+
+> [!WARNING]
+> Não use por enquanto o `pip install brhealth`. Ele traz a versão 0.1.0, com erros já corrigidos no repositório: datas trocadas, óbitos zerados e lista de CSAP incompleta.
+
+Passo a passo por sistema operacional, C++ e Java: [Instalação](INSTALLATION.md).
+
+---
+
+## 2. Baixar dados
+
+### 2.1 As três bases mais usadas
+
+**Python**
+
+```python
+import brhealth
+
+obitos = brhealth.sim("AC", 2022)                 # SIM
+internacoes = brhealth.sih("AC", 2022, month=1)   # SIH; sem month, o ano todo
+nascimentos = brhealth.fetch("datasus.sinasc", jurisdiction="AC", year=2022)
+
+df = internacoes.to_pandas()   # ou .to_polars(), .to_pyarrow()
+print(df.head())
+```
+
+**R**
+
+```r
+library(brhealth)
+
+obitos <- sim_data("AC", 2022)
+internacoes <- sih_data("AC", 2022, month = 1)
+nascimentos <- fetch_source("datasus.sinasc", "AC", 2022)
+head(internacoes)
+```
+
+**Terminal**
+
+```bash
+brhealth fetch --source datasus.sih --uf AC --year 2022 --month 1 --enrich-csap --out-parquet internacoes.parquet
+```
+
+### 2.2 Qualquer outra base
+
+Use `fetch` com o nome da fonte. Algumas pedem o mês ou um filtro próprio:
+
+```python
+import brhealth
+
+dengue = brhealth.fetch("datasus.sinan", jurisdiction="AC", year=2022, extra_filters={"disease": "DENG"})
+leitos = brhealth.fetch("datasus.cnes", jurisdiction="AC", year=2024, month=1)   # mês obrigatório
+censo = brhealth.fetch("ibge.censo", jurisdiction="AC", year=2022)
+clima = brhealth.fetch("environmental.inmet", jurisdiction="AC", year=2023)
+oms = brhealth.fetch("global.who_gho", year=2020)
+
+for nome, tabela in [("dengue", dengue), ("leitos", leitos), ("censo", censo), ("clima", clima), ("oms", oms)]:
+    print(nome, tabela.shape)
+```
+
+```r
+dengue <- fetch_source("datasus.sinan", "AC", 2022, filters = c(disease = "DENG"))
+leitos <- fetch_source("datasus.cnes", "AC", 2024, month = 1)
+```
+
+```bash
+brhealth fetch --source datasus.sinan --uf AC --year 2022 -f disease=DENG --out-parquet dengue.parquet
+```
+
+Parâmetros de `fetch` em Python:
+
+| Parâmetro | Padrão | O que faz |
+|---|---|---|
+| `source_id` | | Nome da fonte. Obrigatório |
+| `jurisdiction` | `None` | UF, ou país nas bases internacionais |
+| `year`, `month` | `2024`, `None` | Período |
+| `extra_filters` | `None` | Filtros próprios da fonte, descritos no [catálogo](CATALOGO_BASES.md) |
+| `enrich_csap` | `False` | Acrescenta o grupo de internação evitável |
+| `harmonize_ibge` | `True` | Municípios com 7 dígitos |
+| `assign_h3` | `None` | Resolução H3, nas fontes com latitude e longitude |
+| `max_cache_days` | `30` | Idade máxima da cópia local; `0` baixa de novo |
+
+### 2.3 Vários estados ou anos
+
+No SIH, uma chamada só:
+
+```python
+import brhealth
+
+motor = brhealth.Engine()
+sih = motor.hospital_morbidity.fetch(jurisdictions=["AC", "RR"], years=[2021, 2022], month=1)
+print(sih.shape)
+```
+
+Nas outras bases, junte as tabelas:
+
+```python
+import brhealth
+import polars as pl
+
+obitos = pl.concat([brhealth.sim(uf, 2022).to_polars() for uf in ["AC", "RR", "AP"]])
+print(obitos.height)
+```
+
+```r
+obitos <- do.call(rbind, lapply(c("AC", "RR", "AP"), sim_data, year = 2022))
+```
+
+### 2.4 Cuidados ao contar
+
+- **SIH: cada linha é uma AIH, não uma internação.** Para contar internações, exclua `aih_type == "5"` (continuação de internação longa). Para somar valores e dias, mantenha todas.
+- **SIH: o arquivo é o da UF do hospital.** Moradores internados em outro estado estão no arquivo daquele estado.
+- **SIH: o ano é o do processamento da conta**, não o da internação.
+- **SIM e SINASC são por UF de residência.**
+- **Anos recentes podem ser preliminares** e mudar na próxima publicação do DATASUS.
+
+Um exemplo completo, igual ao TabNet: [Internações por município](guias/internacoes-sih-por-municipio.md).
+
+---
+
+## 3. Entender as colunas e os códigos
+
+```python
+import brhealth
+
+print(brhealth.info("datasus.sih")["caveats"])          # ressalvas da base
+
+for coluna in brhealth.variables("datasus.sih")[:3]:    # nome original, nome no BRHealth e descrição
+    print(coluna["name"], "->", coluna["canonical_name"], ":", coluna["description"])
+
+print(brhealth.dictionary("datasus.sim", "RACACOR")[:2])  # códigos e rótulos
+print(brhealth.decode_label("RACACOR", "4"))              # Parda
+```
+
+```r
+source_info("datasus.sih")$caveats
+source_variables("datasus.sih")
+source_dictionary("datasus.sim", "RACACOR")
+```
+
+Os textos existem em português, inglês e espanhol: acrescente `lang="en"` ou `lang="es"`.
+
+---
+
+## 4. Abrir um arquivo .dbc
+
+Para arquivos que você já baixou, com todas as colunas originais:
+
+<!-- sem-teste: usa um arquivo do leitor -->
+```python
+import brhealth
+
+df = brhealth.read_dbc("DOAC2022.dbc").to_pandas()
+```
+
+```r
+df <- read_dbc("DOAC2022.dbc")
+```
+
+```bash
+brhealth convert DOAC2022.dbc -o obitos.csv
+```
+
+Seleção de colunas, acentos trocados e arquivos corrompidos: [Ler arquivos .dbc](guias/ler-arquivo-dbc.md).
+
+---
+
+## 5. Salvar o resultado
+
+```python
+import brhealth
+
+df = brhealth.sim("AC", 2022).to_pandas()
+
+df.to_csv("obitos.csv", index=False)                                                     # para outros programas
+df.to_csv("obitos_excel.csv", sep=";", decimal=",", encoding="utf-8-sig", index=False)   # para o Excel em português
+df.to_parquet("obitos.parquet")                                                          # menor e mais rápido
+```
+
+Em R, use `write.csv2(df, "obitos.csv", row.names = FALSE)` para o Excel em português. No terminal, `--out-parquet` já grava o arquivo.
+
+O Excel mostra no máximo 1.048.576 linhas e apaga zeros à esquerda de códigos. Guarde sempre uma cópia em Parquet ou CSV.
+
+---
+
+## 6. Calcular indicadores
+
+### 6.1 Internações evitáveis (CSAP)
+
+São as internações por condições sensíveis à atenção primária, nos 19 grupos da Portaria SAS/MS nº 221/2008.
+
+```python
+import brhealth
+
+sih = brhealth.sih("AC", 2022, month=1)
+m = brhealth.Engine().evaluate_csap(sih, reference_population=830_018)   # Acre, Censo 2022
+
+print(f"{m['csap_admissions']} de {m['total_admissions']} AIH ({m['csap_proportion']:.1%})")
+print(f"Valor pago: R$ {m['avoidable_cost']:,.2f}")
+print(f"Taxa: {m['csap_rate_per_10k']:.2f} por 10 mil habitantes")
+```
+
+Resultado: 574 de 3.977 AIH (14,4%), R$ 460.529,10 e 6,92 por 10 mil habitantes no mês.
+
+Para um código só:
+
+```python
+import brhealth
+
+print(brhealth.is_csap("J45.0"))                                # True
+print(brhealth.csap_group_name(brhealth.classify_cid10("J45.0")))   # Asma
+```
+
+```r
+mean(internacoes$is_csap)
+is_csap(c("J450", "S060"))   # TRUE FALSE
+```
+
+```bash
+brhealth csap J45.0
+```
+
+```math
+\text{Taxa de CSAP} = \left( \frac{\sum_{i \in \text{CSAP}} N_i}{\text{População}} \right) \times 10.000
+```
+
+### 6.2 Retorno do investimento em atenção primária
+
+```python
+import brhealth
+
+roi = brhealth.compute_roi(avoidable_cost=500_000.0, investment=100_000.0, attributable_fraction=0.45)
+print(f"{roi:.0%}")   # 125%
+```
+
+```bash
+brhealth roi --avoidable-cost 500000 --investment 100000 --attributable-fraction 0.45
+```
+
+```math
+\text{ROI} = \frac{(\alpha \cdot \text{Custo evitável}) - \text{Investimento}}{\text{Investimento}}
+```
+
+O valor de $\alpha$ é a parte do custo que você **supõe** evitar. Não há número oficial: cite a referência e mostre mais de um cenário.
+
+### 6.3 Anos potenciais de vida perdidos (APVP)
+
+```python
+import brhealth
+
+anos = brhealth.compute_apvp([14, 22, 35, 48, 62, 68, 73, 81], cutoff_age=70)
+print(anos, brhealth.compute_apvp_rate(anos, population=50_000))
+
+print(brhealth.compute_batch_apvp(brhealth.sim("AC", 2022), "age_years"))   # todos os óbitos da tabela
+```
+
+```bash
+brhealth apvp 35 42 18 55 62 --cutoff 70 --population 100000
+```
+
+```math
+\text{APVP} = \sum_{i=1}^{n} d_i \cdot (L - a_i), \quad a_i < L
+```
+
+Aqui $a_i$ é a idade do óbito, $d_i$ o número de óbitos nessa idade e $L$ a idade limite, 70 anos por padrão. Informe na publicação o limite usado. Na taxa, a população é a que está abaixo desse limite.
+
+### 6.4 Mortalidade padronizada por idade
+
+Permite comparar lugares com idades diferentes, usando a população padrão da OMS. Informe óbitos e população nas 18 faixas de 0 a 4 até 85 anos ou mais:
+
+```python
+import brhealth
+
+obitos = [10] * 18
+populacao = [3000] * 18
+print(round(brhealth.compute_age_standardized_mortality_rate(obitos, populacao), 2))   # por 100 mil habitantes
+```
+
+A regra, a fonte oficial e a conferência de cada indicador estão em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md).
+
+---
+
+## 7. Municípios e mapas
+
+O DATASUS usa 6 dígitos, e o IBGE, 7. Nas tabelas do BRHealth isso já vem resolvido. Para os seus próprios dados:
+
+```python
+import brhealth
+
+print(brhealth.harmonize_ibge_code("355030"))               # 3550308
+print(brhealth.validate_ibge_code("3550309"))               # False: dígito errado
+print(brhealth.reconcile_historical_ibge_code("520210"))    # 1702109: Araguaína, hoje no Tocantins
+```
+
+```r
+validate_ibge(c("3550308", "3550309"))   # TRUE FALSE
+```
+
+```bash
+brhealth dv 355030
+```
+
+Para agrupar pontos no mapa sem polígonos, converta latitude e longitude em células H3 ou S2:
+
+```python
+import brhealth
+
+celula = brhealth.latlng_to_h3(-23.55052, -46.633308, resolution=8)
+print(hex(celula), len(brhealth.h3_grid_disk(celula, k=1)))   # a célula e as 6 vizinhas
+print(brhealth.coord_to_s2_cell(-23.55052, -46.633308, level=12))
+```
+
+---
+
+## 8. Doenças, procedimentos e medicamentos
+
+```python
+import brhealth
+
+print(brhealth.icd10_chapter("I10")["title_pt"])          # Doenças do aparelho circulatório
+print(brhealth.map_icd9_to_icd10("493"))                  # J45
+print(brhealth.map_icd10_to_icd11("I10"))                 # BA00
+print(brhealth.map_icd10_to_snomed("I10"))                # 59621000
+print(brhealth.lookup_atc("A10BA02"))                     # Metformina
+print(brhealth.parse_sigtap_code("0303140151"))           # grupo, subgrupo, forma, sequência e dígito
+print(brhealth.is_dialysis_procedure("0305010107"))
+```
+
+As conversões entre classificações são **parciais**: um código sem correspondência segura devolve `None`. Não use a de CID-9 para CID-10 em séries que cruzam 1996; compare por grupos de causas.
+
+Para achar registros a revisar, como parto em homem:
+
+```python
+import brhealth
+
+try:
+    brhealth.validate_biological_consistency("O80", sex="M", age_years=30)
+except ValueError as erro:
+    print(erro)
+```
+
+O erro indica um registro a **revisar**, não a excluir.
+
+---
+
+## 9. Qualidade e origem dos dados
+
+### 9.1 Dados ausentes e alertas
+
+```python
+import brhealth
+
+sim = brhealth.sim("AC", 2022)
+print(sim.missing_values()["race_ethnicity"])
+for alerta in sim.quality_report()["warnings"]:
+    print(alerta["title"], "-", alerta["explanation"])
+```
+
+Nem todo alerta é problema: o grupo de CSAP, por exemplo, fica vazio em toda internação que não é CSAP.
+
+### 9.2 De onde veio cada número
+
+Toda tabela guarda o endereço, a data e o SHA-256 dos arquivos usados. Anexe esse manifesto ao seu trabalho:
+
+```python
+import brhealth
+
+brhealth.sim("AC", 2022).export_fair_manifest("origem.jsonld")   # padrão W3C PROV-O
+```
+
+```r
+provenance(obitos)$sources
+```
+
+Com o SHA-256, outra pessoa confirma que usou o mesmo arquivo. Isso importa porque o DATASUS corrige arquivos já publicados.
+
+### 9.3 Como citar
+
+Cite a **base de dados** e o **BRHealth**. A citação da base sai do próprio programa, e a do BRHealth está em [CITATION.cff](https://github.com/MarcelDevBr/brhealth/blob/main/CITATION.cff):
+
+```python
+import brhealth
+
+print(brhealth.info("datasus.sih")["citation"])
+```
+
+---
+
+## 10. Arquivos guardados no computador
+
+Ficam em `~/.brhealth/cache` (no Windows, `%USERPROFILE%\.brhealth\cache`), em Parquet. Para usar outra pasta, defina a variável `BRHEALTH_CACHE_DIR`. No terminal, a gravação só acontece com `--persist-cache`.
+
+```python
+import brhealth
+
+cache = brhealth.Engine().cache
+print(cache.status())                      # pasta, tamanho e quantidade
+print(len(cache.files("datasus.sim")))     # arquivos de uma base
+cache.clear_older_than(days=60)            # apaga os antigos
+```
+
+`cache.clear("datasus.sim")` apaga uma base, e `cache.clear()`, tudo. Em R, `cached_files("datasus.sim")` lista os arquivos.
+
+> [!WARNING]
+> **Os arquivos contêm microdados**
+>
+> Em computador compartilhado, apague-os ao terminar. Ao publicar, oculte contagens pequenas, que podem identificar pessoas. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
+
+Para juntar muitos estados e anos sem encher a memória, abra os arquivos do cache direto no Polars ou no DuckDB, como no [guia de Python](PYTHON_GUIDE.md#23-gestão-e-inspeção-do-cache-hive-parquet).
+
+---
+
+## 11. Usar com um assistente de IA
+
+O BRHealth funciona como servidor MCP. O assistente pergunta, o BRHealth baixa e conta, e **só os totais** voltam, nunca registros de pacientes:
+
+> **Você:** Quantas internações por asma houve em Campinas em 2024?
+>
+> **Assistente:** 533 internações, com R$ 646.590,07 pagos pelo SUS.
+
+No Claude Code:
+
+```bash
+claude mcp add brhealth -- brhealth mcp --stdio
+```
+
+Consulta internações, óbitos e nascimentos. Outros programas, as seis funções e os limites: [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md).
+
+---
+
+## 12. Comandos do terminal
+
+`brhealth <comando> --help` mostra todas as opções.
+
+| Comando | O que faz |
+|---|---|
+| `brhealth sources` | Lista as 27 fontes |
+| `brhealth status [texto]` | Baixa uma amostra de cada fonte e mostra quais respondem |
+| `brhealth fetch` | Baixa uma base e, com `--out-parquet`, grava o resultado |
+| `brhealth convert ARQUIVO -o SAIDA` | Converte `.dbc` ou `.dbf` para CSV ou Parquet |
+| `brhealth csap CID` | Diz se um CID-10 é internação evitável e o grupo |
+| `brhealth roi` | Retorno do investimento em atenção primária |
+| `brhealth apvp IDADES` | Anos potenciais de vida perdidos |
+| `brhealth dv CODIGO` | Completa o código do município |
+| `brhealth cid9 CODIGO` | Converte CID-9 em CID-10 |
+| `brhealth s2 --lat LAT --lon LON` | Célula S2 de um ponto |
+| `brhealth mcp --stdio` | Servidor para assistentes de IA; com `--http 127.0.0.1:8080`, abre também uma página no navegador |
+| `brhealth clean-cache` | Apaga os arquivos guardados |
+| `brhealth check-env` | Mostra pastas e estado do programa |
+| `brhealth version` | Versão e licença |
+
+---
+
+## 13. Problemas comuns
+
+Em Python, todos os erros de consulta herdam de `brhealth.BRHealthError`:
+
+```python
+import brhealth
+
+try:
+    brhealth.fetch("datasus.cnes", jurisdiction="AC", year=2022)
+except brhealth.ValidationError as erro:
+    print(erro)   # o CNES exige o mês
+```
+
+| O que apareceu | O que fazer |
+|---|---|
+| `ValidationError` | Falta o mês ou um filtro, ou a UF ou o ano não existe na base. A mensagem diz qual |
+| `SourceNotFoundError` | Nome de fonte errado, ou o DATASUS ainda não publicou o período. Confira com `brhealth sources` |
+| `TransportError` | A internet ou o servidor da fonte falhou. Tente de novo; `brhealth status` mostra quais respondem |
+| Aviso de dado desatualizado | A fonte falhou e veio a cópia guardada, com a data dela |
+| `ValueError: Código IBGE inválido` | O código precisa ter 6 ou 7 números |
+| A tabela não tem o método que eu uso no pandas | Converta antes com `.to_pandas()` ou `.to_polars()` |
+| Memória insuficiente | Baixe por mês ou por UF e use o cache, como na [seção 10](#10-arquivos-guardados-no-computador) |
+| O número não bate com o TabNet | Veja os [cuidados ao contar](#24-cuidados-ao-contar) e as [diferenças conhecidas](DECISOES_METODOLOGICAS.md#92-diferenças-conhecidas) |
+| Erro ao instalar | [Solução de problemas da instalação](INSTALLATION.md#8-solução-de-problemas-comuns-troubleshooting) |
+
+Não resolveu? [Abra uma issue](https://github.com/MarcelDevBr/brhealth/issues) com o comando usado e a mensagem completa.

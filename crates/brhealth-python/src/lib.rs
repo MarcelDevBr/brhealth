@@ -53,7 +53,7 @@ pub use accessors::{
     VitalStatisticsAccessor,
 };
 pub use batch::RecordBatchWrapper;
-pub use engine::{check_environment, fetch, sih, sim, sisab, Engine};
+pub use engine::{check_environment, fetch, read_dbc, sih, sim, sisab, Engine};
 pub use functions::{
     calculate_ibge_dv, classify_cid10, compute_age_standardized_mortality_rate, compute_apvp,
     compute_apvp_rate, compute_batch_apvp, compute_roi, coord_to_s2_cell, csap_group_name,
@@ -126,6 +126,7 @@ fn brhealth(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     // Ingestão Top-Level e Atalhos Ergonômicos
     m.add_function(wrap_pyfunction!(fetch, m)?)?;
+    m.add_function(wrap_pyfunction!(read_dbc, m)?)?;
     m.add_function(wrap_pyfunction!(sim, m)?)?;
     m.add_function(wrap_pyfunction!(sih, m)?)?;
     m.add_function(wrap_pyfunction!(sisab, m)?)?;

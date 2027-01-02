@@ -14,7 +14,7 @@ Native R bindings for the **BRHealth** high-performance Rust + Apache Arrow publ
 ## Prerequisites
 
 - **R** (>= 4.2) with `jsonlite` and `nanoarrow`
-- **Rust toolchain** (`cargo` >= 1.88)
+- **Rust toolchain** (`cargo` >= 1.89)
 
 ## Installation (Local Development)
 
@@ -52,6 +52,9 @@ provenance(sih_ac)$sources
 
 # 5. Downloads are kept in ~/.brhealth/cache for 30 days; list the Parquet files to open them elsewhere
 cached_files("datasus.sih")
+
+# 6. A .dbc or .dbf file already on your computer, with every original column
+df <- read_dbc("RDAC2201.dbc")
 ```
 
 ## Tests

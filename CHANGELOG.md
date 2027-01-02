@@ -31,6 +31,9 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Arquivos locais:** `read_dbc()` em Python e R e `brhealth convert` na linha de comando abrem um `.dbc` ou `.dbf` que já está no computador, com todas as colunas originais. Em Rust, `infrastructure::storage::local_table::read_local_table`.
+- **Guias:** como baixar dados do DATASUS em Python, ler arquivos `.dbc` e contar internações por município.
+- **Buscadores:** título e descrição próprios nas páginas principais (`docs-theme/seo.py`), links do projeto no PyPI e registros internos antigos fora do índice.
 - **MCP:** `query_health_data` conta internações, óbitos e nascidos vivos direto dos arquivos do DATASUS e devolve só totais, com o SHA-256 de cada arquivo.
 - **Rust:** `domain::analytics::aggregate` (contagens) e `domain::transforms::municipalities` (nomes oficiais do IBGE).
 - `brhealth status` e `scripts/check_sources.py`, que baixam e leem uma amostra real de cada fonte.
@@ -55,6 +58,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Arquivos `.dbc`:** lidos em blocos. No SIA de São Paulo de dezembro de 2011 (4,5 milhões de linhas), o pico de memória caiu de 2,4 GB para 0,75 GB, com o mesmo resultado.
 
 ### Corrigido
+- **Documentação:** fórmulas, avisos, menus e links internos que apareciam quebrados no GitHub ou no site. `scripts/check_markdown.py` confere isso em cada pull request.
 - **Cache em Python, R e C:** era lido, mas nunca gravado, e cada consulta baixava tudo de novo. Agora a cópia é gravada, compactada e conferida pelo SHA-256 antes do uso.
 - **CSAP igual à Portaria SAS/MS 221/2008.** Entram A15, A16, A17.1 a A17.9, A18, A19.2, I00 a I02, B50 a B54 e B77; saem O15, O20.0 e O60; A51 a A53 passam do grupo 19 para o 1. `is_csap` do SIH é sempre calculado.
 - **Datas** de SIM, SINASC, SIH e SIA, que vinham como 1970, e **óbitos** do SIH, que vinham zerados.
@@ -92,6 +96,11 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - O site da documentação não carrega mais script de `polyfill.io`.
 - MCP remoto: alertas e médias não revelam contagens suprimidas.
 - O espelho de dados valida as entradas antes de usá-las no shell.
+
+### Documentação
+- **Documentação reorganizada:** README mais curto e voltado a quem usa; [Manual do Usuário](docs/MANUAL.md) completo, por tarefa, em Python, R e terminal; [lista de funcionalidades](docs/FUNCIONALIDADES.md) por interface; e página para [Rust, C++ e Java](docs/DESENVOLVEDORES.md). O guia rápido e a página da API foram unidos ao manual e à referência de Python, e os registros antigos foram para `docs/historico/`.
+- **Correções na documentação:** o Rust mínimo é 1.89, não 1.85; ainda não há executável pronto para baixar; e o esquema do SIH na página de arquitetura traz as colunas reais.
+- **Tipos do Python (`.pyi`):** acrescentados `evaluate_csap`, `max_cache_days` e `fetch_reanalysis`, e corrigidos os parâmetros dos acessores.
 
 ## [0.1.0] - 2026-09-11
 

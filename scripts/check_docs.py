@@ -61,6 +61,7 @@ def main() -> int:
         *sorted((ROOT / "docs").glob("*.md")),
         *sorted((ROOT / "docs" / "architecture").glob("*.md")),
         *sorted((ROOT / "docs" / "ai").glob("*.md")),
+        *sorted((ROOT / "docs" / "guias").glob("*.md")),
     ]
     # Um processo por arquivo, numa pasta temporária: nada é gravado no repositório
     with tempfile.TemporaryDirectory() as folder:

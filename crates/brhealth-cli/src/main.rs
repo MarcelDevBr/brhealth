@@ -11,12 +11,20 @@ mod cli;
 mod handlers;
 mod status;
 
+use std::process::ExitCode;
+
 use clap::Parser;
 
 use cli::Cli;
 
 #[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn main() -> ExitCode {
     let cli = Cli::parse();
-    handlers::dispatch(cli.command).await
+    match handlers::dispatch(cli.command).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Erro: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }

@@ -5,12 +5,12 @@ build-backend = "maturin"
 [project]
 name = "brhealth"
 version = "0.1.0"
-description = "BRHealth: High-Performance Columnar Health Analytics Engine"
+description = "Dados do DATASUS, IBGE e outras fontes de saúde do Brasil em Python (SIM, SIH, SINASC, SIA, CNES, SINAN). Brazilian public health data, .dbc reader."
 readme = "../../README.md"
 requires-python = ">=3.10"
 license = { text = "AGPL-3.0-or-later" }
 authors = [{ name = "Marcel", email = "marcel@brhealth.org" }]
-keywords = ["health", "analytics", "epidemiology", "datasus", "arrow", "polars", "bioinformatics"]
+keywords = ["datasus", "sus", "dbc", "sih", "sinasc", "sinan", "ibge", "saude publica", "epidemiologia", "epidemiology", "public health", "brazil", "polars", "arrow"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Science/Research",
@@ -24,6 +24,13 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
+
+[project.urls]
+Homepage = "https://marceldevbr.github.io/brhealth/"
+Documentation = "https://marceldevbr.github.io/brhealth/guias/baixar-dados-datasus-python/"
+Repository = "https://github.com/MarcelDevBr/brhealth"
+Changelog = "https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md"
+Issues = "https://github.com/MarcelDevBr/brhealth/issues"
 
 [tool.maturin]
 features = ["pyo3/extension-module"]

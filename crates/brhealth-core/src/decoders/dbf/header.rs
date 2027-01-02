@@ -66,6 +66,21 @@ impl DbfEncoding {
         }
     }
 
+    /// Reconhece o nome da codificação: `cp850` ou `cp1252` (também `windows-1252` e `latin1`).
+    ///
+    /// # Erros
+    ///
+    /// Retorna `PortError::ValidationError` para qualquer outro nome.
+    pub fn from_name(name: &str) -> Result<Self, PortError> {
+        match name.to_ascii_lowercase().as_str() {
+            "cp850" => Ok(Self::Cp850),
+            "cp1252" | "windows-1252" | "latin1" => Ok(Self::Windows1252),
+            _ => Err(PortError::ValidationError(format!(
+                "Codificação desconhecida: '{name}'. Use cp850 ou cp1252"
+            ))),
+        }
+    }
+
     /// Converte os bytes de um campo de texto para UTF-8.
     #[must_use]
     pub fn decode(self, raw: &[u8]) -> Cow<'_, str> {
