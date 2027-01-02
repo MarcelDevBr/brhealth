@@ -114,6 +114,7 @@ nav:
       - Custo das Internações Evitáveis: architecture/exemplo_analise_custos_csap.md
   - Metodologia:
       - Decisões Metodológicas: DECISOES_METODOLOGICAS.md
+      - Fórmulas e Referências: FORMULAS.md
       - Governança e LGPD: LGPD_GOVERNANCE.md
       - Desempenho: BENCHMARKS.md
       - Quando Usar Outra Ferramenta: ALTERNATIVAS.md

@@ -42,7 +42,13 @@ As colunas mostram o nome da função em Python e em R, o comando do terminal (d
 | Retorno do investimento (ROI) | `compute_roi` |  | `roi` | `compute_epidemiological_report` | ✓ |
 | Anos potenciais de vida perdidos | `compute_apvp`, `compute_apvp_rate`, `compute_batch_apvp` |  | `apvp` | `compute_epidemiological_report` | ✓ |
 | Mortalidade padronizada por idade | `compute_age_standardized_mortality_rate` |  |  | `compute_epidemiological_report` | ✓ |
-| Semana epidemiológica, RMP e excesso de mortalidade |  |  |  |  | ✓ |
+| Taxa e proporção com intervalo de confiança | `rate_ci`, `proportion_ci` | `rate_ci`, `proportion_ci` |  |  | ✓ |
+| Razão de taxas | `rate_ratio` | `rate_ratio` |  |  | ✓ |
+| Risco relativo, odds ratio e frações atribuíveis | `two_by_two` | `two_by_two` |  |  | ✓ |
+| Taxa padronizada com intervalo | `standardized_rate` | `standardized_rate` |  |  | ✓ |
+| RMP e excesso de mortalidade | `smr`, `excess_mortality` | `smr`, `excess_mortality` |  |  | ✓ |
+| Semana epidemiológica | `epi_week` | `epi_week` |  |  | ✓ |
+| Fórmula, suposições e referências | `formula`, `formulas` | `formula_info` |  |  | ✓ |
 | Relacionar registros sem identificador comum |  |  |  |  | ✓ |
 
 ## Território
@@ -54,7 +60,8 @@ As colunas mostram o nome da função em Python e em R, o comando do terminal (d
 | Município que mudou de código | `reconcile_historical_ibge_code` |  |  |  | ✓ |
 | Células H3 | `latlng_to_h3`, `h3_to_latlng`, `h3_grid_disk`, `h3_grid_distance` |  |  |  | ✓ |
 | Células S2 | `coord_to_s2_cell`, `s2_cell_to_coord` |  | `s2` |  | ✓ |
-| I de Moran, suavização bayesiana e junção espacial |  |  |  |  | ✓ |
+| I de Moran e suavização bayesiana | `morans_i`, `empirical_bayes_rates` | `morans_i`, `empirical_bayes_rates` |  |  | ✓ |
+| Junção espacial |  |  |  |  | ✓ |
 
 ## Códigos de saúde
 

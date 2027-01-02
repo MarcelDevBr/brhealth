@@ -31,6 +31,8 @@ print(internacoes[["admission_date", "main_diagnosis_icd10", "is_csap"]].head())
 | Aprender a usar, tarefa por tarefa | [Manual do Usuário](MANUAL.md) |
 | Saber tudo o que ele faz | [Funcionalidades](FUNCIONALIDADES.md) |
 | Saber quais dados existem | [Catálogo das 27 bases](CATALOGO_BASES.md) |
+| Ver a fórmula e a referência de cada cálculo | [Fórmulas e referências](FORMULAS.md) |
+| Conferir um número na fonte oficial | [Rastrear um valor](MANUAL.md#93-rastrear-um-valor-até-a-fonte) |
 | Usar em um artigo ou relatório | [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) |
 | Perguntar a um assistente de IA | [Servidor MCP](ai/BRHEALTH_MCP_SPEC.md) |
 | Embutir em um sistema | [Desenvolvedores](DESENVOLVEDORES.md) |

@@ -184,3 +184,135 @@ validate_cns <- function(code) {
     .Call(wrap__validate_cns_r, c)
   }, logical(1), USE.NAMES = FALSE)
 }
+
+# Números com 17 dígitos significativos, para o Rust receber exatamente o valor do R
+run_calculation <- function(name, inputs) {
+  inputs <- inputs[!vapply(inputs, is.null, logical(1))]
+  json <- jsonlite::toJSON(inputs, auto_unbox = TRUE, digits = I(17), always_decimal = FALSE)
+  result <- .Call(wrap__calculate_json, name, as.character(json))
+  if (inherits(result, "error")) stop(result)
+  jsonlite::fromJSON(result)
+}
+
+#' Epidemiological measures with confidence intervals
+#'
+#' Every result carries `trace`: the formula, its references, the inputs and the BRHealth version,
+#' so that anyone can redo the calculation. See [formula_info()] for assumptions and limits.
+#'
+#' @param events,reference_events Number of events (a vector, one per age group, in
+#'   `standardized_rate()`, or one per area in `empirical_bayes_rates()`).
+#' @param total Number of people.
+#' @param person_time,reference_person_time Population or person-time.
+#' @param populations Population of each age group or area.
+#' @param standard Standard population of each age group. `NULL` uses the 18 WHO groups.
+#' @param a,b Exposed with and without the outcome.
+#' @param c,d Unexposed with and without the outcome.
+#' @param design `"cohort"`, `"cross_sectional"` or `"case_control"`. It defines which measures
+#'   are valid.
+#' @param method `"wilson"` or `"exact"` (Clopper-Pearson).
+#' @param multiplier Base of the rate, such as 100000.
+#' @param confidence Confidence level.
+#' @param observed Observed deaths.
+#' @param expected Expected deaths.
+#' @param baseline Deaths in the comparison periods.
+#' @param values Value of each area.
+#' @param neighbors List with the positions of the neighbours of each area, starting at 1.
+#' @return A list.
+#' @name measures
+NULL
+
+#' @rdname measures
+#' @export
+proportion_ci <- function(events, total, confidence = 0.95, method = "wilson") {
+  run_calculation("proportion", list(events = events, total = total, confidence = confidence,
+                                     method = method))
+}
+
+#' @rdname measures
+#' @export
+rate_ci <- function(events, person_time, multiplier = 1e5, confidence = 0.95) {
+  run_calculation("rate", list(events = events, person_time = person_time,
+                               multiplier = multiplier, confidence = confidence))
+}
+
+#' @rdname measures
+#' @export
+rate_ratio <- function(events, person_time, reference_events, reference_person_time,
+                       confidence = 0.95) {
+  run_calculation("rate_ratio", list(events = events, person_time = person_time,
+                                     reference_events = reference_events,
+                                     reference_person_time = reference_person_time,
+                                     confidence = confidence))
+}
+
+#' @rdname measures
+#' @export
+two_by_two <- function(a, b, c, d, design, confidence = 0.95) {
+  run_calculation("two_by_two", list(a = a, b = b, c = c, d = d, design = design,
+                                     confidence = confidence))
+}
+
+#' @rdname measures
+#' @export
+standardized_rate <- function(events, populations, standard = NULL, multiplier = 1e5,
+                              confidence = 0.95) {
+  run_calculation("standardized_rate", list(
+    events = I(events), populations = I(populations),
+    standard = if (is.null(standard)) NULL else I(standard),
+    multiplier = multiplier, confidence = confidence
+  ))
+}
+
+#' @rdname measures
+#' @export
+smr <- function(observed, expected) {
+  run_calculation("smr", list(observed = observed, expected = expected))
+}
+
+#' @rdname measures
+#' @export
+excess_mortality <- function(observed, baseline) {
+  run_calculation("excess_mortality", list(observed = observed, baseline = I(baseline)))
+}
+
+#' @rdname measures
+#' @export
+morans_i <- function(values, neighbors) {
+  positions <- unlist(neighbors)
+  if (any(positions < 1)) stop("neighbors starts at 1")
+  run_calculation("morans_i", list(values = I(values),
+                                   neighbors = lapply(neighbors, function(n) I(as.integer(n) - 1L))))
+}
+
+#' @rdname measures
+#' @export
+empirical_bayes_rates <- function(events, populations, multiplier = 1e5) {
+  run_calculation("empirical_bayes", list(events = I(events), populations = I(populations),
+                                          multiplier = multiplier))
+}
+
+#' Epidemiological week of a date
+#'
+#' @param date A `Date` vector or text in the `YYYY-MM-DD` format.
+#' @return A `data.frame` with `year` and `week`.
+#' @export
+epi_week <- function(date) {
+  weeks <- lapply(as.character(date), function(d) {
+    result <- .Call(wrap__epi_week_r, d)
+    if (inherits(result, "error")) stop(result)
+    result
+  })
+  data.frame(year = vapply(weeks, `[`, integer(1), 1L), week = vapply(weeks, `[`, integer(1), 2L))
+}
+
+#' Formula of an indicator
+#'
+#' @param id Formula identifier. `NULL` lists all of them.
+#' @return A list with the LaTeX equation, terms, assumptions, when to avoid it, references and how
+#'   it was verified; or a `data.frame` with the available formulas.
+#' @export
+formula_info <- function(id = NULL) {
+  result <- .Call(wrap__formula_json, if (is.null(id)) "" else as.character(id))
+  if (inherits(result, "error")) stop(result)
+  jsonlite::fromJSON(result)
+}

@@ -31,6 +31,8 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.
+- **Fórmulas e rastro:** `formula()` em Python e `formula_info()` em R devolvem equação em LaTeX, suposições, quando não usar e referências. Cada resultado traz os valores de entrada e a versão do programa. Veja [docs/FORMULAS.md](docs/FORMULAS.md).
 - **Arquivos locais:** `read_dbc()` em Python e R e `brhealth convert` na linha de comando abrem um `.dbc` ou `.dbf` que já está no computador, com todas as colunas originais. Em Rust, `infrastructure::storage::local_table::read_local_table`.
 - **Guias:** como baixar dados do DATASUS em Python, ler arquivos `.dbc` e contar internações por município.
 - **Buscadores:** título e descrição próprios nas páginas principais (`docs-theme/seo.py`), links do projeto no PyPI e registros internos antigos fora do índice.

@@ -11,7 +11,9 @@ use std::path::Path;
 use arrow_extendr::IntoArrowRobj;
 use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
 use brhealth_core::decoders::dbf::header::DbfEncoding;
+use brhealth_core::domain::analytics::calculation::{calculate, formula, formulas};
 use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
+use brhealth_core::domain::analytics::epidemiology::date_to_epi_week;
 use brhealth_core::domain::catalog::{
     source_dictionary as core_source_dictionary, source_info as core_source_info,
     source_variables as core_source_variables,
@@ -276,6 +278,41 @@ fn validate_cns_r(code: &str) -> bool {
     core_validate_cns(code).is_ok()
 }
 
+/// Executa um cálculo epidemiológico com entradas e resultado em JSON.
+#[extendr]
+fn calculate_json(name: &str, inputs: &str) -> extendr_api::Result<String> {
+    let failed = |e: String| Error::Other(e);
+    let inputs = serde_json::from_str(inputs).map_err(|e| failed(e.to_string()))?;
+    let result = calculate(name, &inputs).map_err(|e| failed(e.to_string()))?;
+    serde_json::to_string(&result).map_err(|e| failed(e.to_string()))
+}
+
+/// Fórmula de um indicador em JSON; sem identificador, a lista de todas.
+#[extendr]
+fn formula_json(id: &str) -> extendr_api::Result<String> {
+    let failed = |e: String| Error::Other(e);
+    if id.is_empty() {
+        let all = formulas().map_err(|e| failed(e.to_string()))?;
+        let names: Vec<_> = all
+            .iter()
+            .map(|f| serde_json::json!({"id": f.id, "name": f.name}))
+            .collect();
+        return serde_json::to_string(&names).map_err(|e| failed(e.to_string()));
+    }
+    let found = formula(id).map_err(|e| failed(e.to_string()))?;
+    serde_json::to_string(found).map_err(|e| failed(e.to_string()))
+}
+
+/// Semana epidemiológica de uma data `AAAA-MM-DD`: ano e semana.
+#[extendr]
+fn epi_week_r(date: &str) -> extendr_api::Result<Vec<i32>> {
+    let date = date
+        .parse()
+        .map_err(|_| Error::Other(format!("data inválida: {date}")))?;
+    let week = date_to_epi_week(date);
+    Ok(vec![week.year, i32::from(week.week)])
+}
+
 extendr_module! {
     mod brhealth;
     fn source_info_json;
@@ -287,4 +324,7 @@ extendr_module! {
     fn is_csap_r;
     fn validate_ibge_r;
     fn validate_cns_r;
+    fn calculate_json;
+    fn formula_json;
+    fn epi_week_r;
 }

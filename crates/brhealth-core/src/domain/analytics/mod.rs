@@ -5,10 +5,12 @@
 //! Submódulo de analítica avançada em saúde coletiva e bioestatística.
 
 pub mod aggregate;
+pub mod calculation;
 pub mod csap;
 pub mod epidemiology;
 pub mod guardrails;
 pub mod linkage;
+pub mod measures;
 pub mod mortality;
 
 pub use guardrails::{

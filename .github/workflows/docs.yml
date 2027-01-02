@@ -54,7 +54,7 @@ jobs:
           pip install mkdocs mkdocs-material
 
       - name: Check links, anchors and syntax
-        run: python scripts/check_markdown.py
+        run: python scripts/check_markdown.py && python scripts/formulas_page.py --check
 
       - name: Build documentation site
         run: mkdocs build --strict

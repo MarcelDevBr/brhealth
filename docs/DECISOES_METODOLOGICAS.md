@@ -140,6 +140,32 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 - Começa no domingo; a semana 1 é a que contém 4 de janeiro.
 - **Conferido** com o campo `SEM_NOT` do SINAN (Zika): todos os 56.159 registros de 2015 e os 19.742 de 2021 coincidem. Em 2020, 19.034 coincidem e 1.734 diferem, sempre com uma semana a menos no arquivo. Não identificamos a causa.
 
+### 5.6 Medidas com intervalo de confiança
+
+| Medida | Intervalo | Conferido com |
+| :--- | :--- | :--- |
+| Proporção | Wilson (padrão) ou Clopper-Pearson | R, `prop.test` e `binom.test` |
+| Taxa | Exato de Poisson (Garwood) | R, `poisson.test` |
+| Razão de taxas | Exato, condicional ao total de eventos | R, `poisson.test` |
+| Risco relativo e odds ratio | Katz e Woolf, na escala logarítmica | R, `epitools` |
+| Diferença de riscos | Híbrido de Newcombe | Exemplo publicado no artigo e limites do R |
+| Fração atribuível na população | Walter | Método delta calculado à parte no R |
+| Taxa padronizada direta | Fay e Feuer (gama) | R, `epitools::ageadjust.direct` |
+
+- **Conferido** em 109 casos, com contagens de 0 a 1 milhão e confiança de 90%, 95% e 99%. A diferença relativa máxima aceita é $10^{-9}$, e $10^{-7}$ na fração populacional. Os valores são gerados por [scripts/reference_measures.R](https://github.com/MarcelDevBr/brhealth/blob/main/scripts/reference_measures.R) e comparados a cada mudança no código.
+- **Valor de p da razão de taxas:** é o dobro da menor cauda, coerente com o intervalo. O `poisson.test` do R usa outra definição bilateral, e por isso o p dele pode ser um pouco diferente.
+- **RMP:** usa a aproximação de Byar, e não o intervalo exato. Com 5 óbitos, os limites diferem menos de 1% dos exatos.
+- **Célula zero** na tabela 2×2: a razão fica vazia. Nenhuma correção é somada às contagens.
+- **Caso-controle:** só a odds ratio é calculada.
+- **Excesso de mortalidade:** a comparação é com a média simples dos períodos informados, sem corrigir tendência nem crescimento da população. O escore z usa o desvio-padrão desses períodos.
+- **Amostra complexa** (PNS, PeNSE, PNAD): estes intervalos não consideram peso, estrato e conglomerado, e sairiam estreitos demais.
+
+As equações e as referências originais estão em [Fórmulas e referências](FORMULAS.md).
+
+### 5.7 Regra para cálculo novo
+
+Um cálculo só entra no BRHealth com referência original, suposições e limites escritos, conferência com uma ferramenta independente e intervalo de confiança quando for uma estimativa. Entrada para a qual ele não vale é erro, não um número aproximado. Todo resultado traz a fórmula, os valores de entrada, as referências e a versão do programa.
+
 ## 6. Ontologias
 
 | Tema | Decisão | Referência |
@@ -207,3 +233,13 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 ## 10. Resultados que precisam ser refeitos
 
 Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; amputações e diálises identificadas pela SIGTAP; a classificação TUSS; temperaturas do ERA5; exportações do IHME com fator de risco; e códigos convertidos de CID-9 ou para SNOMED CT. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
+**Tamanho do efeito em um caso real.** SIH de Santa Catarina, 2023 (583.792 AIH), com a lista de CSAP da versão 0.1.0 e com a lista corrigida:
+
+| Indicador | 0.1.0 | Corrigido |
+|---|---|---|
+| AIH por CSAP | 85.116 (14,6%) | 85.195 (14,6%) |
+| Valor pago | R$ 140,5 milhões | R$ 142,2 milhões |
+| Dias de permanência | 462.216 | 470.985 |
+
+O total muda pouco porque os erros se compensam: faltavam 992 AIH (sobretudo tuberculose) e sobravam 913 (O15, O20 e O60). Por grupo, a diferença é grande: o grupo 1 passa de 113 para 1.215 AIH, e o grupo 19, de 2.896 para 1.873.

@@ -20,7 +20,7 @@ brhealth-core = { path = "../brhealth-core" }
 arrow = { workspace = true }
 chrono = { workspace = true }
 serde_json = { workspace = true }
-pyo3 = { version = "0.30", features = ["abi3-py310"] }
+pyo3 = { version = "0.30", features = ["abi3-py310", "chrono"] }
 tokio = { workspace = true }
 
 [dev-dependencies]

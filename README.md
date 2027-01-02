@@ -54,11 +54,12 @@ print(
 - **Baixar 27 bases** com o mesmo comando, e reaproveitar o que já foi baixado.
 - **Abrir arquivos `.dbc` e `.dbf`** que você já tem e convertê-los para CSV ou Parquet.
 - **Achar internações evitáveis (CSAP)**, com grupo, valor pago e dias de internação.
-- **Calcular indicadores:** anos potenciais de vida perdidos, mortalidade padronizada por idade e retorno do investimento em atenção primária.
+- **Calcular indicadores:** anos potenciais de vida perdidos, mortalidade padronizada por idade, taxas, risco relativo e odds ratio com intervalo de confiança.
 - **Corrigir códigos de município** do IBGE, de 6 para 7 dígitos, e agrupar pontos no mapa (H3 e S2).
 - **Consultar códigos** de doenças (CID-9, CID-10, CID-11, SNOMED), procedimentos (SIGTAP) e medicamentos (ATC).
 - **Conferir a qualidade:** dados ausentes, alertas e registros incoerentes.
-- **Comprovar a origem:** endereço, data e SHA-256 de cada arquivo usado.
+- **Rastrear cada número:** do resultado até a linha do arquivo oficial, com endereço, data e SHA-256.
+- **Citar a fórmula:** equação em LaTeX, suposições e referência original de [cada cálculo](https://marceldevbr.github.io/brhealth/FORMULAS/).
 - **Perguntar a um assistente de IA**, que recebe só totais, nunca registros de pacientes.
 
 A [lista de funcionalidades](https://marceldevbr.github.io/brhealth/FUNCIONALIDADES/) mostra o que existe em Python, R, terminal, IA e Rust.
@@ -134,6 +135,7 @@ O [Manual do Usuário](https://marceldevbr.github.io/brhealth/MANUAL/) explica c
 
 - **Conferido com o TabNet:** em Campinas, em 2024, os totais são iguais para asma (533 internações, R$ 646.590,07), nascimentos (11.465) e óbitos (8.972).
 - **Método aberto:** cada regra tem referência oficial, conferência e limites nas [Decisões Metodológicas](https://marceldevbr.github.io/brhealth/DECISOES_METODOLOGICAS/).
+- **Cálculos conferidos com o R:** 109 casos de taxas, razões e intervalos, comparados a cada mudança no código.
 - **Nada inventado:** o que falta na origem fica vazio.
 - **Rápido:** baixar e abrir um mês de internações do RJ levou 1,8 s, contra 3,7 s no healthbR, 7,4 s no microdatasus e 14,0 s no PySUS. Parte da diferença vem de entregar menos colunas; veja [como foi medido](https://marceldevbr.github.io/brhealth/BENCHMARKS/).
 
