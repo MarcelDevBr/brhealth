@@ -47,7 +47,7 @@ O script lê só os hospitais de São Paulo. Somando os demais estados, onde tam
 | Dias de permanência | 2.754 | 2.773 | 2.773 |
 | Óbitos | 19 | 19 | 19 |
 
-Somando todas as causas, o BRHealth tem 60.552 AIH e o TabNet, 60.550. A origem das duas a mais não foi identificada.
+Somando todas as causas, o BRHealth tem 60.552 AIH e o TabNet, 60.550. As duas a mais são internações por insuficiência renal presentes no arquivo do DATASUS, mas não no TabNet ([detalhes](../DECISOES_METODOLOGICAS.md#92-diferencas-conhecidas)). O TabNet mostra também 60.450 **internações**, medida que exclui as AIH de longa permanência (`aih_type = "5"`).
 
 ## 3. Quanto a atenção primária poderia evitar
 

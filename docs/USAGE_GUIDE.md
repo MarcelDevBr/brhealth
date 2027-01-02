@@ -171,7 +171,7 @@ nome_grupo = brhealth.csap_group_name(grupo_id) # 'Asma'
 # 4. Transição de Ontologias Médicas
 cid10 = brhealth.map_icd9_to_icd10("493")     # "J45" (Asma)
 cid11 = brhealth.map_icd10_to_icd11("I10")    # "BA00" (Hipertensão)
-snomed = brhealth.map_icd10_to_snomed("I10")  # "38341003" (Hipertensão Essencial)
+snomed = brhealth.map_icd10_to_snomed("I10")  # "59621000" (Hipertensão Essencial)
 
 # 5. Geoprocessamento Hexagonal H3 e Google S2
 h3_idx = brhealth.latlng_to_h3(-23.55052, -46.633308, resolution=7)

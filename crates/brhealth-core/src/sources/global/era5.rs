@@ -212,8 +212,10 @@ impl HealthDataSourceSPI for Era5DataSource {
         let join = |values: Vec<String>| values.join(",");
         let latitudes = join(points.iter().map(|(lat, _)| lat.to_string()).collect());
         let longitudes = join(points.iter().map(|(_, lon)| lon.to_string()).collect());
+        // Sem isto, o Open-Meteo corrige a temperatura pela altitude do ponto pedido
+        let elevations = join(vec!["nan".to_string(); points.len()]);
         Ok(format!(
-            "https://archive-api.open-meteo.com/v1/archive?latitude={latitudes}&longitude={longitudes}&start_date={first}&end_date={last}&models=era5&timezone=GMT&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,shortwave_radiation_sum"
+            "https://archive-api.open-meteo.com/v1/archive?latitude={latitudes}&longitude={longitudes}&elevation={elevations}&start_date={first}&end_date={last}&models=era5&timezone=GMT&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,relative_humidity_2m_mean,precipitation_sum,shortwave_radiation_sum"
         ))
     }
 

@@ -300,7 +300,7 @@ print(brhealth.map_icd10_to_icd11("I10")) # 'BA00' (Hipertensão essencial)
 print(brhealth.map_icd10_to_icd11("E11")) # '5A11' (Diabetes tipo 2)
 
 # CID-10 para SNOMED-CT (prontuário eletrônico e semântica de interoperabilidade)
-print(brhealth.map_icd10_to_snomed("I10")) # '38341003'
+print(brhealth.map_icd10_to_snomed("I10")) # '59621000'
 
 # Informações completas do Capítulo da CID-10
 capitulo = brhealth.icd10_chapter("I10")

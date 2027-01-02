@@ -762,6 +762,12 @@ fn describe_variable(source_id: &str, canonical_name: &str) -> (String, String, 
             "Boolean indicator of in-hospital death outcome.".to_string(),
             "Indicador booleano de desenlace de defunción hospitalaria.".to_string(),
         ),
+        "aih_type" => (
+            "IDENT".to_string(),
+            "Tipo da AIH: 1=Normal, 5=Longa permanência (continuação mensal da mesma internação). Para contar internações como o TabNet, exclua o tipo 5.".to_string(),
+            "AIH type: 1=Regular, 5=Long stay (monthly continuation of the same admission). To count admissions as TabNet does, exclude type 5.".to_string(),
+            "Tipo de AIH: 1=Normal, 5=Larga estancia (continuación mensual de la misma internación). Para contar internaciones como TabNet, excluya el tipo 5.".to_string(),
+        ),
         "is_csap" => (
             "is_csap".to_string(),
             "Indica se o diagnóstico principal pertence à Lista Brasileira de CSAP (Portaria MS/SAS 221/2008).".to_string(),

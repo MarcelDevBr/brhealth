@@ -29,7 +29,7 @@ O Dependabot (`.github/dependabot.yml`) propõe atualizações semanais de depen
 | Supply Chain Security Audit | Nenhuma dependência com falha conhecida na base RustSec |
 | Benchmarks Compilation Check | As medições de desempenho ainda compilam |
 
-Em pull requests e tags, os testes em Rust rodam no Linux, no macOS e no Windows; em push na `main`, só no Linux. Os pacotes Python e R são testados apenas no Linux.
+Em pull requests e tags, os testes em Rust rodam no Linux, no macOS e no Windows; em push na `main`, só no Linux. O pacote R é testado no Linux e no macOS; o Python, só no Linux.
 
 Mudanças que só tocam `docs/`, arquivos `.md` da raiz ou notebooks não disparam esse workflow. Um push novo cancela a execução anterior do mesmo branch.
 

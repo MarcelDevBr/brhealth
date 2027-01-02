@@ -39,8 +39,9 @@ use crate::infrastructure::transport::RecordingTransport;
 
 /// Subpasta do cache. Muda quando o conteúdo gravado por versões anteriores deixa de ser confiável.
 ///
-/// Até a v2, os dados tinham valores inventados no lugar dos ausentes e não traziam a procedência.
-const CACHE_FORMAT: &str = "v3";
+/// - Até a v2, os dados tinham valores inventados no lugar dos ausentes e não traziam a procedência.
+/// - Na v3, faltavam colunas (como `aih_type`) e a temperatura do ERA5 vinha ajustada pela altitude.
+const CACHE_FORMAT: &str = "v4";
 
 /// Opções de configuração para o pipeline analítico de ponta a ponta.
 #[derive(Debug, Clone, Default)]
@@ -184,11 +185,16 @@ impl BRHealthApplicationService {
     /// Pastas do cache local que existem: a do formato atual e as de versões anteriores.
     fn cache_stores() -> Result<Vec<HiveParquetStore>, PortError> {
         let base = crate::infrastructure::cache::default_cache_dir();
-        [base.clone(), base.join("v2"), base.join(CACHE_FORMAT)]
-            .into_iter()
-            .filter(|path| path.is_dir())
-            .map(HiveParquetStore::new)
-            .collect()
+        [
+            base.clone(),
+            base.join("v2"),
+            base.join("v3"),
+            base.join(CACHE_FORMAT),
+        ]
+        .into_iter()
+        .filter(|path| path.is_dir())
+        .map(HiveParquetStore::new)
+        .collect()
     }
 
     /// Remove do cache local os dados de `source_id` ou, sem ele, os de todas as fontes.

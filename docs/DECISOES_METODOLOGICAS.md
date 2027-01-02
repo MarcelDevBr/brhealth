@@ -63,12 +63,17 @@ Referências: [CONASS, Nota Técnica 8](https://www.conass.org.br/guiainformacao
 - O arquivo reúne as internações **processadas** na competência, que podem ter ocorrido em meses anteriores.
 - Sem mês, são lidas as 12 competências. Meses finais ainda não publicados geram aviso; falha no meio do ano é erro.
 - **Cobertura:** a partir de 1998, quando o diagnóstico passou à CID-10.
+- **Cada linha é uma AIH, não uma internação.** Nas internações de longa permanência, sai uma AIH por mês. As continuações têm `aih_type = "5"` (campo `IDENT`), e o TabNet não as conta como internações:
+
+$$\text{Internações} = \left|\{\, a \in \text{AIH} : \text{IDENT}(a) \neq 5 \,\}\right|$$
+
+- O BRHealth não exclui essas linhas sozinho, porque valor pago e dias de permanência dependem delas. Filtre ao contar internações; o efeito é maior em psiquiatria e tuberculose.
 - Referência: dicionário `SIHSUS/200801_/Doc/IT_SIHSUS_1603.pdf`.
 - **Conferido:** Acre, 2022: 12 arquivos e 49.547 linhas. O SHA-256 de `RDAC2207.dbc`, calculado à parte, é igual ao do manifesto.
 
 ### 3.3 SIA — produção ambulatorial
 
-- O valor informado é o **aprovado** (`PA_VALAPR`). O apresentado pelo prestador (`PA_VALPRO`) inclui glosas.
+- O valor informado é o **aprovado** (`PA_VALAPR`). O apresentado pelo prestador (`PA_VALPRO`) inclui glosas. As duas quantidades são informadas: `quantity_produced` (apresentada) e `quantity_approved` (aprovada). Ao dividir valor por quantidade, use a aprovada.
 - O mês é obrigatório, pelo volume. Meses divididos pelo DATASUS em partes (`a`, `b`, `c`) são reunidos.
 - **Cobertura:** a partir de 2008, com a tabela SIGTAP.
 - Referência: dicionário `SIASUS/200801_/Doc/Informe_Tecnico_SIASUS_2019_07.pdf`.
@@ -134,6 +139,8 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 | Tema | Decisão | Referência |
 | :--- | :--- | :--- |
 | CID-10 → CID-11 | Código-tronco (antes do ponto) do mapa oficial, para 27 categorias. Serve para tabulação, não para recodificar casos. | [OMS, mapas 2026-01](https://icdcdn.who.int/static/releasefiles/2026-01/mapping.zip) |
+| CID-9 → CID-10 | Só converte a categoria que corresponde a **uma** categoria da CID-10. As que se dividem (571, E810, E950, E960 e E965) devolvem nulo. A lista é parcial: para séries que cruzam 1996, agrupe as causas em capítulos ou grupos em cada revisão, em vez de converter código a código. | Títulos da CID-9 do SIM (`ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/CID9/TABELAS/CID9.DBF`) e [mapas GEM 2018 do CMS](https://www.cms.gov/medicare/coding-billing/icd-10-codes) |
+| CID-10 → SNOMED CT | 9 categorias, todas com conceito ativo na edição internacional de 2026-07-01. Corrigidos I10, I21 e C61. O uso em sistemas exige licença da SNOMED International. | [Servidor de terminologia HL7](https://tx.fhir.org/) |
 | Causas restritas por sexo | Listas 7.8.1 e 7.8.2. | [CID-10, Volume 2 (OMS, 2019)](https://icd.who.int/browse10/Content/statichtml/ICD10Volume2_en_2019.pdf) |
 | TUSS | O primeiro dígito indica a tabela: 6 diárias e taxas, 7 materiais e OPME, 9 medicamentos; 1 a 5 e 8, procedimentos. A tabela 19 também tem códigos de 9 dígitos. | [ANS, dados abertos PDA-049](https://dadosabertos.ans.gov.br/FTP/PDA/terminologia_unificada_saude_suplementar_TUSS-049/) |
 | Amputação (SIGTAP) | Membro inferior, fora da oncologia: `0408040106`, `0408040114`, `0408050012`, `0408050020` e `0408060042`. O último é "dedo": a tabela não separa mão de pé. Só o procedimento principal da AIH é lido; amputações dentro de cirurgias múltiplas não aparecem. | [SIGTAP, competência 12/2024](ftp://ftp2.datasus.gov.br/public/sistemas/tup/downloads/) |
@@ -155,15 +162,35 @@ $s_k$ são os percentuais da população padrão mundial da OMS. Os valores publ
 - O recibo atesta **só o cálculo** (`scope: calculation_only`). Os valores de entrada vêm de quem chamou e não são conferidos.
 - A supressão reduz o risco, mas não garante anonimização. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
 
-## 9. O que ainda não foi conferido
+## 9. Conferências e limites
 
-- Meses do SIA divididos em partes, com dados reais (só com simulação).
-- Conversão CID-9 ↔ CID-10: tabela resumida e aproximada. Não use em séries históricas.
-- Os nove códigos SNOMED CT, que dependem de edição licenciada.
-- Exportação real do IHME.
-- Totais oficiais de PNAD, CadÚnico, MUNIC, INMET, ERA5, OpenAQ e WorldPop.
-- Pacote R no macOS. No Windows, ele não é suportado.
+### 9.1 O que foi conferido
+
+Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um programa independente do BRHealth.
+
+| Fonte | Recorte | BRHealth | Referência |
+| :--- | :--- | :--- | :--- |
+| SIA, mês em duas partes | São Paulo, 12/2011 | 4.555.085 linhas; 80.931.940 apresentadas; 79.395.731 aprovadas; R$ 369.030.406,71 | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sia/cnv/qauf.def) |
+| SIH | Moradores de Campinas, 2024 | 60.552 AIH; 60.452 sem as 100 de tipo 5 | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def): 60.550 AIH aprovadas e 60.450 internações. Veja 9.2 |
+| MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |
+| PNAD Contínua | 1º trimestre de 2022 | 166.570 domicílios; pesos somam 72.492,24 mil | **Igual** ao arquivo bruto, cuja população (209.783 mil) é a da [tabela 5917 do SIDRA](https://sidra.ibge.gov.br/tabela/5917) |
+| INMET | Acre, 2022 | 7 estações, 61.320 horas; 3.167,4 mm de chuva | **Igual** ao arquivo bruto |
+| OpenAQ | 56 estações da CETESB, 01/2022 | 98.651 medições | **Igual** ao arquivo bruto |
+| WorldPop | Brasil, 2020 | 10.171.452 células; 217.240.621 pessoas | **Igual** ao arquivo bruto. Veja 9.2 |
+| ERA5 | Rio Branco, São Paulo e Brasília, 15/01/2022 | Temperatura média a menos de 0,1 °C; extremos a até 0,4 °C; chuva de 0 a 0,3 mm menor | [Cópia do ERA5 do Copernicus no Google Cloud](https://cloud.google.com/storage/docs/public-datasets/era5) |
+| IHME | Exportações reais do GBD 2021 | Lidas; o fator de risco vai para `risk_factor` | Arquivos publicados por terceiros, usados só no teste local e não redistribuídos |
+
+### 9.2 Diferenças conhecidas
+
+- **Campinas, 2 AIH a mais.** São duas internações por insuficiência renal do hospital CNES 2081490, nas competências 08 e 10/2024. Estão completas e sem repetição no arquivo do DATASUS, mas não aparecem no TabNet. O motivo não foi identificado.
+- **WorldPop acima da ONU.** A soma é 4,1% maior que os 208,7 milhões estimados pela [ONU para 2020](https://population.un.org/wpp/). O arquivo usado é o **não ajustado** aos totais da ONU. Para taxas, prefira a população do IBGE.
+
+### 9.3 O que continua sem conferência externa
+
+- **CadÚnico:** em 12/2022, a leitura dá 41.293.865 famílias e 93.626.078 pessoas. Não achamos total oficial em formato aberto para comparar.
+- **INMET e OpenAQ:** não há total oficial publicado. A igualdade com o arquivo bruto mostra que a leitura está certa, não que os sensores estejam.
+- **Pacote R no macOS:** o teste automático foi configurado, mas ainda não rodou. No Windows, o pacote não é suportado.
 
 ## 10. Resultados que precisam ser refeitos
 
-Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; amputações e diálises identificadas pela SIGTAP; e a classificação TUSS. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; amputações e diálises identificadas pela SIGTAP; a classificação TUSS; temperaturas do ERA5; exportações do IHME com fator de risco; e códigos convertidos de CID-9 ou para SNOMED CT. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).

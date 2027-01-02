@@ -24,7 +24,7 @@ use crate::domain::source_spi::{
     SourceMaturity, SourceMetadata, current_year,
 };
 
-const COLUMNS: [&str; 13] = [
+const COLUMNS: [&str; 14] = [
     "N_AIH",
     "MUNIC_RES",
     "MUNIC_MOV",
@@ -38,12 +38,18 @@ const COLUMNS: [&str; 13] = [
     "VAL_TOT",
     "UTI_MES_TO",
     "MORTE",
+    "IDENT",
 ];
 
 /// Adaptador SPI para o SIHSUS (AIH Reduzida - RD) do DATASUS.
 ///
 /// Cada arquivo é uma UF em uma competência (mês de processamento, não de internação). Sem mês,
 /// lê as 12 competências do ano. Cobre a partir de 1998, quando o diagnóstico passou à CID-10.
+///
+/// Cada linha é uma AIH, não uma internação: nas de longa permanência, a mesma internação gera uma
+/// AIH por mês. Essas continuações têm `aih_type = "5"`, e o TabNet não as conta como internações:
+///
+/// $$\text{Internações} = \left|\{\, a \in \text{AIH} : \text{IDENT}(a) \neq 5 \,\}\right|$$
 #[derive(Debug, Default, Clone)]
 pub struct SihDataSource;
 
@@ -103,6 +109,7 @@ impl SihDataSource {
                 build_u16_opt_col(raw, "UTI_MES_TO", n),
                 build_computed_bool_col(raw, "MORTE", "1", n),
                 build_csap_col(raw, "DIAG_PRINC", n),
+                build_code_opt_col(raw, &["IDENT"], n),
             ],
         )
     }

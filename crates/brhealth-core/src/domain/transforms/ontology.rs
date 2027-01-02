@@ -446,15 +446,15 @@ impl MedicalOntologyHarmonizer {
     fn get_snomed_map() -> &'static HashMap<&'static str, &'static str> {
         ICD10_TO_SNOMED_MAP.get_or_init(|| {
             HashMap::from([
-                ("I10", "38341003"),  // Essential hypertension
-                ("I21", "22298006"),  // Myocardial infarction
+                ("I10", "59621000"),  // Essential hypertension
+                ("I21", "57054005"),  // Acute myocardial infarction
                 ("I50", "84114007"),  // Heart failure
                 ("I64", "230690007"), // Stroke
                 ("E11", "44054006"),  // Type 2 diabetes mellitus
                 ("J45", "195967001"), // Asthma
                 ("J18", "233604007"), // Pneumonia
                 ("C50", "254837009"), // Malignant neoplasm of breast
-                ("C61", "254900004"), // Malignant neoplasm of prostate
+                ("C61", "399068003"), // Malignant neoplasm of prostate
             ])
         })
     }
@@ -464,7 +464,8 @@ impl MedicalOntologyHarmonizer {
             HashMap::from([
                 // Infecciosas
                 ("009", "A09"), // Diarreia infecciosa
-                ("010", "A15"), // Tuberculose pulmonar
+                ("010", "A15"), // Infecção tuberculosa primária
+                ("011", "A15"), // Tuberculose pulmonar
                 ("036", "A39"), // Infecção meningocócica
                 ("042", "B20"), // Doença pelo HIV
                 ("061", "A90"), // Dengue
@@ -479,7 +480,7 @@ impl MedicalOntologyHarmonizer {
                 ("204", "C91"), // Leucemia linfoide
                 // Endócrinas
                 ("250", "E14"), // Diabetes mellitus
-                ("260", "E40"), // Kwashiorkor / Desnutrição
+                ("260", "E40"), // Kwashiorkor
                 // Cardiovasculares
                 ("401", "I10"), // Hipertensão essencial
                 ("410", "I21"), // Infarto agudo do miocárdio
@@ -489,18 +490,14 @@ impl MedicalOntologyHarmonizer {
                 ("440", "I70"), // Aterosclerose
                 // Respiratórias
                 ("486", "J18"), // Pneumonia
-                ("491", "J44"), // Bronquite crônica / DPOC
+                ("491", "J42"), // Bronquite crônica
+                ("496", "J44"), // Obstrução crônica das vias respiratórias
                 ("493", "J45"), // Asma
                 // Digestivas
                 ("531", "K25"), // Úlcera gástrica
                 ("540", "K35"), // Apendicite aguda
-                ("571", "K70"), // Doença hepática crônica / Cirrose
                 // Causas Externas
-                ("E810", "V89"), // Acidente de trânsito
-                ("E819", "V89"),
-                ("E950", "X60"), // Suicídio e autolesão
-                ("E960", "X85"), // Homicídio e agressão
-                ("E965", "X95"), // Agressão por arma de fogo
+                ("E819", "V89"), // Acidente com veículo a motor, sem especificação
             ])
         })
     }
@@ -509,7 +506,7 @@ impl MedicalOntologyHarmonizer {
         ICD10_TO_ICD9_MAP.get_or_init(|| {
             HashMap::from([
                 ("A09", "009"),
-                ("A15", "010"),
+                ("A15", "011"),
                 ("A39", "036"),
                 ("B20", "042"),
                 ("A90", "061"),
@@ -532,14 +529,15 @@ impl MedicalOntologyHarmonizer {
                 ("I64", "436"),
                 ("I70", "440"),
                 ("J18", "486"),
-                ("J44", "491"),
+                ("J42", "491"),
+                ("J44", "496"),
                 ("J45", "493"),
                 ("K25", "531"),
                 ("K35", "540"),
                 ("K70", "571"),
                 ("V89", "E819"),
                 ("X60", "E950"),
-                ("X85", "E960"),
+                ("X85", "E962"),
                 ("X95", "E965"),
             ])
         })
@@ -563,7 +561,8 @@ impl MedicalOntologyHarmonizer {
 
     /// Mapeia um código da CID-10 para o identificador de conceito SNOMED-CT (SCTID).
     ///
-    /// Os nove códigos não foram conferidos com uma edição licenciada do SNOMED-CT.
+    /// Os nove conceitos foram conferidos na edição internacional de 2026-07-01: estão ativos e
+    /// seu nome completo equivale ao título da categoria. O uso do SNOMED CT depende de licença.
     #[must_use]
     pub fn map_icd10_to_snomed(&self, icd10: &str) -> Option<String> {
         let cleaned = icd10.trim().to_uppercase();
@@ -572,13 +571,15 @@ impl MedicalOntologyHarmonizer {
         Self::get_snomed_map().get(prefix).map(|&v| v.to_string())
     }
 
-    /// Mapeia um código histórico da CID-9 para uma categoria **aproximada** da CID-10.
+    /// Mapeia uma categoria da CID-9 para a categoria da CID-10 de mesmo significado.
     ///
-    /// Tabela resumida do BRHealth, sem conferência com uma conversão oficial. Várias relações não
-    /// são de um para um (ex.: 571 inclui K70, K73, K74 e K76; E810-E819 se espalham por V01-V89),
-    /// então não a use para séries históricas sem uma tabela de conversão validada.
+    /// Tabela resumida, conferida com os títulos da CID-9 do SIM e com os *General Equivalence
+    /// Mappings* de 2018 (CMS, EUA). Categoria que se divide em várias da CID-10 devolve `None`,
+    /// para não escolher uma por conta própria. É o caso de 571 (K70 a K76), E810 (V05 a V82),
+    /// E950 (X60 a X69), E960 (Y04 e Y05) e E965 (X93 a X96).
     ///
-    /// Aceita códigos numéricos puros ou com prefixo 'E' (Causas Externas).
+    /// Não basta para séries históricas que cruzem a mudança de revisão: falta a razão de
+    /// comparabilidade entre as duas. Aceita códigos numéricos ou com prefixo `E`.
     #[must_use]
     pub fn map_icd9_to_icd10(&self, icd9: &str) -> Option<String> {
         let cleaned = icd9.trim().to_uppercase();
@@ -590,8 +591,8 @@ impl MedicalOntologyHarmonizer {
             .map(|&v| v.to_string())
     }
 
-    /// Mapeia um código da CID-10 para a categoria **aproximada** da CID-9 (mesmas ressalvas de
-    /// [`Self::map_icd9_to_icd10`]).
+    /// Mapeia uma categoria da CID-10 para a categoria da CID-9 que a continha (mesmas fontes e
+    /// ressalvas de [`Self::map_icd9_to_icd10`]).
     #[must_use]
     pub fn map_icd10_to_icd9(&self, icd10: &str) -> Option<String> {
         let cleaned = icd10.trim().to_uppercase();
@@ -720,12 +721,36 @@ mod tests {
 
         assert_eq!(
             harmonizer.map_icd10_to_snomed("I21.0"),
-            Some("22298006".to_string())
+            Some("57054005".to_string())
         );
         assert_eq!(
             harmonizer.map_icd10_to_snomed("E11"),
             Some("44054006".to_string())
         );
+    }
+
+    #[test]
+    fn cid9_so_converte_quando_ha_uma_categoria_equivalente() {
+        let harmonizer = MedicalOntologyHarmonizer::new();
+        for (icd9, icd10) in [
+            ("250", "E14"),
+            ("491", "J42"),
+            ("496", "J44"),
+            ("E819", "V89"),
+        ] {
+            assert_eq!(harmonizer.map_icd9_to_icd10(icd9).as_deref(), Some(icd10));
+        }
+        for split in ["571", "E810", "E950", "E960", "E965"] {
+            assert_eq!(harmonizer.map_icd9_to_icd10(split), None, "{split}");
+        }
+        for (icd10, icd9) in [
+            ("X60", "E950"),
+            ("X85", "E962"),
+            ("K70", "571"),
+            ("J44", "496"),
+        ] {
+            assert_eq!(harmonizer.map_icd10_to_icd9(icd10).as_deref(), Some(icd9));
+        }
     }
 
     #[test]

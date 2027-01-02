@@ -41,6 +41,7 @@ impl CanonicalSchemas {
             Field::new("icu_days", DataType::UInt16, true),
             Field::new("death_outcome", DataType::Boolean, true),
             Field::new("is_csap", DataType::Boolean, true),
+            Field::new("aih_type", DataType::Utf8, true),
         ]))
     }
 
@@ -113,10 +114,12 @@ impl CanonicalSchemas {
             Field::new("procedure_sigtap", DataType::Utf8, true),
             Field::new("service_date", DataType::Date32, true),
             Field::new("main_diagnosis_icd10", DataType::Utf8, true),
+            // Apresentada pelo prestador; o valor pago corresponde a `quantity_approved`
             Field::new("quantity_produced", DataType::UInt32, true),
             Field::new("total_paid_amount", DataType::Float64, true),
             Field::new("patient_sex", DataType::Utf8, true),
             Field::new("patient_age_years", DataType::UInt16, true),
+            Field::new("quantity_approved", DataType::UInt32, true),
         ]))
     }
 
@@ -325,12 +328,14 @@ impl CanonicalSchemas {
             Field::new("country_iso3", DataType::Utf8, true),
             Field::new("subnational_code", DataType::Utf8, true),
             Field::new("year", DataType::UInt16, false),
-            Field::new("age_group_id", DataType::UInt8, true),
+            Field::new("age_group_id", DataType::UInt16, true),
             Field::new("sex", DataType::Utf8, true),
             Field::new("metric_value", DataType::Float64, true),
             Field::new("metric_rate_per_100k", DataType::Float64, true),
             Field::new("location_name", DataType::Utf8, true),
             Field::new("age_group_name", DataType::Utf8, true),
+            // Preenchido quando o valor é a parcela atribuída a um fator de risco, e não o total
+            Field::new("risk_factor", DataType::Utf8, true),
         ]))
     }
 
@@ -494,6 +499,7 @@ pub mod canonical_columns {
     pub const ICU_DAYS: &str = "icu_days";
     pub const DEATH_OUTCOME: &str = "death_outcome";
     pub const IS_CSAP: &str = "is_csap";
+    pub const AIH_TYPE: &str = "aih_type";
 
     pub const PATIENT_MUNICIPALITY: &str = "patient_municipality";
     pub const FACILITY_CNES: &str = "facility_cnes";

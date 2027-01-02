@@ -26,6 +26,8 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Fontes declarativas (YAML):** conteúdo que não é Arrow IPC, coluna ausente, tipo diferente ou marcador sem valor no endereço geram erro. Antes resultavam em tabela vazia.
 - **Python:** saem `__dlpack__` e `__dlpack_device__`, que sempre falhavam. Para o PyTorch, use `to_polars().select(...).to_torch()`.
 - **MCP (Rust):** sai a constante `MAX_SUPPORTED_YEAR`.
+- **CID-9 → CID-10:** 571, E810, E950, E960 e E965 devolvem nulo, porque se dividem em várias categorias.
+- **IHME:** `age_group_id` passa de 8 para 16 bits.
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
@@ -36,6 +38,10 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - Validade do cache (30 dias), ajustável por `max_cache_days` no Python.
 - Exportação do manifesto em PROV-O (`.jsonld`).
 - Interface C e C++: `brhealth_fetch_source_month`, para as fontes que exigem o mês.
+- **SIH:** coluna `aih_type`. O tipo 5 é a continuação de uma internação longa; exclua-o para contar internações como o TabNet.
+- **SIA:** coluna `quantity_approved`, a quantidade que corresponde ao valor pago.
+- **IHME:** coluna `risk_factor`.
+- Teste do pacote R no macOS, no CI.
 - `examples/nova_fonte.rs`, um exemplo compilado de como acrescentar uma fonte.
 - Pacote R com `fetch_source()` e `provenance()`, testado no CI.
 
@@ -53,6 +59,10 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **CID-11:** A90, B20, C50, E40, I50, O00 e O14, pelo mapa da OMS de 2026-01.
 - **Causas restritas por sexo:** listas completas da CID-10, Volume 2.
 - **TUSS:** significado dos prefixos 5, 6, 7 e 9; aceita materiais de 9 dígitos.
+- **ERA5:** a temperatura é a da reanálise. O Open-Meteo a ajustava pela altitude, com diferença de até 0,8 °C.
+- **IHME:** valores atribuídos a um fator de risco pareciam o total da causa, porque o fator era descartado.
+- **SNOMED CT:** códigos de I10 (59621000), I21 (57054005) e C61 (399068003).
+- **CID-9 ↔ CID-10:** entram 011, 491 e 496; X85 corresponde a E962.
 - **RxNorm:** insulina NPH (253181) e beclometasona (1347).
 - **FHIR:** recusa datas inexistentes e não declara mais perfis da RNDS que não cumpre.
 - **Proveniência:** o manifesto cita todos os arquivos, com o hash dos bytes recebidos.
