@@ -233,3 +233,13 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 ## 10. Resultados que precisam ser refeitos
 
 Refaça o que foi calculado com versões anteriores a estas correções e que use: datas de SIM, SINASC, SIH ou SIA; óbitos do SIH; óbito materno; CSAP, custo evitável e ROI; valores do SIA; leitos de UTI; taxas padronizadas; I de Moran; códigos extintos de Goiás e Tocantins; índices S2; amputações e diálises identificadas pela SIGTAP; a classificação TUSS; temperaturas do ERA5; exportações do IHME com fator de risco; e códigos convertidos de CID-9 ou para SNOMED CT. O detalhe de cada mudança está no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
+**Tamanho do efeito em um caso real.** SIH de Santa Catarina, 2023 (583.792 AIH), com a lista de CSAP da versão 0.1.0 e com a lista corrigida:
+
+| Indicador | 0.1.0 | Corrigido |
+|---|---|---|
+| AIH por CSAP | 85.116 (14,6%) | 85.195 (14,6%) |
+| Valor pago | R$ 140,5 milhões | R$ 142,2 milhões |
+| Dias de permanência | 462.216 | 470.985 |
+
+O total muda pouco porque os erros se compensam: faltavam 992 AIH (sobretudo tuberculose) e sobravam 913 (O15, O20 e O60). Por grupo, a diferença é grande: o grupo 1 passa de 113 para 1.215 AIH, e o grupo 19, de 2.896 para 1.873.

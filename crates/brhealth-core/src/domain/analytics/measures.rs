@@ -371,7 +371,7 @@ pub fn rate_ratio(
         beta_reg(n - x, x + 1.0, 1.0 - p0)
     };
     Ok(RateRatio {
-        estimate: (reference_events > 0).then(|| x / y * time_ratio),
+        estimate: (reference_events > 0).then_some(x / y * time_ratio),
         ci_low: odds(low),
         ci_high: (reference_events > 0).then(|| odds(high)),
         p_value: (2.0 * at_least.min(at_most)).min(1.0),
