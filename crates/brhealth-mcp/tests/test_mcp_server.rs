@@ -6,7 +6,7 @@
 //!
 //! Cobre:
 //! - Ciclo de vida MCP (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`)
-//! - Todas as 6 ferramentas em `pt`, `en` e `es` + modo `didactic`
+//! - Todas as 5 ferramentas em `pt`, `en` e `es` + modo `didactic`
 //! - Política *Fail-Closed* (`DATA_UNAVAILABLE`) para ano futuro, indicador inválido e parâmetros ausentes
 //! - Supressão por $k$-anonimato LGPD ($1 \le N < 5$) em modo remoto (`remote_mode = true`)
 //! - Roteador HTTP `axum` real (`GET /`, `POST /mcp`, `GET /api/v1/health`, `GET /receipt/{id}`)
@@ -274,7 +274,7 @@ fn test_fail_closed_data_unavailable_policy() {
         "compute_epidemiological_report",
         json!({
             "indicator": "apvp",
-            "year": 2027,
+            "year": 2999,
             "ages": [30, 40],
             "lang": "pt"
         }),

@@ -21,7 +21,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 
 const FACILITY_COLUMNS: [&str; 8] = [
@@ -145,7 +145,7 @@ impl HealthDataSourceSPI for CnesDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Estabelecimento / Município (IBGE)",
-            supported_years: 2005..=2026,
+            supported_years: 2005..=current_year(),
             requires_authentication: false,
         }
     }

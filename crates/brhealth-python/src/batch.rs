@@ -3,7 +3,7 @@
 // or a commercial license agreement directly with the author.
 
 //! Wrapper colunar Apache Arrow Zero-Copy para interoperabilidade com Python
-//! (PyCapsule, C Data Interface, DLPack, PyArrow, Polars e Pandas) e diagnóstico de qualidade.
+//! (PyCapsule, C Data Interface, PyArrow, Polars e Pandas) e diagnóstico de qualidade.
 
 use std::collections::BTreeMap;
 
@@ -18,7 +18,7 @@ use brhealth_core::domain::analytics::guardrails::{evaluate_guardrails, Guardrai
 use brhealth_core::domain::i18n::Locale;
 use brhealth_core::FairManifest;
 
-/// Wrapper colunar para RecordBatch com exportação Arrow Zero-Copy (PyCapsule / C Data Interface / DLPack).
+/// Wrapper colunar para RecordBatch com exportação Arrow Zero-Copy (PyCapsule / C Data Interface).
 #[pyclass]
 #[derive(Clone)]
 pub struct RecordBatchWrapper {
@@ -191,40 +191,6 @@ impl RecordBatchWrapper {
         Ok((schema_capsule, array_capsule))
     }
 
-    /// Retorna o dispositivo DLPack (1 = kDLCPU, 0 = device_id).
-    pub fn __dlpack_device__(&self) -> (i32, i32) {
-        (1, 0)
-    }
-
-    /// Implementação do protocolo DLPack para interoperabilidade com PyTorch e tensores sem cópia.
-    #[pyo3(signature = (stream=None, _max_version=None, _dl_device=None, _copy=None))]
-    pub fn __dlpack__<'py>(
-        slf: PyRef<'py, Self>,
-        py: Python<'py>,
-        stream: Option<Py<PyAny>>,
-        _max_version: Option<Py<PyAny>>,
-        _dl_device: Option<Py<PyAny>>,
-        _copy: Option<Py<PyAny>>,
-    ) -> PyResult<Bound<'py, PyAny>> {
-        let slf_py: Py<Self> = slf.into();
-        if let Ok(pa) = py.import("pyarrow") {
-            let batch = pa.call_method1("record_batch", (slf_py.clone_ref(py),))?;
-            let stream_arg = stream.as_ref().map(|s| s.clone_ref(py));
-            if let Ok(res) = batch.call_method1("__dlpack__", (stream_arg,)) {
-                return Ok(res);
-            }
-        }
-        if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
-            if let Ok(res) = df.call_method1("__dlpack__", (stream,)) {
-                return Ok(res);
-            }
-        }
-        Err(PyValueError::new_err(
-            "DLPack requer 'pyarrow' ou 'polars' instalado no ambiente Python",
-        ))
-    }
-
     /// Converte diretamente o RecordBatch para um objeto PyArrow RecordBatch via Arrow PyCapsule.
     pub fn to_pyarrow<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let pyarrow = py.import("pyarrow")?;
@@ -234,7 +200,7 @@ impl RecordBatchWrapper {
     /// Converte diretamente o RecordBatch para um DataFrame Polars via Arrow PyCapsule.
     pub fn to_polars<'py>(slf: PyRef<'py, Self>, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let polars = py.import("polars")?;
-        polars.call_method1("from_arrow", (slf.into_pyobject(py)?,))
+        polars.call_method1("DataFrame", (slf.into_pyobject(py)?,))
     }
 
     /// Converte o RecordBatch para um DataFrame do Pandas.
@@ -247,7 +213,7 @@ impl RecordBatchWrapper {
             }
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             if let Ok(pandas_df) = df.call_method0("to_pandas") {
                 return Ok(pandas_df);
             }
@@ -267,7 +233,7 @@ impl RecordBatchWrapper {
             }
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             if let Ok(dict) = df.call_method0("to_dict") {
                 return Ok(dict);
             }
@@ -294,7 +260,7 @@ impl RecordBatchWrapper {
             return batch.call_method1("__getitem__", (key,));
         }
         if let Ok(pl) = py.import("polars") {
-            let df = pl.call_method1("from_arrow", (slf_py.clone_ref(py),))?;
+            let df = pl.call_method1("DataFrame", (slf_py.clone_ref(py),))?;
             return df.call_method1("__getitem__", (key,));
         }
         Err(PyValueError::new_err(

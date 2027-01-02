@@ -2,7 +2,7 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Bindings para Java 21+ e Kotlin via Project Panama Foreign Function & Memory (FFM) API.
+//! Funções para Java 22+ e Kotlin pela Foreign Function & Memory API (Project Panama).
 //!
 //! Fornece pontos de entrada binários C-ABI otimizados para invocação direta pelo
 //! `java.lang.foreign.Linker` sem o overhead histórico do JNI tradicional.
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn brhealth_panama_classify_csap(cid_ptr: *const c_char) -
     }
 }
 
-/// Projeta latitude e longitude em um índice hexagonal Uber H3.
+/// Projeta latitude e longitude em um índice hexagonal Uber H3. Devolve 0 se forem inválidas.
 #[unsafe(no_mangle)]
 pub extern "C" fn brhealth_panama_latlng_to_h3(lat: f64, lng: f64, resolution: u8) -> u64 {
     coord_to_h3_index(lat, lng, resolution).unwrap_or_default()
@@ -138,7 +138,9 @@ pub unsafe extern "C" fn brhealth_panama_version(out_buf: *mut c_char, out_len: 
     0
 }
 
-/// Calcula o Retorno sobre Investimento (ROI) em Atenção Primária para Java Panama FFM.
+/// Calcula o retorno sobre investimento (ROI) em Atenção Primária.
+///
+/// Devolve `NaN` para entradas inválidas: zero seria confundido com um ROI calculado.
 #[unsafe(no_mangle)]
 pub extern "C" fn brhealth_panama_compute_roi(
     avoidable_cost: f64,
@@ -150,7 +152,7 @@ pub extern "C" fn brhealth_panama_compute_roi(
         investment,
         attributable_fraction,
     )
-    .unwrap_or(0.0)
+    .unwrap_or(f64::NAN)
 }
 
 #[cfg(test)]
@@ -169,5 +171,11 @@ mod tests {
         let cid = CString::new("J45").unwrap();
         let res = unsafe { brhealth_panama_classify_csap(cid.as_ptr()) };
         assert_eq!(res, 7); // Asma = Grupo 7
+    }
+
+    #[test]
+    fn test_panama_roi_invalid_input_is_nan() {
+        assert!((brhealth_panama_compute_roi(500_000.0, 100_000.0, 0.5) - 1.5).abs() < 1e-9);
+        assert!(brhealth_panama_compute_roi(500_000.0, 0.0, 0.5).is_nan());
     }
 }

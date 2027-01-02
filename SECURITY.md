@@ -26,7 +26,7 @@ Em vez disso, envie um e-mail com a descrição detalhada para:
 
 ## Práticas de Segurança Ativas no BRHealth
 
-- **Código Nativo Seguro**: Desenvolvido 100% em Rust seguro, eliminando bugs de corrupção de memória (*use-after-free*, *double-free*, *buffer overflow*) típicos de bibliotecas legadas em C/C++.
-- **Zero Unwraps em Produção**: Propagação rígida de erros via `Result<T, PortError>`, impedindo panics não previstos.
+- **Rust**: a leitura dos arquivos é feita em Rust seguro. Código `unsafe` só existe na fronteira com C e Java (`brhealth-ffi`), onde a linguagem o exige.
+- **Zero Unwraps em Produção**: Erros são propagados via `Result<T, PortError>`, o que reduz o risco de queda do programa.
 - **Rede Criptografada**: Conexões com `rustls-tls` sem dependência de OpenSSL legado.
-- **Verificação de Integridade Criptográfica**: Hash SHA-256 e proveniência auditável W3C PROV-O para todos os lotes colunar exportados.
+- **Integridade**: CRC-32 conferido em cada `.dbc` e SHA-256 de cada arquivo baixado no manifesto W3C PROV-O. O manifesto não é assinado.

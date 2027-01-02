@@ -1,5 +1,7 @@
 # Framework de Engenharia Científica Multi-Agente — Lições, Padrões e Retrospectiva
 
+> ⚠️ **Registro histórico (2026).** Descreve o processo de construção da versão 0.1.0 e não é atualizado. Números e funções citados podem não valer mais; veja [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e o [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Objetivo:** Transformar o processo de construção e evolução do **BRHealth** em um **framework reutilizável** (para você, outros pesquisadores e futuras publicações de Engenharia de Software em Mestrado/Doutorado), registrando honestamente **o que deu certo**, **o que não deu certo** e **por quê**.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  

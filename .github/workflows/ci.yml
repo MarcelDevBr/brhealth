@@ -105,8 +105,12 @@ jobs:
           python -c "import brhealth; e = brhealth.Engine(); cm = e.cache; assert cm is not None; assert hasattr(brhealth, 'CacheManager'); print('Engine e CacheManager OK')"
 
   r-package:
-    name: R Package Build & Tests
-    runs-on: ubuntu-latest
+    name: R Package Build & Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7

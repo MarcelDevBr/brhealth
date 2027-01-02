@@ -97,7 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 4. Modelagem Econométrica de ROI na Atenção Básica
     // Investimento de R$ 1.000,00 na UBS para acompanhamento contínuo
-    // Fração atribuível evitável de 45% (alpha = 0.45)
+    // Premissa ilustrativa (alpha = 0.45), sem base em estudo: troque pela sua e cite a fonte
     let investment = 1000.0;
     let alpha = 0.45;
     let roi = compute_primary_care_roi(metrics.avoidable_cost, investment, alpha)?;

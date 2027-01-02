@@ -6,7 +6,7 @@
 //!
 //! Este módulo implementa a exportação e importação de lotes tabulares `RecordBatch`
 //! através da especificação padronizada [Arrow C Data Interface](https://arrow.apache.org/docs/format/CDataInterface.html).
-//! Permite travessia direta entre runtimes (Rust <-> C, C++20, Python via ctypes/cffi, Zig e Java 21+ FFM)
+//! Permite travessia direta entre runtimes (Rust <-> C, C++20, Python via ctypes/cffi, Zig e Java 22+ FFM)
 //! com **Zero-Copy real**: os ponteiros dos buffers físicos alinhados a 64 bytes são
 //! transferidos diretamente sem serialização intermediária ou alocação redundante.
 

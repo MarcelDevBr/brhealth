@@ -562,11 +562,11 @@ impl FhirProcedure {
     /// use brhealth_core::domain::transforms::fhir::FhirProcedure;
     ///
     /// let proc_sigtap = FhirProcedure::from_sigtap(
-    ///     "04.07.04.010-1",
+    ///     "04.08.05.001-2",
     ///     Some("100000000000007"),
     ///     Some("2025-02-20"),
     /// ).unwrap();
-    /// assert_eq!(proc_sigtap.code, "0407040101");
+    /// assert_eq!(proc_sigtap.code, "0408050012");
     /// let json = proc_sigtap.to_fhir_json().unwrap();
     /// assert!(json.contains("BRTabelaSUS"));
     /// ```
@@ -832,7 +832,7 @@ mod tests {
     #[test]
     fn test_fhir_procedure_sigtap_and_tuss() {
         let sigtap_proc =
-            FhirProcedure::from_sigtap("04.07.04.010-1", Some(VALID_CNS_DEF), Some("2025-06-12"))
+            FhirProcedure::from_sigtap("04.08.05.001-2", Some(VALID_CNS_DEF), Some("2025-06-12"))
                 .unwrap();
         let sigtap_val: Value = serde_json::from_str(&sigtap_proc.to_fhir_json().unwrap()).unwrap();
         assert_eq!(sigtap_val["resourceType"], "Procedure");
@@ -841,7 +841,7 @@ mod tests {
             sigtap_val["code"]["coding"][0]["system"],
             RNDS_SIGTAP_SYSTEM
         );
-        assert_eq!(sigtap_val["code"]["coding"][0]["code"], "0407040101");
+        assert_eq!(sigtap_val["code"]["coding"][0]["code"], "0408050012");
         assert_eq!(sigtap_val["performedDateTime"], "2025-06-12");
 
         let tuss_proc =
@@ -860,6 +860,6 @@ mod tests {
         assert!(FhirProcedure::from_sigtap("12345", None, None).is_err());
         assert!(FhirProcedure::from_tuss("00000000", None, None).is_err());
         assert!(FhirProcedure::from_tuss("10101012", Some(INVALID_CNS), None).is_err());
-        assert!(FhirProcedure::from_sigtap("0407040101", None, Some("bad-date")).is_err());
+        assert!(FhirProcedure::from_sigtap("0408050012", None, Some("bad-date")).is_err());
     }
 }

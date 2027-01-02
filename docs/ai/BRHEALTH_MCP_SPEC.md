@@ -1,142 +1,27 @@
-# Especificação Técnica — `crates/brhealth-mcp` (Servidor MCP Dual-Mode)
+<!--
+Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.
+Licensed under the GNU Affero General Public License v3 (AGPLv3)
+or a commercial license agreement directly with the author.
+-->
 
-> **Objetivo:** Transformar o motor **BRHealth** em uma ferramenta de IA determinística, auditável e plug-and-play para **Google Gemini Web**, **ChatGPT Web**, **Claude Desktop**, **Antigravity**, **Cursor** e **Ollama local** — permitindo que médicos, enfermeiros e gestores pesquisem o SUS em português sem escrever código e sem alucinações numéricas.
->
-> *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  
-> *Licenciado sob a GNU Affero General Public License v3 (AGPLv3) com opção de licenciamento comercial exclusivo.*
+# Servidor MCP do BRHealth
 
----
+O MCP (*Model Context Protocol*) permite que um assistente de IA chame funções do BRHealth. O cálculo é feito em Rust e volta pronto: o modelo escolhe a função e os parâmetros, mas não faz a conta.
 
-## 1. Arquitetura Unificada: 1 Núcleo (`brhealth-core`), Múltiplas Portas
+!!! warning "O servidor não busca dados do DATASUS"
+    Ele classifica códigos e calcula indicadores **com os números que o assistente informar**. Não consulta o SIM, o SIH nem outra base. Para extrair dados, use [Python, R ou a linha de comando](../USAGE_GUIDE.md) e leve os totais ao assistente.
 
-O **MCP** não é um sistema separado da API — ambos consomem exatamente a mesma "cozinha" (`brhealth-core` + DataFusion + Guardrails + Cache Hive-Parquet), evitando qualquer duplicação de código. Em modo HTTP (`brhealth serve` / `brhealth mcp --http`), **um único binário Rust (`axum`)** expõe três portas integradas na mesma URL:
+    O recibo de cada cálculo confirma a conta, não a origem dos números: por isso traz `"inputs_verified": false`.
 
-- **`POST /mcp`** — Protocolo **MCP (`Streamable HTTP`)** para **Google Gemini Web** e **ChatGPT Web** (`@BRHealth`);
-- **`GET /api/v1/*`** — **API REST** para sites, dashboards, sistemas hospitalares e **`BRHealth Studio`**;
-- **`GET /receipt/{id}`** — **Recibo de Auditoria 1-Clique** (HTML / `.xlsx` + manifesto W3C PROV-O) gerado 100% em Rust, sem passar pelo LLM.
+## 1. Como iniciar
 
-```mermaid
-flowchart LR
-    subgraph "Uso Remoto (Zero Instalação — Mesmo Servidor Rust)"
-        G["Google Gemini Web (@BRHealth)"] -->|HTTPS POST /mcp| HTTP["Servidor Unificado Rust (axum)"]
-        C["ChatGPT Web (@BRHealth)"] -->|HTTPS POST /mcp| HTTP
-        W["Apps / Dashboards / BRHealth Studio"] -->|HTTPS GET /api/v1| HTTP
-        R["Recibo 1-Clique (HTML / Excel)"] -->|HTTPS GET /receipt/id| HTTP
-    end
+| Modo | Comando | Para quem |
+|---|---|---|
+| Local | `brhealth mcp --stdio` | Claude Desktop, Antigravity e outros programas no seu computador |
+| HTTP | `brhealth mcp --http 127.0.0.1:8080` | BRHealth Studio no navegador ou um servidor seu |
 
-    subgraph "Uso Local (LGPD / Offline)"
-        CL["Claude Desktop / Antigravity / Ollama"] -->|stdin/stdout| STDIO["brhealth mcp --stdio"]
-    end
+Configuração de um cliente local:
 
-    HTTP --> CORE["brhealth-core + DataFusion SQL + Guardrails + i18n (PT/EN/ES)"]
-    STDIO --> CORE
-    CORE --> DATA["Cache Local Hive-Parquet / Espelho brhealth-data"]
-```
-
-| Modo | Comando | Quem Usa | Vantagem Principal |
-| :--- | :--- | :--- | :--- |
-| **Remoto (`Streamable HTTP`)** | `brhealth mcp --http 0.0.0.0:8080` | Médicos/enfermeiros no **Gemini Web** e **ChatGPT Web** | **Zero instalação:** só cola `https://mcp.brhealth.org/mcp` no chat e usa `@BRHealth`. |
-| **Local (`stdio`)** | `brhealth mcp --stdio` | Pesquisadores, hospitais e secretarias (Claude, Antigravity, Ollama) | **100% offline / LGPD:** dados locais nunca saem da máquina. |
-
-> [!IMPORTANT]
-> **Requisito do Google Gemini Web:** O Gemini exige **Streamable HTTP** sobre **HTTPS com certificado TLS válido** (SSE legado não é aceito). Implementar `Streamable HTTP` nativamente em Rust (com `axum` ou `rmcp`) garante compatibilidade imediata tanto no **Gemini Web** quanto no **ChatGPT Web**.
-
----
-
-## 2. As 6 Ferramentas (Tools) Determinísticas do `brhealth-mcp`
-
-**Princípio de Segurança Científica & Multilíngue (`pt`, `en`, `es`):** O LLM nunca calcula taxas, somas ou classificações CID-10 "de cabeça", e as tools são **estritamente tipadas** (nada de SQL livre sujeito a erro de `JOIN`/`GROUP BY`). Todas as tools aceitam `"lang"?: "pt" | "en" | "es"` (padrão detectado pelo idioma da pergunta do usuário) e toda resposta traz:
-1. `result` — Todos os números derivados já calculados e formatados pelo Rust + rótulos no idioma escolhido (`pt`, `en` ou `es`);
-2. `verified_markdown_table` — Tabela Markdown pronta gerada pelo Rust (instruindo o LLM a reproduzi-la *verbatim*, sem alterar números);
-3. `plain_explanation` — Explicação em 2 frases para quem não sabe estatística (em `pt`, `en` ou `es`), reforçando *associação ≠ causalidade* — com opção `"explain_mode": "didactic"` (Modo Educacional, que detalha passo a passo o porquê da escolha do teste/fórmula e oferece `equivalent_code` em Python/R/SQL comentado para quem quiser aprender programação no próprio ritmo);
-4. `guardrails` — Alertas metodológicos automáticos (viés etário, $N < 20$, dados preliminares, causas mal definidas) e política *Fail-Closed* (`DATA_UNAVAILABLE`);
-5. `verification_receipt` & `provenance` — Link/ID do **Recibo de Auditoria 1-Clique** (HTML/`.xlsx` gerado 100% em Rust, zero LLM no meio) + fonte oficial, $N$ analisado e hash **SHA-256** (W3C PROV-O).
-
-### Tool 1: `list_sources`
-- **Descrição para o LLM:** Lista todas as fontes de dados de saúde disponíveis (DATASUS, SISAB, IBGE, Clima, OMS), cobertura temporal e maturidade.
-- **Entrada:** `{ "category"?: "clinical" | "vital" | "primary_care" | "socio" | "climate" | "global" }`
-
-### Tool 2: `resolve_municipality`
-- **Descrição para o LLM:** Resolve nome de cidade/UF (mesmo com erro de digitação ou sem acento) para o código IBGE oficial de 7 dígitos, região de saúde e população oficial por ano.
-- **Entrada:** `{ "query": "Campinas, SP", "year"?: 2023 }`
-- **Saída:** `{ "ibge_code": "3509502", "name": "Campinas", "uf": "SP", "population": 1139047, "health_region": "..." }`
-
-### Tool 3: `search_cid10`
-- **Descrição para o LLM:** Busca códigos CID-10 a partir de termos clínicos em português (ex.: *"asma"*, *"infarto"*, *"dengue"*, *"diabetes"*) e informa automaticamente se pertence à Lista Brasileira de **CSAP (Portaria MS/SAS 221/2008)**.
-- **Entrada:** `{ "term": "asma", "limit"?: 10 }`
-
-### Tool 4: `query_health_data`
-- **Descrição para o LLM:** Executa consulta agregada determinística sobre fontes oficiais (SIM, SIH, SINASC, SINAN, SISAB, etc.) usando Apache DataFusion sobre o cache Parquet, retornando tabelas compactas já rotuladas em português (nunca despeja milhões de linhas cruas no contexto do LLM!).
-- **Entrada:**
-  ```json
-  {
-    "source": "datasus.sih",
-    "uf": "SP",
-    "municipality_ibge": "3509502",
-    "years": [2020, 2021, 2022, 2023, 2024],
-    "cid10_prefix": ["J45", "J46"],
-    "age_min": 0,
-    "age_max": 4,
-    "only_csap": true,
-    "group_by": ["year", "csap_group"],
-    "metrics": ["count", "sum_cost_brl", "sum_bed_days"]
-  }
-  ```
-
-### Tool 5: `compute_epidemiological_report`
-- **Descrição para o LLM:** Calcula indicadores epidemiológicos e econômicos completos com **Piloto Automático Bioestatístico** (busca população automaticamente, aplica padronização OMS quando há comparação entre municípios e calcula IC 95%).
-- **Entrada:**
-  ```json
-  {
-    "indicator": "mortality_standardized" | "apvp" | "csap_economics" | "primary_care_roi",
-    "jurisdictions": ["3509502", "3550308"],
-    "years": [2022, 2023],
-    "cid10_prefix": ["I"],
-    "aps_investment_brl": 5000000.0
-  }
-  ```
-- **Saída (exemplo resumido):**
-  ```json
-  {
-    "metrics": {
-      "crude_rate_per_100k": 142.3,
-      "who_standardized_rate_per_100k": 118.7,
-      "ci95_low": 112.4,
-      "ci95_high": 125.1
-    },
-    "plain_explanation_pt": "Após ajustar pela diferença de idade entre as populações, o município apresentou 118,7 óbitos por 100 mil habitantes (IC 95%: 112,4 a 125,1).",
-    "guardrails": [
-      "Padronização Direta OMS aplicada automaticamente para evitar viés etário."
-    ],
-    "provenance": {
-      "source": "datasus.sim",
-      "sha256": "e3b0c442...",
-      "standard": "W3C PROV-O"
-    }
-  }
-  ```
-
-### Tool 6: `export_research_bundle`
-- **Descrição para o LLM:** Gera um pacote reproduzível pronto para artigo científico, TCC ou apresentação na Secretaria de Saúde (planilha `.xlsx`/`.csv`, gráfico `.svg`/`.png`, rascunho da seção de **Métodos** e manifesto **FAIR W3C PROV-O**).
-- **Entrada:** `{ "analysis_id": "...", "format": "zip", "citation_style": "vancouver" | "abnt" }`
-
----
-
-## 3. Como Conectar nos Principais Clientes de IA
-
-### Google Gemini Web (`gemini.google.com`)
-1. Hospede `brhealth mcp --http 0.0.0.0:8080` atrás de HTTPS (ex.: **Google Cloud Run** ou **Fly.io** com TLS automático → `https://mcp.brhealth.org/mcp`).
-2. No Gemini Web, acesse **Configurações → Apps Conectados → Adicionar App Customizado**.
-3. Cole a URL `https://mcp.brhealth.org/mcp` e salve.
-4. No chat, digite `@BRHealth` seguido da sua pergunta em português.
-
-### ChatGPT Web (`chatgpt.com`)
-1. Acesse **Configurações → Conectores / Plugins → Adicionar MCP Customizado**.
-2. Informe a URL `https://mcp.brhealth.org/mcp` (Streamable HTTP).
-3. No chat, invoque `@BRHealth` com sua pergunta.
-
-### Claude Desktop / Antigravity / Ollama (100% Local)
-Adicione ao `mcp_config.json` (ou `claude_desktop_config.json`):
 ```json
 {
   "mcpServers": {
@@ -148,10 +33,82 @@ Adicione ao `mcp_config.json` (ou `claude_desktop_config.json`):
 }
 ```
 
----
+O modo HTTP atende nestes endereços:
 
-## 4. Custo e Segurança na Hospedagem Pública (Modo Hobby)
+| Endereço | Conteúdo |
+|---|---|
+| `GET /` | BRHealth Studio, a interface no navegador |
+| `POST /mcp` | Chamadas MCP em JSON-RPC |
+| `GET /api/v1/health` | Situação do servidor |
+| `GET /receipt/{id}` | Recibo de um cálculo, em HTML |
 
-- **Baixíssimo custo:** Um binário Rust em **Google Cloud Run** ou **Fly.io** consome ~40–80 MB de RAM e escala para **zero instâncias** quando ocioso (cabe facilmente no *free tier* enquanto for hobby!).
-- **Segurança & LGPD:** O servidor público (`--http`) só consulta **microdados públicos desidentificados** (DATASUS/IBGE) e retorna apenas **agregações estatísticas** (nunca linhas individuais com risco de reidentificação em municípios pequenos — aplica $k$-anonimato conforme [`docs/LGPD_GOVERNANCE.md`](../LGPD_GOVERNANCE.md)).
-- **Rate limiting e timeout:** Limitar consultas SQL a leitura pura (*read-only*), timeout de 15s e limite de linhas retornadas ao LLM para manter o servidor rápido e protegido.
+!!! danger "Sem senha e sem limite de uso"
+    O modo HTTP não tem autenticação, HTTPS nem limite de requisições. Use `127.0.0.1` no próprio computador. Para abrir na internet, coloque-o atrás de um proxy com HTTPS, autenticação e limite de acesso. O projeto não mantém um servidor público.
+
+Clientes que só aceitam endereços HTTPS, como os assistentes na web, precisam dessa hospedagem. Não testamos a conexão com cada um deles.
+
+## 2. As cinco funções
+
+Todas aceitam `lang` (`pt`, `en` ou `es`) e `explain_mode` (`concise` ou `didactic`, que acrescenta o passo a passo e o código equivalente).
+
+### `list_sources`
+Lista as 27 bases do catálogo, com cobertura e órgão. Filtro opcional `category`: `clinical`, `vital`, `socio`, `climate`, `infrastructure`, `financial` ou `global`.
+
+### `resolve_municipality`
+Confere um código IBGE de 6 ou 7 dígitos, completa o dígito verificador e converte códigos extintos. **Recebe código, não nome de cidade.** Também confere o formato de CNS, CNES, CBO, CRM e COREN; formato válido não prova que o registro existe.
+
+```json
+{ "ibge_code": "350950" }
+```
+
+### `classify_csap`
+Diz se um código da CID-10 é condição sensível à atenção primária, pela Portaria SAS/MS 221/2008. Informa também o capítulo, a compatibilidade com sexo e idade e os códigos correspondentes em outras classificações.
+
+```json
+{ "cid10": "J45", "sex": "F", "age_years": 32 }
+```
+
+### `compute_epidemiological_report`
+
+| `indicator` | Calcula | Precisa de |
+|---|---|---|
+| `apvp` | Anos potenciais de vida perdidos | `ages` (idade de cada óbito); `population` é opcional e acrescenta a taxa |
+| `standardized_mortality` | Mortalidade padronizada pela população padrão da OMS, com IC 95% | `observed_deaths_by_age` e `local_pop_by_age`, com 18 faixas: 0–4 até 85 ou mais |
+| `primary_care_roi` | Retorno estimado do investimento em atenção primária | `avoidable_cost_brl`, `investment_brl` e `attributable_fraction` |
+
+`attributable_fraction` é a parte do custo evitável que se supõe evitada pelo investimento. É uma **premissa do analista**, sem valor padrão: cite a fonte e teste outros valores.
+
+```json
+{
+  "indicator": "primary_care_roi",
+  "avoidable_cost_brl": 1000000,
+  "investment_brl": 200000,
+  "attributable_fraction": 0.4
+}
+```
+
+### `check_data_quality`
+Avalia os totais informados e avisa sobre menos de 20 eventos, mais de 10% de causas mal definidas, mais de 15% de valores ausentes, ano preliminar e comparação de taxas brutas.
+
+## 3. O que vem na resposta
+
+| Campo | Conteúdo |
+|---|---|
+| `status` | `OK` ou `DATA_UNAVAILABLE` |
+| `result` | Os valores calculados |
+| `verified_markdown_table` | Tabela pronta, para o assistente copiar sem alterar |
+| `plain_explanation` | Explicação em linguagem simples |
+| `guardrails` | Alertas metodológicos |
+| `verification_receipt` | Identificador, SHA-256 do resultado e endereço do recibo |
+
+Se falta um dado, a resposta é `DATA_UNAVAILABLE`, com a instrução de não estimar. O servidor não consegue obrigar o modelo a obedecer: **confira no recibo qualquer número que vá publicar**. Os últimos 1.024 recibos ficam na memória e somem quando o servidor para.
+
+## 4. Privacidade
+
+No modo HTTP, contagens de 1 a 4 eventos são ocultadas. No modo local, aparecem. Em qualquer um dos modos, o que você escreve na conversa vai para o fornecedor do assistente: **não cole dados de pacientes**. Veja [Governança e LGPD](../LGPD_GOVERNANCE.md).
+
+## 5. O que ainda não existe
+
+- consulta às bases pelo assistente;
+- busca de município por nome e de CID-10 por termo clínico;
+- exportação em Excel ou de pacote para artigo.

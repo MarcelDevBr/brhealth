@@ -5,12 +5,13 @@
 //! C-ABI plana e Arrow C Data Interface para o motor analítico BRHealth.
 //!
 //! Fornece bindings estáveis C-ABI para consumo direto por bibliotecas compartilhadas
-//! em C, C++20, Python (via `ctypes` ou `cffi`) e Java 21+ (Foreign Function & Memory API).
+//! em C, C++20, Python (via `ctypes` ou `cffi`) e Java 22+ (Foreign Function & Memory API).
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 use std::sync::OnceLock;
 
+use arrow::compute::concat_batches;
 use arrow::ffi::{FFI_ArrowArray, FFI_ArrowSchema};
 use arrow::record_batch::RecordBatch;
 
@@ -19,6 +20,7 @@ use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::spatial::coord_to_h3_index;
 use brhealth_core::domain::transforms::ibge::calculate_ibge_dv;
 pub mod c_data;
+pub mod panama;
 pub use c_data::{export_record_batch_to_c, import_record_batch_from_c};
 
 /// Código de sucesso retornado pelas funções FFI.
@@ -242,7 +244,7 @@ pub unsafe extern "C" fn brhealth_fetch_mortality(
     unsafe { brhealth_fetch_source(handle, source_id.as_ptr(), uf, year, out_array, out_schema) }
 }
 
-/// Consulta qualquer fonte registrada do BRHealth por identificador.
+/// Consulta qualquer fonte registrada do BRHealth por identificador, sem informar o mês.
 ///
 /// # Safety
 ///
@@ -253,6 +255,24 @@ pub unsafe extern "C" fn brhealth_fetch_source(
     source_id: *const c_char,
     uf: *const c_char,
     year: u32,
+    out_array: *mut FFI_ArrowArray,
+    out_schema: *mut FFI_ArrowSchema,
+) -> i32 {
+    unsafe { brhealth_fetch_source_month(handle, source_id, uf, year, 0, out_array, out_schema) }
+}
+
+/// Consulta uma fonte em um mês (1 a 12), exigido por SIA e CNES. Com `month` zero, não filtra.
+///
+/// # Safety
+///
+/// `handle`, `source_id`, `uf`, `out_array` e `out_schema` devem ser ponteiros válidos e não-nulos.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn brhealth_fetch_source_month(
+    handle: *mut BRHealthClientHandle,
+    source_id: *const c_char,
+    uf: *const c_char,
+    year: u32,
+    month: u8,
     out_array: *mut FFI_ArrowArray,
     out_schema: *mut FFI_ArrowSchema,
 ) -> i32 {
@@ -278,13 +298,20 @@ pub unsafe extern "C" fn brhealth_fetch_source(
         Err(_) => return BRHEALTH_ERR_INVALID_ARG,
     };
 
+    let Ok(year) = u16::try_from(year) else {
+        return BRHEALTH_ERR_INVALID_ARG;
+    };
+    if month > 12 {
+        return BRHEALTH_ERR_INVALID_ARG;
+    }
+
     let params = DataQueryParams {
         scope: GeographicScope::National {
             iso_3166_alpha3: "BRA".into(),
         },
         jurisdiction_code: Some(uf_str.to_string()),
-        year: year as u16,
-        month: None,
+        year,
+        month: (month > 0).then_some(month),
         extra_filters: HashMap::new(),
         as_of_snapshot: None,
     };
@@ -321,13 +348,17 @@ pub unsafe extern "C" fn brhealth_fetch_source(
                     pipeline_result.data_freshness
                 );
             }
-            let batch = if pipeline_result.batches.is_empty() {
-                match app.registry().get(&source_id_str) {
-                    Ok(s) => RecordBatch::new_empty(s.target_schema()),
+            let schema = match pipeline_result.batches.first() {
+                Some(first) => first.schema(),
+                None => match app.registry().get(&source_id_str) {
+                    Ok(s) => s.target_schema(),
                     Err(_) => return BRHEALTH_ERR_INVALID_ARG,
-                }
-            } else {
-                pipeline_result.batches[0].clone()
+                },
+            };
+            // A interface devolve uma tabela só: junta todos os lotes
+            let batch = match concat_batches(&schema, &pipeline_result.batches) {
+                Ok(b) => b,
+                Err(_) => return BRHEALTH_ERR_TRANSFORM_FAILED,
             };
 
             match unsafe { export_record_batch_to_c(&batch, out_array, out_schema) } {
@@ -418,6 +449,23 @@ mod tests {
             )
         };
         assert_eq!(res, BRHEALTH_ERR_NULL_PTR);
+
+        // Mês e ano fora do intervalo são recusados antes de acessar a rede
+        let (source, uf) = (c"datasus.sih", c"AC");
+        for (year, month) in [(2022, 13), (70_000, 1)] {
+            let res = unsafe {
+                brhealth_fetch_source_month(
+                    handle,
+                    source.as_ptr(),
+                    uf.as_ptr(),
+                    year,
+                    month,
+                    &mut array as *mut _,
+                    &mut schema as *mut _,
+                )
+            };
+            assert_eq!(res, BRHEALTH_ERR_INVALID_ARG);
+        }
 
         unsafe {
             brhealth_client_destroy(handle);

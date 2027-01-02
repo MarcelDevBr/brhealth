@@ -7,7 +7,7 @@
 //! Permite consumo de pipelines analíticos, descompressão nativa PKWARE Blast (.dbc)
 //! e decodificação DBF para Apache Arrow, harmonização territorial do IBGE,
 //! classificação de CSAP, indexação espacial discreta H3/S2, análise de mortalidade APVP,
-//! e exportação Zero-Copy de `RecordBatch` para Polars, PyArrow, Pandas e PyTorch via DLPack.
+//! e exportação Zero-Copy de `RecordBatch` para Polars, PyArrow e Pandas.
 
 #![allow(clippy::useless_conversion)]
 #![allow(unexpected_cfgs)]

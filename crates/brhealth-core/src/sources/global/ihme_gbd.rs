@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use std::io::{Cursor, Read};
 
@@ -32,7 +32,11 @@ type Content = Box<dyn Read + Send>;
 ///
 /// Baixe o CSV ou ZIP em <https://vizhub.healthdata.org/gbd-results/> (exige cadastro gratuito) e
 /// informe o caminho no filtro `local_file`. Cada linha do arquivo vira uma linha, com o valor em
-/// `metric_value` (métrica "Number") ou em `metric_rate_per_100k` (métrica "Rate").
+/// `metric_value` (métrica "Number") ou em `metric_rate_per_100k` (métrica "Rate"); outras métricas,
+/// como percentual, são ignoradas.
+///
+/// Se a exportação foi feita por fator de risco, `risk_factor` traz o fator, e o valor é só a
+/// parcela atribuída a ele. Essas parcelas se sobrepõem: não as some entre fatores.
 #[derive(Debug, Default, Clone)]
 pub struct IhmeGbdDataSource;
 
@@ -69,7 +73,7 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
             category: SourceCategory::GlobalBurdenIndicators,
             temporal_resolution: "Anual",
             spatial_resolution: "País / Estado Subnacional",
-            supported_years: 1990..=2026,
+            supported_years: 1990..=current_year(),
             requires_authentication: true,
         }
     }
@@ -117,6 +121,7 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
             let age = named("AGE")?;
             let cause = named("CAUSE")?;
             let metric = named("METRIC")?;
+            let risk = named("REI").ok();
             let year = table.column("YEAR")?;
             let value = table.column("VAL")?;
             let cause_id = table.find_column(|name| name == "CAUSE_ID");
@@ -147,11 +152,12 @@ impl HealthDataSourceSPI for IhmeGbdDataSource {
                     rate.into(),
                     table.text(location).into(),
                     table.text(age).into(),
+                    risk.and_then(|column| table.text(column)).into(),
                 ])?;
             }
             if writer.rows() == 0 {
                 return Err(PortError::ResourceNotFound(format!(
-                    "O arquivo do GBD não tem valores de {wanted}"
+                    "O arquivo do GBD não tem números absolutos nem taxas de {wanted}"
                 )));
             }
             writer.finish()

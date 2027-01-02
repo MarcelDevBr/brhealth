@@ -22,7 +22,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 
 const COLUMNS: [&str; 11] = [
@@ -151,7 +151,7 @@ impl HealthDataSourceSPI for SimDataSource {
             category: SourceCategory::VitalStatistics,
             temporal_resolution: "Diária / Anual",
             spatial_resolution: "Municipal (IBGE 7 dígitos)",
-            supported_years: 1996..=2026,
+            supported_years: 1996..=current_year(),
             requires_authentication: false,
         }
     }

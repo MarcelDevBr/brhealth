@@ -71,6 +71,15 @@ extern "C" {
         void* out_array,
         void* out_schema
     );
+    int32_t brhealth_fetch_source_month(
+        void* handle,
+        const char* source_id,
+        const char* uf,
+        uint32_t year,
+        uint8_t month,
+        void* out_array,
+        void* out_schema
+    );
 }
 
 namespace brhealth {
@@ -266,9 +275,15 @@ public:
     }
 
     /**
-     * @brief Ingesta e processa qualquer fonte canônica registrada no motor.
+     * @brief Consulta qualquer fonte registrada no motor.
+     * @param month Mês de 1 a 12, exigido por SIA e CNES; 0 não filtra.
      */
-    ArrowRecordBatch fetch_source(std::string_view source_id, std::string_view uf, uint32_t year) {
+    ArrowRecordBatch fetch_source(
+        std::string_view source_id,
+        std::string_view uf,
+        uint32_t year,
+        uint8_t month = 0
+    ) {
         if (!handle_) {
             throw EngineException("Cliente BRHealth inválido ou já destruído");
         }
@@ -276,11 +291,12 @@ public:
         std::string uf_str(uf);
 
         ArrowRecordBatch batch;
-        int32_t status = brhealth_fetch_source(
+        int32_t status = brhealth_fetch_source_month(
             handle_,
             sid_str.c_str(),
             uf_str.c_str(),
             year,
+            month,
             batch.array_ptr(),
             batch.schema_ptr()
         );

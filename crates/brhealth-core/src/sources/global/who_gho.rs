@@ -16,7 +16,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use crate::sources::datasus::helpers::{get_float64_value, get_str_value, get_u16_value};
 
@@ -177,7 +177,7 @@ impl HealthDataSourceSPI for WhoGhoDataSource {
             category: SourceCategory::GlobalBurdenIndicators,
             temporal_resolution: "Anual",
             spatial_resolution: "País (ISO 3166-1 alpha-3)",
-            supported_years: 1950..=2026,
+            supported_years: 1950..=current_year(),
             requires_authentication: false,
         }
     }

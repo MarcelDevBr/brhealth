@@ -60,8 +60,8 @@ def main() -> int:
             ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
         ),
         (
-            "Testes de Unidade e Integração (Core, FFI, JNI, CLI)",
-            ["cargo", "test", "-p", "brhealth-core", "-p", "brhealth-ffi", "-p", "brhealth-jni", "-p", "brhealth-cli"],
+            "Testes de Unidade e Integração (Core, FFI, CLI)",
+            ["cargo", "test", "-p", "brhealth-core", "-p", "brhealth-ffi", "-p", "brhealth-cli"],
         ),
         (
             "Testes do Módulo Python (PyO3 & PyCapsule)",

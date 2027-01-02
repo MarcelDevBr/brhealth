@@ -8,9 +8,9 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 
 /**
- * Interface Java 21+ de alta performance com o motor BRHealth via Project Panama (FFM API).
+ * Acesso ao motor BRHealth pela Foreign Function &amp; Memory API. Requer Java 22 ou mais novo.
  *
- * Elimina o overhead do JNI tradicional permitindo intercâmbio de memória nativa contígua.
+ * Use a biblioteca do crate brhealth-ffi (libbrhealth_ffi).
  */
 public final class BRHealthEngine implements AutoCloseable {
 
@@ -55,19 +55,22 @@ public final class BRHealthEngine implements AutoCloseable {
     }
 
     public int calculateIbgeDv(String code6Digits) throws Throwable {
-        MemorySegment cStr = arena.allocateFrom(code6Digits);
-        return (int) calculateDvHandle.invokeExact(cStr);
+        try (Arena call = Arena.ofConfined()) {
+            return (int) calculateDvHandle.invokeExact(call.allocateFrom(code6Digits));
+        }
     }
 
     public int classifyCsap(String cid10) throws Throwable {
-        MemorySegment cStr = arena.allocateFrom(cid10);
-        return (int) classifyCsapHandle.invokeExact(cStr);
+        try (Arena call = Arena.ofConfined()) {
+            return (int) classifyCsapHandle.invokeExact(call.allocateFrom(cid10));
+        }
     }
 
     public long latLngToH3(double lat, double lng, byte resolution) throws Throwable {
         return (long) latLngToH3Handle.invokeExact(lat, lng, resolution);
     }
 
+    /** Devolve NaN para entradas inválidas. */
     public double computePrimaryCareRoi(double avoidableCost, double investment, double attributableFraction) throws Throwable {
         return (double) computeRoiHandle.invokeExact(avoidableCost, investment, attributableFraction);
     }

@@ -45,9 +45,15 @@ Ao enviar um Pull Request (PR), você concorda que:
 
 ## 3. Fluxo de Trabalho de PRs
 
-1. Faça um *fork* do repositório e crie uma *branch* descritiva (ex: `feature/suporte-sinan-dengue` ou `fix/read-dbc-pypi`).
+1. Faça um *fork* do repositório e crie uma *branch* descritiva (ex: `feature/suporte-sinan-dengue` ou `fix/read-dbc-pypi`). Para acrescentar uma base, siga o [guia de extensão](docs/EXTENDING_BRHEALTH.md).
 2. Garanta que a suíte completa de testes passe localmente:
    ```bash
    cargo test --workspace --all-targets
    ```
-3. Abra um Pull Request detalhando a motivação da mudança, testes executados e referências às Issues resolvidas.
+3. Se mexeu numa fonte ou na documentação, rode também:
+   ```bash
+   python3 scripts/check_sources.py   # baixa uma amostra de cada base
+   python3 scripts/check_docs.py      # roda os exemplos em Python da documentação
+   ```
+4. Regra de cálculo nova ou alterada precisa de fonte oficial em [Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md) e de registro no [CHANGELOG](CHANGELOG.md).
+5. Abra um Pull Request detalhando a motivação da mudança, testes executados e referências às Issues resolvidas.

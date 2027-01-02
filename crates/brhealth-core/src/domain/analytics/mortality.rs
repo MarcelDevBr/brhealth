@@ -40,7 +40,10 @@ use crate::domain::ports::outbound::PortError;
 /// Idade limite padrão de referência do Ministério da Saúde do Brasil (70 anos).
 pub const DEFAULT_CUTOFF_AGE_BR: u16 = 70;
 
-/// Idade limite de referência recomendada pela OMS (75 anos).
+/// Limite alternativo de 75 anos, o usado pela OCDE (*Health at a Glance*).
+///
+/// O nome da constante é histórico: nas estimativas globais, a OMS usa a expectativa de vida
+/// padrão em cada idade, e não um limite fixo.
 pub const DEFAULT_CUTOFF_AGE_WHO: u16 = 75;
 
 /// Pesos da População Padrão Mundial da OMS (2000–2025) por grupos etários quinquenais.

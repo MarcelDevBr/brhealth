@@ -1,5 +1,7 @@
 # Catálogo de Agentes Independentes — BRHealth
 
+> ⚠️ **Registro histórico (2026).** Planejamento da versão 0.1.0, não atualizado. Parte do que aparece como pendente já foi feita ou descartada. Para contribuir, siga o [Guia de Contribuição](https://github.com/MarcelDevBr/brhealth/blob/main/CONTRIBUTING.md).
+
 > **Objetivo:** Definir **9 agentes especialistas independentes** que você pode lançar em paralelo (em workspaces/branches isoladas) e acompanhar no **Antigravity** para evoluir as 6 Frentes do BRHealth — abraçando 100% do que todos os concorrentes fazem de melhor, mantendo a arquitetura interna sempre limpa e operando com autonomia total após o seu OK.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  

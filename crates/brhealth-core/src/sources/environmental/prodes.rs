@@ -15,7 +15,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMetadata,
+    SourceMetadata, current_year,
 };
 use crate::domain::spatial::h3::coord_to_h3_index;
 use crate::sources::datasus::helpers::parse_iso_date;
@@ -120,7 +120,7 @@ impl HealthDataSourceSPI for ProdesDataSource {
             category: SourceCategory::EnvironmentalPlanetary,
             temporal_resolution: "Anual",
             spatial_resolution: "Polígonos / Células H3 (Amazônia Legal)",
-            supported_years: 2008..=2026,
+            supported_years: 2008..=current_year(),
             requires_authentication: false,
         }
     }

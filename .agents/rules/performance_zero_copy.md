@@ -5,7 +5,7 @@
    - O processamento de lotes deve adotar chunking colunar (`RecordBatch`) para evitar estouro de memória em datasets de dezenas de gigabytes (ex: SIH, microdados censitários).
 
 2. **Travessia Cross-Language**:
-   - A transferência de dados do núcleo Rust para Python (`brhealth-python`), C++20 (`brhealth-ffi`) e JVM (`brhealth-jni`) deve ser efetuada via **Arrow C Data Interface** (`FFI_ArrowArray` e `FFI_ArrowSchema`).
+   - A transferência de dados do núcleo Rust para Python (`brhealth-python`), C++20 e JVM (`brhealth-ffi`) deve ser efetuada via **Arrow C Data Interface** (`FFI_ArrowArray` e `FFI_ArrowSchema`).
    - Para integração direta com tensores em frameworks de aprendizado de máquina (PyTorch, JAX), utilizar exportação **DLPack**.
    - É estritamente proibida a conversão intermediária para representações textuais ou não contíguas (JSON, CSV, listas Python).
 

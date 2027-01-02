@@ -1,5 +1,7 @@
 # Diário de Bordo Científico — BRHealth (Mestrado & Doutorado)
 
+> ⚠️ **Registro histórico (2026).** Descreve o processo de construção da versão 0.1.0 e não é atualizado. Números e funções citados podem não valer mais; veja [Decisões Metodológicas](../DECISOES_METODOLOGICAS.md) e o [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 > **Objetivo:** Registrar, de forma sistemática e auditável desde a Sprint 1, os dados empíricos do produto (benchmarks, métricas de qualidade, arquiteturas) e do processo de engenharia multi-agente *Human-in-the-Loop* (PO/Arquiteto + Agentes Especialistas + Gates Formais) para fundamentar dissertação, tese e artigos científicos.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*

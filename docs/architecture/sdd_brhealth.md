@@ -6,7 +6,7 @@
 **Data:** 2026-09-09  
 **Autor Principal e Arquiteto:** Marcel (`MarcelDevBr`)  
 **Licença:** GNU Affero General Public License v3 (AGPL-3.0-or-later) / Commercial Dual-Licensing  
-**Status:** Aprovado para Implementação  
+**Status:** Implementado; descreve o código atual  
 
 ---
 
@@ -19,13 +19,11 @@
    - [2.3 Nível 3: Diagrama de Componentes (Hexagonal DOD)](#23-nível-3-diagrama-de-componentes-hexagonal-dod)
 3. [Design de Domínio e Contratos SPI](#3-design-de-domínio-e-contratos-spi)
    - [3.1 Trait HealthDataSourceSPI](#31-trait-healthdatasourcespi)
-   - [3.2 Gerenciamento de Country Packs](#32-gerenciamento-de-country-packs)
-   - [3.3 Schemas Canônicos Apache Arrow](#33-schemas-canônicos-apache-arrow)
+   - [3.2 Schemas Canônicos Apache Arrow](#32-schemas-canônicos-apache-arrow)
 4. [Módulos de Desempenho Crítico e Algoritmos](#4-módulos-de-desempenho-crítico-e-algoritmos)
    - [4.1 Descompressor Blast Nativo em Rust (PKWARE DCL)](#41-descompressor-blast-nativo-em-rust-pkware-dcl)
    - [4.2 Harmonizador Territorial do IBGE (Algoritmo Módulo 10 Luhn)](#42-harmonizador-territorial-do-ibge-algoritmo-módulo-10-luhn)
    - [4.3 Indexação Espacial Discreta H3/S2](#43-indexação-espacial-discreta-h3s2)
-   - [4.4 Interoperabilidade Zero-Copy e DLPack](#44-interoperabilidade-zero-copy-e-dlpack)
 5. [Governança Científica e Princípios FAIR](#5-governança-científica-e-princípios-fair)
    - [5.1 Modelo de Linhagem W3C PROV-O](#51-modelo-de-linhagem-w3c-prov-o)
    - [5.2 Time-Travel e Snapshots Determinísticos](#52-time-travel-e-snapshots-determinísticos)
@@ -39,9 +37,9 @@
 O **BRHealth** é um motor analítico colunar de alta performance desenvolvido em Rust para ingestão, decodificação, harmonização e consulta de dados massivos de saúde pública, determinantes sociais e saúde planetária.
 
 ### 1.1 Objetivos de Engenharia
-- **Throughput Máximo:** Processamento de coortes populacionais nacionais (centenas de milhões de registros) em segundos, através de memória contígua Apache Arrow, vetorização SIMD (AVX-512, ARM Neon) e paralelismo de dados Rayon.
+- **Desempenho:** memória contígua em Apache Arrow e decodificação em lotes. Os tempos medidos estão em [Benchmarks](../BENCHMARKS.md).
 - **Independência de Binários Legados:** Eliminação total de wrappers C externos para arquivos `.dbc` do DATASUS através de um descompressor PKWARE DCL puro em Rust.
-- **Zero-Copy Cross-Language:** Exportação direta para ecossistemas analíticos (Polars, PyTorch, DuckDB, C++20, Java 21+ Project Panama) via Arrow C Data Interface e DLPack.
+- **Zero-Copy Cross-Language:** Exportação direta para ecossistemas analíticos (Polars, PyArrow, C++20, Java 22+ Project Panama) via Arrow C Data Interface.
 - **Rigor FAIR e Reprodutibilidade:** Emissão automática de grafos de linhagem W3C PROV-O com hash criptográfico SHA-256 no voo.
 
 ---
@@ -66,8 +64,8 @@ C4Context
     System_Ext(who_ihme, "Bases Internacionais", "WHO GHO, IHME Global Burden of Disease, OPAS PLISA")
 
     Rel(researcher, brhealth, "Executa análises epidemiológicas via", "Python / Polars / R")
-    Rel(manager, brhealth, "Consulta indicadores e painéis via", "REST API / Dashboards")
-    Rel(ai_eng, brhealth, "Carrega batches contíguos de tensores via", "DLPack Zero-Copy")
+    Rel(manager, brhealth, "Calcula indicadores via", "BRHealth Studio / linha de comando")
+    Rel(ai_eng, brhealth, "Converte colunas numéricas em tensores via", "Polars / PyTorch")
 
     Rel(brhealth, datasus, "Consome microdados brutos via", "FTP / HTTP assíncrono")
     Rel(brhealth, ibge, "Extrai limites e demografia via", "HTTP / Shapefile / Parquet")
@@ -82,16 +80,16 @@ C4Container
     title Diagrama de Containers do Ecossistema BRHealth (C4 Level 2)
 
     Container(core, "brhealth-core (Rust)", "Rust 2024", "Domínio puro, schemas canônicos Arrow, decodificadores nativos e SPI")
-    Container(py_lib, "brhealth-python", "PyO3 / Maturin", "Bindings idiomáticos Python com suporte nativo a Polars e PyTorch")
+    Container(py_lib, "brhealth-python", "PyO3 / Maturin", "Bindings idiomáticos Python com suporte nativo a Polars e PyArrow")
     Container(ffi_lib, "brhealth-ffi", "C-ABI / C++20", "Exportação plana C-ABI e headers para C++ moderno")
-    Container(jvm_lib, "brhealth-jni", "Java 21+ Panama FFM", "Bindings nativos para Kotlin e ecossistema JVM sem JNI lento")
+    Container(jvm_lib, "BRHealthEngine.java", "Java 22+ FFM", "Classe Java que chama a biblioteca brhealth-ffi")
 
-    ContainerDb(cache_hive, "Local Storage Cache", "Apache Parquet / Hive", "Armazenamento particionado em disco com leitura via Mmap")
+    ContainerDb(cache_hive, "Local Storage Cache", "Apache Parquet / Hive", "Armazenamento particionado em disco")
     ContainerDb(disk_sync, "Sync & Provenance Store", "JSON Atômico (DiskSyncState)", "Controle de versões de snapshots, hashes SHA-256 e grafo PROV-O")
 
     Rel(py_lib, core, "Invoca funções internas e recebe ponteiros Arrow via", "In-Process FFI Zero-Copy")
     Rel(ffi_lib, core, "Expõe C-ABI a partir de", "Static / Shared Lib")
-    Rel(jvm_lib, core, "Mapeia memória com Project Panama via", "Foreign Function & Memory API")
+    Rel(jvm_lib, ffi_lib, "Chama funções nativas via", "Foreign Function & Memory API")
 
     Rel(core, cache_hive, "Lê e grava snapshots particionados via", "Arrow Parquet Writer / Reader")
     Rel(core, disk_sync, "Persiste metadados de auditoria e time-travel via", "JSON atômico com locking")
@@ -118,7 +116,7 @@ flowchart TD
     subgraph DomainKernel["Domain Kernel (Rust Puro)"]
         canonicalSchemas["Canonical Arrow Schemas"]
         spiRegistry["Source Registry & Pack Manager"]
-        ibgeHarmonizer["IBGE Luhn Mod10 SIMD Harmonizer"]
+        ibgeHarmonizer["IBGE Luhn Mod10 Harmonizer"]
         cidMapper["CID-10 / CID-11 / SNOMED Cross-Mapper"]
         h3Indexer["Uber H3 / S2 Grid Indexer"]
         provEmitter["W3C PROV-O Manifest Generator"]
@@ -128,8 +126,7 @@ flowchart TD
         spiContract["HealthDataSourceSPI Trait"]
         transportContract["TransportPort"]
         decompressContract["DecompressorPort"]
-        decoderContract["TabularDecoderPort"]
-        cacheContract["Cache Hive-Parquet (camada application)"]
+        syncContract["SyncStatePort"]
     end
 
     subgraph DrivenAdapters["Driven Adapters (Infraestrutura)"]
@@ -137,7 +134,7 @@ flowchart TD
         dbfDecoder["Fast DBF to Arrow RecordBatch"]
         tokioFtp["Resilient Tokio FTP Client"]
         tokioHttp["Tokio HTTP Streaming Client"]
-        hiveCache["Hive-Parquet Memory-Mapped Cache"]
+        hiveCache["Hive-Parquet Cache (usado pela camada application)"]
         packBR["Country Pack Brasil (SIM, SIH, SINAN, IBGE)"]
         packGlobal["Country Pack Global (WHO, ERA5, WorldPop)"]
     end
@@ -158,17 +155,20 @@ Toda fonte de dados implementa o contrato desacoplado `HealthDataSourceSPI`:
 
 ```rust
 #[async_trait]
-pub trait HealthDataSourceSPI: Send + Sync {
+pub trait HealthDataSourceSPI: Send + Sync + 'static {
     fn metadata(&self) -> SourceMetadata;
     fn target_schema(&self) -> Arc<Schema>;
-    fn resolve_locator(&self, params: &DataQueryParams) -> Result<SourceLocator, PortError>;
+    fn resolve_locator(&self, params: &DataQueryParams) -> Result<String, PortError>;
     async fn fetch_and_decode(
         &self,
-        locator: &SourceLocator,
+        params: &DataQueryParams,
         context: &SourceExecutionContext,
     ) -> Result<Vec<RecordBatch>, PortError>;
+    fn maturity(&self) -> SourceMaturity;
 }
 ```
+
+Um exemplo completo e compilado está no [guia de extensão](../EXTENDING_BRHEALTH.md).
 
 ### 3.2 Schemas Canônicos Apache Arrow
 
@@ -251,15 +251,23 @@ Substituição de intersecções geométricas pesadas (polígonos GIS) por chave
 
 ### 5.1 Modelo de Linhagem W3C PROV-O
 
-Todo lote processado grava um arquivo colateral `<dataset>.prov.json` estruturado no padrão W3C PROV:
-- **`wasGeneratedBy`**: Identificador da execução analítica com UUIDv4 e carimbo UTC.
-- **`used`**: URIs exatas das fontes primárias do DATASUS/IBGE acompanhadas dos respectivos hashes SHA-256 brutos.
-- **`wasAssociatedWith`**: Versão do `brhealth-core`, commit hash do repositório Git e extensões SIMD ativas na compilação.
+Cada consulta gera um manifesto no padrão W3C PROV-O, disponível em Python e em R. A linha de comando mostra o resumo na tela, e o Parquet exportado leva a origem de cada arquivo nos metadados (`brhealth.source_files`):
+
+- **`prov:Activity`**: a execução, com UUIDv4 e data em UTC.
+- **`prov:used`**: cada arquivo baixado, com endereço, data e SHA-256. O hash fica vazio quando só o começo do arquivo foi lido.
+- **`prov:wasAssociatedWith`**: a versão do `brhealth-core` e a do compilador Rust.
+
+O manifesto não é assinado.
 
 ### 5.2 Time-Travel e Snapshots Determinísticos
 
-Para garantir reprodutibilidade perante retificações tardias do DATASUS, cada partição no cache local Hive-Parquet é identificada pelo timestamp de ingestão:
-`sih_sp_2024_snap20240401.parquet` vs `sih_sp_2024_snap20240815.parquet`. O usuário pode congelar explicitamente o snapshot de análise via parâmetro `as_of_snapshot`.
+O DATASUS corrige arquivos já publicados. Por isso, cada gravação no cache vira um snapshot próprio, que não é sobrescrito:
+
+```text
+{cache}/{fonte}/uf=SP/year=2024/month=01/filters=default/snapshot={uuid}/data.parquet
+```
+
+Com `as_of_snapshot`, a consulta usa o snapshot mais recente até a data informada. Só é possível voltar a datas em que o dado foi baixado neste computador.
 
 ---
 
@@ -284,20 +292,25 @@ brhealth/
 ├── docs/architecture/                 # Especificações arquiteturais e SDD
 ├── bindings/
 │   ├── cpp/include/brhealth.hpp       # Header C++20 RAII
-│   └── jvm/BRHealthEngine.java        # Interface Java 21 Panama FFM
+│   └── jvm/BRHealthEngine.java        # Interface Java 22+ (FFM)
 ├── crates/
 │   ├── brhealth-core/                 # Domínio Puro, Inbound/Outbound Ports, SPI e 27 Fontes Oficiais
 │   │   ├── Cargo.toml
 │   │   └── src/
+│   │       ├── application.rs         # BRHealthApplicationService: cache, download e manifesto
 │   │       ├── domain/
-│   │       │   ├── application.rs     # BRHealthApplicationService
-│   │       │   ├── declarative.rs     # Dynamic Declarative YAML/JSON Data Source Loader
+│   │       │   ├── catalog.rs         # Dicionários e rótulos dos códigos do SUS
+│   │       │   ├── declarative.rs     # Fontes definidas por manifesto YAML
 │   │       │   ├── provenance.rs      # FAIR W3C PROV-O & SHA-256 Hashing
 │   │       │   ├── registry.rs        # Source Registry & Pack Manager
 │   │       │   ├── analytics/
 │   │       │   │   ├── csap.rs        # CSAP Portaria 221/2008 & Primary Care ROI
+│   │       │   │   ├── epidemiology.rs # Semana epidemiológica, RMP e excesso de mortalidade
+│   │       │   │   ├── guardrails.rs  # IC 95% e alertas de qualidade
+│   │       │   │   ├── linkage.rs     # Relacionamento de registros e pseudonimização
 │   │       │   │   └── mortality.rs   # APVP / YLL & Age-Standardized Rates
 │   │       │   ├── spatial/
+│   │       │   │   ├── autocorrelation.rs # I de Moran, com teste de significância
 │   │       │   │   ├── h3.rs          # Uber H3 Hexagonal Discrete Indexing
 │   │       │   │   ├── s2.rs          # Google S2 Geometry Discrete Indexing
 │   │       │   │   └── join.rs        # Columnar Vectorized Spatial Joins
@@ -305,12 +318,16 @@ brhealth/
 │   │       │   │   ├── ibge.rs        # Luhn Modulo 10 DV & Transições 1970-2026
 │   │       │   │   ├── ontology.rs    # CID-9 <-> CID-10 <-> CID-11, SNOMED & Consistência
 │   │       │   │   ├── sigtap.rs      # SUS SIGTAP 10 Dígitos & Eventos Sentinela
+│   │       │   │   ├── fhir.rs        # HL7 FHIR R4
+│   │       │   │   ├── validators.rs  # CNS, CNES, CBO, CRM, COREN e TUSS
 │   │       │   │   └── pharmacy.rs    # OMS ATC & RxNorm Active Ingredient Mapping
 │   │       │   └── ports/
 │   │       │       ├── inbound.rs     # Driving Ports (Query, Spatial, Prov, CSAP, etc.)
 │   │       │       └── outbound.rs    # Outbound SPI Traits
 │   │       ├── decoders/
-│   │       │   ├── blast/             # Descompressor Nativo PKWARE DCL (.dbc)
+│   │       │   ├── blast/             # Descompressor Nativo PKWARE DCL
+│   │       │   ├── dbc.rs             # Arquivo .dbc: cabeçalho, conteúdo e CRC-32
+│   │       │   ├── csv.rs, json.rs    # Leitores tabulares
 │   │       │   ├── dbf/               # Fast DBF para Arrow RecordBatch
 │   │       │   ├── geoarrow.rs        # Apache GeoArrow Points
 │   │       │   └── netcdf.rs          # Matrizes Climáticas em Grade
@@ -321,8 +338,9 @@ brhealth/
 │   │       └── sources/               # 27 Fontes Oficiais (21 Brasil + 6 Global)
 │   ├── brhealth-cli/                  # CLI Nativo de Alta Performance (Subcomandos analíticos)
 │   ├── brhealth-ffi/                  # C-ABI plana e Arrow C Data Interface
-│   ├── brhealth-python/               # Bindings PyO3 com DLPack e Acessores Semânticos
-│   └── brhealth-jni/                  # Bindings Java 21+ Project Panama FFM
+│   ├── brhealth-python/               # Bindings PyO3 e Acessores Semânticos
+│   ├── brhealth-mcp/                  # Servidor MCP
+│   └── brhealth-r/                    # Pacote R
 └── .agents/
     ├── rules/
     └── skills/
@@ -334,6 +352,5 @@ brhealth/
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
-strip = "symbols"
+strip = true
 ```

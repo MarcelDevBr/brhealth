@@ -96,6 +96,40 @@ int32_t brhealth_export_arrow_batch(
     struct ArrowSchema* out_schema
 );
 
+/** Cria um cliente. Devolve NULL em caso de falha. Libere com brhealth_client_destroy. */
+void* brhealth_client_create(void);
+void brhealth_client_destroy(void* handle);
+
+/** Óbitos do SIM de uma UF em um ano. Devolve 0 em caso de sucesso. */
+int32_t brhealth_fetch_mortality(
+    void* handle,
+    const char* uf,
+    uint32_t year,
+    struct ArrowArray* out_array,
+    struct ArrowSchema* out_schema
+);
+
+/** Qualquer fonte registrada, sem informar o mês. */
+int32_t brhealth_fetch_source(
+    void* handle,
+    const char* source_id,
+    const char* uf,
+    uint32_t year,
+    struct ArrowArray* out_array,
+    struct ArrowSchema* out_schema
+);
+
+/** Qualquer fonte em um mês (1 a 12), exigido por SIA e CNES. Com month = 0, não filtra. */
+int32_t brhealth_fetch_source_month(
+    void* handle,
+    const char* source_id,
+    const char* uf,
+    uint32_t year,
+    uint8_t month,
+    struct ArrowArray* out_array,
+    struct ArrowSchema* out_schema
+);
+
 #ifdef __cplusplus
 }
 #endif

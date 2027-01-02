@@ -1,5 +1,7 @@
 # Análise Técnica — Projeto BRHealth
 
+> ⚠️ **Registro histórico (2026).** Avaliação da versão 0.1.0; boa parte dos problemas já foi corrigida. O estado atual está em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+
 **Repositório analisado:** `MarcelDevBr/brhealth` (branch `main`)
 **Versão avaliada:** `0.1.0` (código-fonte + pacote publicado no PyPI)
 **Metodologia:** clone completo do repositório, leitura do código-fonte Rust (98 arquivos, ~19.000 linhas), inspeção do `Cargo.toml`, workflows de CI/CD, e **teste ao vivo** do pacote Python via `pip install brhealth` em ambiente isolado, reproduzindo o fluxo que um usuário teria no Google Colab.

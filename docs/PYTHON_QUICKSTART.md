@@ -30,17 +30,16 @@ Seja bem-vindo ao **Guia Prático do BRHealth para Python**. Este documento foi 
 No terminal ou no seu **Google Colab / Jupyter Notebook** (com `!`):
 
 ```bash
-# 1. Instalação oficial via PyPI:
-pip install brhealth
-
-# 2. Ou instalação direta da versão mais recente do GitHub:
-pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
 
 # Bibliotecas analíticas recomendadas (opcionais para Zero-Copy):
 pip install polars pyarrow pandas
 ```
 
-Para verificar se está tudo certo:
+> [!WARNING]
+> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
+
+A instalação exige [Rust](https://rustup.rs). Para verificar se está tudo certo:
 
 ```python
 import brhealth
@@ -225,6 +224,8 @@ engine.cache.clear_older_than(days=60)
 
 Tabela de consulta ultra rápida com as principais funções do módulo `brhealth`:
 
+| Função | Parâmetros | Devolve | Descrição |
+| :--- | :--- | :--- | :--- |
 | `fetch(source, jurisdiction, year)` | `str, str?, int?, int?` | `RecordBatchWrapper` | Ingestão automática com política Cache-First (Hive-Parquet / DATASUS). |
 | `check_environment()` | `nenhum` | `dict[str, bool]` | Verifica disponibilidade de pyarrow, polars, pandas e torch. |
 | `calculate_ibge_dv(code)` | `str \| int` (6 dígitos) | `int` | Calcula o 7º dígito verificador oficial (Luhn Módulo 10). |

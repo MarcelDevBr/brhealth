@@ -24,7 +24,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use crate::domain::transforms::ibge::{harmonize_ibge_code, uf_to_ibge_code};
 use crate::sources::datasus::helpers::{get_str_value, get_u32_value};
@@ -285,7 +285,7 @@ impl HealthDataSourceSPI for SisabDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Municipal (IBGE 7 dígitos)",
-            supported_years: 2008..=2026,
+            supported_years: 2008..=current_year(),
             requires_authentication: false,
         }
     }

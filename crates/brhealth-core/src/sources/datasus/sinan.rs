@@ -20,7 +20,7 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 use crate::domain::transforms::ibge::resolve_uf;
 
@@ -116,7 +116,7 @@ impl HealthDataSourceSPI for SinanDataSource {
             category: SourceCategory::ClinicalMorbidity,
             temporal_resolution: "Diária / Semanal / Mensal",
             spatial_resolution: "Município / UF (IBGE)",
-            supported_years: 2000..=2026,
+            supported_years: 2000..=current_year(),
             requires_authentication: false,
         }
     }

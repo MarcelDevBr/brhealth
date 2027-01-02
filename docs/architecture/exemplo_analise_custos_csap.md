@@ -1,198 +1,75 @@
-# Caso de Uso: Análise de Custos Hospitalares e Economia com Atenção Primária (CSAP - Diabetes Mellitus)
+# Caso de uso: internações evitáveis e seu custo em Campinas/SP (2024)
 
-> **Exemplo Prático de Aplicação do BRHealth na Gestão Pública Municipal e Estadual**  
-> *Foco: Condições Sensíveis à Atenção Primária (CSAP), Portaria MS/SAS nº 221/2008, Otimização de Recursos e Redução de Complicações Graves.*
+Este exemplo responde a uma pergunta de gestão municipal: **quantas internações de moradores poderiam ser evitadas pela atenção primária, e quanto o SUS pagou por elas?** Todos os números vêm do SIH e são refeitos com um comando:
 
----
-
-## 1. Contexto e Problema de Gestão
-
-Na gestão do Sistema Único de Saúde (SUS), prefeitos, secretários de saúde e gestores hospitalares enfrentam o desafio constante de alocação de orçamento entre a **Atenção Primária à Saúde (APS / UBS / Saúde da Família)** e a **Média e Alta Complexidade (MAC / Hospitais / UPAs)**.
-
-Um dos pilares da Economia da Saúde e da Bioestatística aplicada é a análise das **Condições Sensíveis à Atenção Primária (CSAP)** (*Ambulatory Care Sensitive Conditions*).
-
-> [!IMPORTANT]
-> **Premissa Clínica e Epidemiológica (Portaria MS/SAS nº 221/2008):**  
-> Se a Atenção Básica for resolutiva, realizar busca ativa, fornecer medicamentos contínuos e acompanhar os pacientes precocemente, **as internações hospitalares e suas sequelas graves (como cetoacidose, amputações de membros e falência renal) são majoritariamente evitáveis.**
-
-O **BRHealth** permite transformar essa teoria em um painel quantitativo de inteligência em tempo real, calculando com precisão o **Custo Hospitalar Evitável** e o **Retorno sobre o Investimento (ROI)** da Atenção Primária.
-
----
-
-## 2. Matriz de Fontes e Dados Utilizados
-
-| Sistema | Órgão Mantenedor | Informação Extraída | Variáveis-Chave Analisadas |
-| :--- | :--- | :--- | :--- |
-| **SIHSUS (RD/AIH)** | DATASUS / MS | Todas as internações ocorridas ou pagas pelo município/estado. | `DIAG_PRINC` (CIDs `E10` a `E14`), `VAL_TOT` (valor pago na AIH), `DIAS_PERM` (dias de internação), `MORTE` (óbito), `PROC_REA` (código SIGTAP de amputação). |
-| **SIASUS (APAC/BPA)** | DATASUS / MS | Tratamentos ambulatoriais crônicos e de alto custo. | Sessões de hemodiálise por nefropatia diabética crônica, curativos especiais em pé diabético. |
-| **SISAB / e-SUS APS** | Ministério da Saúde | Indicadores de desempenho da atenção básica no território. | Consultas a diabéticos na UBS, solicitação de Hemoglobina Glicada, visitas de Agentes Comunitários de Saúde (ACS). |
-| **SIOPS** | Ministério da Saúde | Execução orçamentária e gasto público consolidado. | Percentual aplicado da receita própria (mínimo de 15% municipal / 12% estadual), gasto alocado em APS vs. MAC. |
-| **SIM** | DATASUS / MS | Mortalidade prematura e desfechos fatais evitáveis. | Óbitos por complicações agudas ou crônicas de diabetes e cálculo dos **Anos Potenciais de Vida Perdidos (APVP)**. |
-
----
-
-## 3. Metodologia de Modelagem de Custos
-
-Para alimentar o painel de tomada de decisão, o BRHealth estrutura os custos em três camadas financeiras:
-
-```mermaid
-flowchart TD
-    subgraph CamadaA["1. Custos Hospitalares Diretos (Imediato)"]
-        aih["Internações Clínicas por Descompensação (AIH)"]
-        amp["Cirurgias de Amputação de Membro (SIGTAP)"]
-        uti["Diárias de UTI e Tratamento Pós-Cirúrgico"]
-    end
-
-    subgraph CamadaB["2. Custos Ambulatoriais Contínuos (Médio Prazo)"]
-        hemo["Hemodiálise Crônica por Nefropatia (APAC)"]
-        curativos["Curativos Complexos e Ambulatório de Feridas"]
-        medic["Polifarmácia para Complicações Secundárias"]
-    end
-
-    subgraph CamadaC["3. Custos Sociais e Previdenciários (Longo Prazo)"]
-        renda["Perda de Capacidade Produtiva e Renda Familiar"]
-        inss["Afastamento do Trabalho e Invalidez Precoce (INSS)"]
-        cuidador["Dependência de Cuidadores Informais da Família"]
-    end
-
-    CamadaA --> Painel["Painel de Economia Potencial da APS"]
-    CamadaB --> Painel
-    CamadaC --> Painel
+```bash
+python examples/csap_campinas_sih.py
 ```
 
-### 3.1 Custo Hospitalar Direto Evitável (Camada A)
+Na primeira vez, o script baixa as AIH de São Paulo de 2024 (cerca de 2,9 milhões de registros). Consulta de 2027-01-01.
 
-Calcula-se a soma direta dos valores pagos nas Autorizações de Internação Hospitalar (AIH) para as causas classificadas como CSAP:
+## 1. O que foi medido
 
-$$\text{Custo Hospitalar Evitável} = \sum_{i \in \text{CSAP}} \text{VAL\_TOT}_i$$
+- **Condições Sensíveis à Atenção Primária (CSAP):** diagnósticos dos 19 grupos da [Portaria SAS/MS 221/2008](http://bvsms.saude.gov.br/bvs/saudelegis/sas/2008/prt0221_17_04_2008.html). A construção da lista está em [Alfradique et al., 2009](https://doi.org/10.1590/s0102-311x2009000600016).
+- **Fonte:** arquivos reduzidos da AIH (`RDSP2401` a `RDSP2412`), pelo município de **residência** do paciente.
+- **Valor:** soma de `VAL_TOT`, o que o SUS pagou pela AIH. Não é o custo real do hospital.
 
-### 3.2 Custo por Paciente na Atenção Primária vs. Custo da Complicação
+$$\text{Custo evitável} = \sum_{i \in \text{CSAP}} \text{VAL\_TOT}_i \qquad \text{Taxa} = \frac{N_{\text{CSAP}}}{\text{População}} \times 10.000$$
 
-- **Custo Anual do Acompanhamento Resolutivo na UBS**: Aprox. **R$ 600 a R$ 900 / ano por paciente** (metformina, insulina básica, fitas reagentes de glicemia, glicosímetro, consultas trimestrais, avaliação odontológica e rastreio de fundo de olho).
-- **Custo Hospitalar de uma Amputação e Internação**: Varia de **R$ 4.000 a R$ 15.000** por internação na tabela do SUS (sem contar os custos posteriores de órteses, próteses e cadeira de rodas).
-- **Custo Anual de Manutenção em Hemodiálise**: Entre **R$ 35.000 e R$ 50.000 / ano por paciente**.
+## 2. Resultados
 
----
+| Moradores de Campinas, 2024 | Todas as AIH | CSAP | Diabetes (grupo 13) |
+|---|---:|---:|---:|
+| AIH | 60.340 | 9.264 | 403 |
+| Valor pago | R$ 128.753.523,61 | R$ 18.266.536,63 | R$ 596.884,47 |
+| Dias de permanência | 344.924 | 66.330 | 2.754 |
+| Óbitos | 3.432 | 558 | 19 |
+| Amputações de membro inferior | 329 | 61 | 56 |
 
-## 4. Implementação Prática com o BRHealth (Python)
+As CSAP foram **15,4%** das AIH, ou **78,1 por 10 mil habitantes** (população de 1.185.977, [IBGE, estimativa de 2024](https://sidra.ibge.gov.br/tabela/6579)).
 
-Abaixo está o script completo que ingere os microdados do DATASUS via **BRHealth**, processa as internações em memória contígua via **Apache Arrow / Polars** e gera o relatório para o painel:
+| Grupos com mais AIH | AIH | Valor pago |
+|---|---:|---:|
+| Doenças cerebrovasculares | 1.429 | R$ 3,68 milhões |
+| Doenças pulmonares | 1.415 | R$ 2,60 milhões |
+| Infecção do trato urinário | 1.192 | R$ 1,01 milhão |
+| Insuficiência cardíaca | 1.093 | R$ 3,70 milhões |
+| Infecção da pele e tecido subcutâneo | 646 | R$ 0,58 milhão |
 
-```python
-import polars as pl
-import brhealth as bh
+### Conferência com o TabNet
 
-# 1. Inicializa o motor analítico BRHealth
-engine = bh.Engine()
+O script lê só os hospitais de São Paulo. Somando os demais estados, onde também há moradores de Campinas internados, o total de diabetes é **igual** ao do [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsp.def):
 
-# 2. Município de estudo: Campinas/SP (Código IBGE oficial: 3509502)
-# O motor resolve automaticamente o DV do IBGE e descompacta os arquivos .dbc com paralelismo Rayon
-CODIGO_MUNICIPIO = "3509502"
-ANOS_ANALISE = [2022, 2023, 2024]
+| Diabetes, 2024 | BRHealth, só SP | BRHealth, todas as UFs | TabNet |
+|---|---:|---:|---:|
+| AIH | 403 | 405 | 405 |
+| Valor pago | R$ 596.884,47 | R$ 600.633,04 | R$ 600.633,04 |
+| Dias de permanência | 2.754 | 2.773 | 2.773 |
+| Óbitos | 19 | 19 | 19 |
 
-print("[INFO] Carregando microdados de Morbidade Hospitalar (SIHSUS)...")
-df_sih = engine.hospital_morbidity.fetch(
-    jurisdiction=CODIGO_MUNICIPIO,
-    years=ANOS_ANALISE,
-    harmonize_ibge=True
-)
+Somando todas as causas, o BRHealth tem 60.552 AIH e o TabNet, 60.550. As duas a mais são internações por insuficiência renal presentes no arquivo do DATASUS, mas não no TabNet ([detalhes](../DECISOES_METODOLOGICAS.md#92-diferencas-conhecidas)). O TabNet mostra também 60.450 **internações**, medida que exclui as AIH de longa permanência (`aih_type = "5"`).
 
-# 3. Lista de CIDs de Diabetes da Portaria MS/SAS nº 221/2008 (CSAP)
-CIDS_DIABETES_CSAP = ["E10", "E11", "E12", "E13", "E14"]
+## 3. Quanto a atenção primária poderia evitar
 
-# Códigos de Procedimentos SIGTAP associados a Amputação de Membros Inferiores
-PROCEDIMENTOS_AMPUTACAO = [
-    "0407040080",  # Amputação/Desarticulação de artelhos
-    "0407040098",  # Amputação/Desarticulação de pé e tarso
-    "0407040101",  # Amputação/Desarticulação de perna
-    "0407040110",  # Amputação/Desarticulação de coxa
-]
+O custo evitável é um **teto**: nem toda CSAP deixa de acontecer com boa atenção primária. O retorno depende de uma redução $\alpha$, que é uma hipótese de quem faz a conta:
 
-# 4. Filtragem e enriquecimento colunar de alta performance
-df_analise = (
-    df_sih
-    .filter(
-        pl.col("cid_principal").str.slice(0, 3).is_in(CIDS_DIABETES_CSAP)
-    )
-    .with_columns([
-        # Identifica se houve amputação
-        pl.col("procedimento_realizado").is_in(PROCEDIMENTOS_AMPUTACAO).alias("houve_amputacao"),
-        # Extrai o ano do atendimento
-        pl.col("data_internacao").dt.year().alias("ano_atendimento")
-    ])
-)
+$$\text{ROI} = \frac{\alpha \cdot \text{Custo evitável} - \text{Investimento}}{\text{Investimento}}$$
 
-# 5. Agregação financeira e de impacto assistencial para o Painel
-painel_custos = (
-    df_analise
-    .group_by("ano_atendimento")
-    .agg([
-        pl.len().alias("internacoes_evitaveis"),
-        pl.col("houve_amputacao").sum().alias("amputacoes_realizadas"),
-        pl.col("valor_total_aih").sum().alias("custo_hospitalar_total_reais"),
-        pl.col("dias_permanencia").sum().alias("dias_leito_ocupados"),
-        pl.col("obito").sum().alias("obitos_evitaveis")
-    ])
-    .sort("ano_atendimento")
-)
+| Redução suposta ($\alpha$) | Valor de AIH evitado por ano |
+|---:|---:|
+| 5% | R$ 913 mil |
+| 13% | R$ 2,37 milhões |
+| 25% | R$ 4,57 milhões |
 
-# Exibe o resultado consolidado
-print("\n=== RESUMO EXECUTIVO PARA O PAINEL DE GESTÃO ===")
-print(painel_custos)
+Esse valor é também o investimento anual que se pagaria **só** com AIH evitadas. Acima dele, o ROI desta conta é negativo, embora ela ignore os demais ganhos.
 
-# 6. Exporta manifesto FAIR com proveniência criptográfica (W3C PROV-O)
-df_analise.export_fair_manifest("manifesto_custos_csap_campinas.json")
-```
+Os 13% têm uma referência: municípios brasileiros com alta cobertura da Saúde da Família tiveram taxas de internação por doenças crônicas sensíveis 13% menores que os de baixa cobertura ([Macinko et al., 2010](https://doi.org/10.1377/hlthaff.2010.0251)). É uma associação entre municípios de 1999 a 2007, e não a previsão do efeito em Campinas. Os outros dois valores só mostram a sensibilidade do resultado.
 
----
+## 4. Limites
 
-## 5. Simulação de Indicadores para o Painel de Tomada de Decisão
-
-Com os dados processados pelo BRHealth, o painel interativo (construído em Streamlit, React ou PowerBI) apresenta a seguinte comparação estratégica:
-
-```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│                  PAINEL EXECUTIVO: IMPACTO DE CSAP - DIABETES                │
-│                         Município: Campinas / SP                             │
-├────────────────────────────────┬─────────────────────────────────────────────┤
-│ Internações Hospitalares CSAP: │ 1.840 internações / ano                     │
-│ Cirurgias de Amputação:        │ 142 amputações / ano                        │
-│ Dias de Leito Hospitalar:      │ 12.880 dias de leito ocupados               │
-│ Gasto Hospitalar Pago (SUS):   │ R$ 4.850.000,00 / ano                       │
-└────────────────────────────────┴─────────────────────────────────────────────┘
-```
-
-### Projeção Contrafactual ("E se a Atenção Primária fosse fortalecida?")
-
-```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│            PROJEÇÃO DE RETORNO SOBRE INVESTIMENTO (ROI DA APS)               │
-├──────────────────────────────────────────────────────────────────────────────┤
-│ Meta: Aumentar a cobertura da Estratégia Saúde da Família (ESF) de 60% p/ 85%│
-│       e garantir 3 consultas/ano + exames de Hemoglobina Glicada.            │
-│                                                                              │
-│ Redução estimada de internações CSAP (Literatura MS / Fiocruz): -40%         │
-│                                                                              │
-│ [ECONOMIA DIRETA ESTIMADA]:                                                  │
-│ • Economia hospitalar imediata: R$ 1.940.000,00 / ano                        │
-│ • Leitos liberados para cirurgias eletivas: 5.152 diárias / ano              │
-│ • Amputações evitadas: 56 cidadãos preservados de mutilação física / ano     │
-│                                                                              │
-│ [CUSTO DA INTERVENÇÃO NA UBS]:                                               │
-│ • Medicamentos contínuos + insumos de glicemia para os pacientes de risco:   │
-│   R$ 720.000,00 / ano                                                        │
-│                                                                              │
-│ [SALDO LÍQUIDO POSITIVO PARA O MUNICÍPIO]:                                   │
-│ + R$ 1.220.000,00 por ano de economia líquida e ganho em vidas salvas.       │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 6. Conclusão e Valor Estratégico
-
-Este caso de uso demonstra que o **BRHealth** não é apenas uma ferramenta acadêmica, mas um **instrumento decisório para prefeitos e secretários de saúde**:
-
-1. **Auditoria de Recursos**: Mostra com precisão onde o dinheiro público está sendo drenado por falhas no rastreamento primário.
-2. **Humanização e Qualidade de Vida**: Cada internação evitada representa uma família que não precisou vivenciar a dor de uma amputação ou um leito de hospital.
-3. **Decisão Baseada em Evidências**: Permite justificar perante a Câmara Municipal e o Tribunal de Contas (TCE) o aumento de investimentos na Atenção Básica, demonstrando retorno financeiro e assistencial mensurável.
+- Só há internações pagas pelo SUS. Planos de saúde e particulares ficam fora.
+- Uma pessoa internada duas vezes conta duas vezes. Internações longas podem gerar mais de uma AIH.
+- Só o procedimento principal é lido. Amputações dentro de cirurgias múltiplas não aparecem.
+- O código SIGTAP de amputação de dedo (`0408060042`) não separa mão de pé.
+- Hemodiálise ambulatorial, medicamentos, reabilitação e perda de renda não entram na conta.
+- A taxa é bruta. Para comparar municípios, padronize por idade.

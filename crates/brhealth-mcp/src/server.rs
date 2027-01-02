@@ -6,8 +6,8 @@
 //!
 //! Implementa o ciclo de vida JSON-RPC 2.0 do protocolo MCP (`2025-03-26`) sobre:
 //! - **stdio** (`run_stdio`) para uso local/offline (Claude Desktop, Antigravity, Ollama);
-//! - **Streamable HTTP** (`build_router` + `run_http`) via `axum` para uso remoto
-//!   (Google Gemini Web, ChatGPT Web), incluindo `GET /` (`BRHealth Studio` No-Code),
+//! - **Streamable HTTP** (`build_router` + `run_http`) via `axum`, sem autenticação nem
+//!   HTTPS próprios, incluindo `GET /` (`BRHealth Studio` No-Code),
 //!   `GET /api/v1/health` e `GET /receipt/{id}` (Recibo de Auditoria 1-Clique em HTML puro).
 
 use std::sync::Arc;

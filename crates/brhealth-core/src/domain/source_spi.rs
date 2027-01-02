@@ -5,7 +5,7 @@
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
@@ -68,6 +68,12 @@ pub struct DataQueryParams {
 pub struct SourceExecutionContext {
     pub transport: Arc<dyn TransportPort>,
     pub decompressor: Arc<dyn DecompressorPort>,
+}
+
+/// Ano corrente em UTC: o limite das fontes que ainda publicam dados.
+#[must_use]
+pub fn current_year() -> u16 {
+    u16::try_from(chrono::Utc::now().year()).unwrap_or(u16::MAX)
 }
 
 #[async_trait]

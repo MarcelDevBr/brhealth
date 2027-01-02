@@ -12,7 +12,7 @@ O **BRHealth** é um motor analítico colunar de alta performance para dados do 
 2. [Guia para Ciência de Dados em Python (Polars / PyArrow / PyTorch)](#2-guia-para-ciência-de-dados-em-python)
 3. [Guia para Bioestatística e Epidemiologia em R](#3-guia-para-bioestatística-e-epidemiologia-em-r)
 4. [Desenvolvimento em Rust (Biblioteca `brhealth-core`)](#4-desenvolvimento-em-rust-biblioteca-brhealth-core)
-5. [Interoperabilidade C++20 e Java 21+ Project Panama](#5-interoperabilidade-c20-e-java-21-project-panama)
+5. [Interoperabilidade C++20 e Java 22+ Project Panama](#5-interoperabilidade-c20-e-java-22-project-panama)
 6. [Fundamentação Científica e Formulações Matemáticas](#6-fundamentação-científica-e-formulações-matemáticas)
 
 ---
@@ -33,7 +33,10 @@ O binário `brhealth` oferece ferramentas analíticas completas acessíveis dire
 | `brhealth apvp <AGES...>` | Calcula Anos Potenciais de Vida Perdidos (APVP / YLL) e taxa por 100.000 hab. |
 | `brhealth s2` | Converte coordenadas geográficas em índice Google S2 CellId de 64 bits. |
 | `brhealth cid9 <CODE>` | Mapeia código histórico da CID-9 para o equivalente canônico na CID-10. |
-| `brhealth clean-cache` | Limpa os caches de dados e estados temporários do motor analítico. |
+| `brhealth status` | Baixa e lê uma amostra real de cada fonte e mostra quais respondem. |
+| `brhealth check-env` | Mostra as pastas usadas e o estado do motor. |
+| `brhealth mcp` | Inicia o servidor MCP, para agentes de IA. |
+| `brhealth clean-cache` | Apaga o cache gravado pelo BRHealth. |
 | `brhealth fetch` | Executa o pipeline colunar completo (ingestão, harmonização, H3, CSAP e Parquet). |
 
 ---
@@ -46,17 +49,10 @@ brhealth sources
 ```
 *Saída resumida:*
 ```text
-┌──────────────────────┬────────────────────────────────────────────┬──────────────────┬──────────────────────┐
-│ IDENTIFICADOR        │ NOME DA FONTE                              │ ÓRGÃO EMISSOR    │ RESOLUÇÃO TEMPORAL   │
-├──────────────────────┼────────────────────────────────────────────┼──────────────────┼──────────────────────┤
-│ --- PACOTE BRASIL (DATASUS / IBGE / MINISTÉRIO DA SAÚDE) ------------------------------------------------- │
-│ datasus_sim          │ Sistema de Informações sobre Mortalidade   │ DATASUS / MS     │ Anual (1979-2024)    │
-│ datasus_sinasc       │ Sistema de Nascidos Vivos                  │ DATASUS / MS     │ Anual (1994-2024)    │
-│ datasus_sih          │ Sistema de Informações Hospitalares (SIH)  │ DATASUS / MS     │ Mensal (1992-2024)   │
-│ datasus_sinan        │ Sistema de Notificação de Agravos (SINAN)  │ DATASUS / MS     │ Anual (2000-2024)    │
-│ datasus_siasus       │ Sistema de Ambulatorial do SUS (SIA-SUS)   │ DATASUS / MS     │ Mensal (1994-2024)   │
+│ datasus.sim          │ Sistema de Informações sobre Mortalidade (SIM/DATASUS) │ ...
+│ datasus.sinasc       │ Sistema de Informações sobre Nascidos Vivos (SINASC/DATASUS) │ ...
 ...
-Total de fontes registradas prontas para consulta: 26
+Total de fontes registradas prontas para consulta: 27
 ```
 
 #### B. Validação Territorial de Município do IBGE
@@ -113,18 +109,18 @@ brhealth apvp 35 42 18 55 62 --cutoff 70 --population 100000
 ```
 *Saída:*
 ```text
-=== Anos Potenciais de Vida Perdidos (APVP / YLL) ===
-Idades de óbito fornecidas: [35, 42, 18, 55, 62]
-Idade de corte prematuro:   70 anos
-Total de APVP calculado:    138 anos perdidos
-População de referência:    100000 habitantes
+=== Indicadores de Mortalidade Prematura (APVP / YLL) ===
+Total de óbitos analisados: 5
+Idade limite de corte:      70 anos
+Total de APVP acumulado:    138 anos de vida perdidos
+População sob o corte:      100000
 Taxa de APVP padronizada:   138.00 por 100.000 hab.
 ```
 
 #### F. Pipeline Colunar Completo com Exportação Parquet e Cache
 ```bash
 # Consulta ao SIH de Roraima (RR), competência 2023, enriquecendo CSAP e gravando na pasta do usuário
-brhealth fetch --source datasus_sih --uf RR --year 2023 --month 5 --enrich-csap --persist-cache --out-parquet ~/.brhealth/data/sih_rr_2023_05.parquet
+brhealth fetch --source datasus.sih --uf RR --year 2023 --month 5 --enrich-csap --persist-cache --out-parquet ~/.brhealth/data/sih_rr_2023_05.parquet
 ```
 
 > [!IMPORTANT]
@@ -135,27 +131,19 @@ brhealth fetch --source datasus_sih --uf RR --year 2023 --month 5 --enrich-csap 
 
 ## 2. Guia para Ciência de Dados em Python
 
-A biblioteca `brhealth` oferece integração nativa com **Polars**, **PyArrow**, **Pandas** e **PyTorch**, operando sob a arquitetura **Zero-Copy** através do protocolo **Arrow PyCapsule** e **DLPack**.
+A biblioteca `brhealth` troca dados **sem cópia** com **Polars** e **PyArrow**, pelo protocolo Arrow PyCapsule, e converte para **Pandas**.
 
 ### 2.1 Instalação (Terminal, Jupyter e Google Colab)
 
-O pacote oficial `brhealth` pode ser instalado diretamente via PyPI ou a partir do repositório Git:
-
 ```bash
-# Instalação via PyPI
-pip install brhealth
-
-# Ou instalação direta do repositório Git
-pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
+pip install "git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python"
+pip install polars pyarrow pandas   # opcionais
 ```
 
-> [!TIP]
-> **No Google Colab ou Jupyter Notebook**, execute:
-> ```python
-> !pip install brhealth
-> # ou diretamente do repositório Git:
-> !pip install git+https://github.com/MarcelDevBr/brhealth.git#subdirectory=crates/brhealth-python
-> ```
+> [!WARNING]
+> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
+
+No Colab ou no Jupyter, coloque `!` antes de cada comando. A instalação exige [Rust](https://rustup.rs).
 
 ---
 
@@ -183,14 +171,14 @@ nome_grupo = brhealth.csap_group_name(grupo_id) # 'Asma'
 # 4. Transição de Ontologias Médicas
 cid10 = brhealth.map_icd9_to_icd10("493")     # "J45" (Asma)
 cid11 = brhealth.map_icd10_to_icd11("I10")    # "BA00" (Hipertensão)
-snomed = brhealth.map_icd10_to_snomed("I10")  # "38341003" (Hipertensão Essencial)
+snomed = brhealth.map_icd10_to_snomed("I10")  # "59621000" (Hipertensão Essencial)
 
 # 5. Geoprocessamento Hexagonal H3 e Google S2
 h3_idx = brhealth.latlng_to_h3(-23.55052, -46.633308, resolution=7)
 lat, lon = brhealth.h3_to_latlng(h3_idx)
 
 # 6. Verificação de Procedimentos SIGTAP
-if brhealth.is_amputation_procedure("0407040011"):
+if brhealth.is_amputation_procedure("0408050012"):
     print("Alerta: Procedimento de amputação de membro detectado.")
 ```
 
@@ -205,20 +193,16 @@ O motor `Engine()` centraliza o acesso às 27 fontes de dados de saúde e determ
 
 ```python
 from brhealth import Engine
-import polars as pl
-import torch
-
 engine = Engine()
 print(f"Total de fontes ativas: {engine.source_count()}")
 
-# Ingestão do SIH (Morbidade Hospitalar) de SP para múltiplos anos
+# Internações (SIH) do Acre em janeiro de 2022
 sih_batch = engine.hospital_morbidity.fetch(
-    jurisdiction="SP",
-    year=2023,
+    jurisdiction="AC",
+    year=2022,
     month=1,
     harmonize_ibge=True,
     enrich_csap=True,
-    assign_h3=8 # Indexa coordenadas em resolução Uber H3 8 (~0.7 km²)
 )
 
 print(f"Linhas recuperadas: {sih_batch.num_rows}")
@@ -231,17 +215,13 @@ print(df.head())
 # 2. Conversão Zero-Copy para PyArrow Table / RecordBatch
 arrow_table = sih_batch.to_pyarrow()
 
-# 3. Conversão Zero-Copy para PyTorch via DLPack
-# Transfere buffers de memória contígua diretamente para tensores
-tensor = torch.from_dlpack(sih_batch)
-
-# 4. Avaliação de Métricas de CSAP e Custos Evitáveis
-metricas = engine.evaluate_csap(sih_batch, reference_population=12_000_000)
+# 3. Avaliação de Métricas de CSAP e Custos Evitáveis
+metricas = engine.evaluate_csap(sih_batch, reference_population=830_018)  # Acre, Censo 2022
 print("Internações CSAP:", metricas["csap_admissions"])
 print(f"Proporção CSAP: {metricas['csap_proportion']:.1%}")  # fração de 0 a 1
 print("Custo Hospitalar Evitável: R$", metricas["avoidable_cost"])
 
-# 5. Exportação de Auditoria Científica FAIR (W3C PROV-O JSON-LD)
+# 4. Exportação de Auditoria Científica FAIR (W3C PROV-O JSON-LD)
 sih_batch.export_fair_manifest("manifesto_extracao.jsonld")
 ```
 
@@ -251,111 +231,69 @@ sih_batch.export_fair_manifest("manifesto_extracao.jsonld")
 
 ```python
 # A. Estatísticas Vitais (SIM ou SINASC)
-sim_batch = engine.vital_statistics.fetch(source="SIM", jurisdiction="RJ", year=2022)
-sinasc_batch = engine.vital_statistics.fetch(source="SINASC", jurisdiction="MG", year=2022)
+sim_batch = engine.vital_statistics.fetch(source="SIM", jurisdiction="AC", year=2022)
+sinasc_batch = engine.vital_statistics.fetch(source="SINASC", jurisdiction="AC", year=2022)
 
 # B. Notificações Epidemiológicas (SINAN)
-dengue_batch = engine.notifications.fetch(disease="DENG", jurisdiction="BA", year=2023)
+dengue_batch = engine.notifications.fetch(disease="DENG", jurisdiction="AC", year=2022)
 
 # C. Reanálise Climática e Variáveis Ambientais (Copernicus ERA5)
-climate_batch = engine.global_climate.fetch_reanalysis(jurisdiction="BRA", year=2023, month=6)
+climate_batch = engine.global_climate.fetch_reanalysis(year=2023, month=6)
 ```
 
 ---
 
 ## 3. Guia para Bioestatística e Epidemiologia em R
 
-O **R** é a linguagem padrão ouro na comunidade acadêmica e de vigilância epidemiológica do SUS. O BRHealth permite que bioestatísticos acessem suas rotinas de alta performance diretamente em scripts R e relatórios RMarkdown/Quarto através de dois métodos principais: **Arrow Zero-Copy via Reticulate** e **Pipelines Colunares Parquet**.
+### 3.1 Pacote nativo
 
-### 3.1 Método 1: Chamada Direta e Arrow Zero-Copy (`reticulate` + `arrow`)
-
-Através do pacote `reticulate` e da interface Apache Arrow, o R consome as estruturas tabulares geradas pelo BRHealth em memória contígua sem duplicação de buffers:
+Exige R 4.2 ou mais novo e Rust. Testado no Linux; no Windows ainda não funciona.
 
 ```r
-library(reticulate)
-library(arrow)
-library(dplyr)
-library(ggplot2)
-
-# 1. Conectar ao ambiente virtual do BRHealth
-use_virtualenv("./.venv", required = TRUE)
-brhealth <- import("brhealth")
-
-# 2. Validações Territoriais e Ontológicas
-dv_sp <- brhealth$calculate_ibge_dv("355030") # 8
-municipio_canônico <- brhealth$harmonize_ibge_code("355030") # "3550308"
-cat("Município:", municipio_canônico, "com DV:", dv_sp, "\n")
-
-# 3. Classificação de Internações Sensíveis à Atenção Primária (CSAP)
-cids_teste <- c("J45.0", "I10", "E10.1", "S06.0")
-for (cid in cids_teste) {
-  eh_csap <- brhealth$is_csap(cid)
-  grupo <- brhealth$classify_cid10(cid)
-  cat(sprintf("CID: %s | CSAP: %s | Grupo: %s\n", cid, eh_csap, ifelse(is.null(grupo), "N/A", grupo)))
-}
-
-# 4. Ingestão Colunar de AIH/SIH do DATASUS com o Engine
-engine <- brhealth$Engine()
-sih_batch <- engine$hospital_morbidity$fetch(
-  jurisdiction = "SP",
-  year = 2023L,
-  month = 1L,
-  harmonize_ibge = TRUE,
-  enrich_csap = TRUE
-)
-
-# 5. Conversão Zero-Copy via Arrow C Data Interface
-# Obtém os ponteiros nativos de memória contígua alinhada a 64 bytes
-ptrs <- sih_batch$to_arrow_pointers()
-tabela_arrow_r <- arrow::ImportRecordBatch(ptrs[[1]], ptrs[[2]])
-
-# 6. Análise de Dados com Dplyr / Tidyverse
-df_sih <- as.data.frame(tabela_arrow_r)
-
-resumo_csap <- df_sih %>%
-  filter(is_csap == TRUE) %>%
-  group_by(grupo_csap) %>%
-  summarise(
-    total_internacoes = n(),
-    custo_total = sum(valor_total_pago, na.rm = TRUE),
-    media_permanencia = mean(dias_permanencia, na.rm = TRUE)
-  ) %>%
-  arrange(desc(total_internacoes))
-
-print(head(resumo_csap))
-
-# 7. Cálculo Epidemiológico de Mortalidade Prematura (APVP / YLL)
-idades_obito <- c(25L, 34L, 49L, 18L, 61L, 45L)
-apvp_total <- brhealth$compute_apvp(idades_obito, cutoff_age = 70L)
-taxa_apvp <- brhealth$compute_apvp_rate(apvp_total, population = 100000L)
-cat(sprintf("Total de APVP: %d anos | Taxa por 100k hab.: %.2f\n", apvp_total, taxa_apvp))
+install.packages(c("jsonlite", "nanoarrow"))
+install.packages("crates/brhealth-r", repos = NULL, type = "source")  # na raiz do repositório
 ```
 
----
+```r
+library(brhealth)
+library(dplyr)
 
-### 3.2 Método 2: Pipeline Colunar via CLI e Apache Parquet em R
+# Validações
+validate_ibge(c("3550308", "3550309"))  # TRUE FALSE
+is_csap(c("J450", "S060"))              # TRUE FALSE
 
-Para análises longitudinais de coortes com múltiplos gigabytes (ex: SIM nacional ou SIH histórico de 10 anos), o fluxo recomendado é gerar partições Parquet via CLI e ler multithreaded no R:
+# Internações do Acre em janeiro de 2022, como data.frame (o que falta é NA)
+sih <- sih_data("AC", year = 2022, month = 1)
+
+sih |>
+  filter(is_csap) |>
+  group_by(csap_group_name) |>
+  summarise(aih = n(), valor = sum(total_paid_amount, na.rm = TRUE)) |>
+  arrange(desc(aih)) |>
+  head()
+
+# Endereço, data e SHA-256 de cada arquivo usado
+provenance(sih)$sources
+```
+
+Qualquer outra fonte usa `fetch_source()`, com os filtros dela:
+
+```r
+dengue <- fetch_source("datasus.sinan", "AC", 2022, filters = c(disease = "DENG"))
+source_variables("datasus.sih", lang = "pt")  # colunas e significados
+```
+
+### 3.2 Pela linha de comando, com Parquet
+
+Não exige instalar o pacote de R:
 
 ```bash
-# Executa extração colunar no terminal
-brhealth fetch --source datasus_sim --uf MG --year 2022 --out-parquet ~/.brhealth/data/sim_mg_2022.parquet
+brhealth fetch --source datasus.sim --uf AC --year 2022 --out-parquet sim_ac_2022.parquet
 ```
 
-No seu script R ou RMarkdown:
 ```r
-library(arrow)
-library(dplyr)
-
-# Leitura multithreaded instantânea com Apache Arrow Dataset
-sim_mg <- arrow::read_parquet("~/.brhealth/data/sim_mg_2022.parquet")
-
-# Análise de óbitos por causa básica
-obitos_causas <- sim_mg %>%
-  count(causa_basica_cid10, sort = TRUE) %>%
-  head(10)
-
-print(obitos_causas)
+sim <- arrow::read_parquet("sim_ac_2022.parquet")
+dplyr::count(sim, underlying_cause_icd10, sort = TRUE) |> head(10)
 ```
 
 ---
@@ -367,7 +305,7 @@ Adicione a dependência ao seu `Cargo.toml`:
 ```toml
 [dependencies]
 brhealth-core = { path = "crates/brhealth-core" }
-arrow = "53.0"
+arrow = "60.3"
 tokio = { version = "1.0", features = ["full"] }
 ```
 
@@ -425,7 +363,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ---
 
-## 5. Interoperabilidade C++20 e Java 21+ Project Panama
+## 5. Interoperabilidade C++20 e Java 22+ Project Panama
 
 ### 5.1 C++20 Moderno com RAII (`bindings/cpp/include/brhealth.hpp`)
 
@@ -457,22 +395,26 @@ int main() {
     brhealth::ArrowRecordBatch batch = client.fetch_mortality("SP", 2022);
     std::cout << "Linhas carregadas via C Data Interface: " << batch.num_rows() << std::endl;
 
+    // SIA e CNES exigem o mês, no quarto argumento
+    brhealth::ArrowRecordBatch cnes = client.fetch_source("datasus.cnes", "AC", 2022, 1);
+    std::cout << "Estabelecimentos no Acre: " << cnes.num_rows() << std::endl;
+
     return 0;
 }
 ```
 
 ---
 
-### 5.2 Java 21+ Project Panama FFM (`bindings/jvm/BRHealthEngine.java`)
+### 5.2 Java 22+ Project Panama FFM (`bindings/jvm/BRHealthEngine.java`)
 
-A nova API de Memória e Funções Estrangeiras do Java 21 (*Foreign Function & Memory API*) elimina o overhead de JNI, permitindo passagens diretas de memória nativa:
+Usa a *Foreign Function & Memory API*, definitiva desde o Java 22 ([JEP 454](https://openjdk.org/jeps/454)), e a mesma biblioteca do C++ (`brhealth-ffi`):
 
 ```java
 import br.health.BRHealthEngine;
 
 public class Main {
     public static void main(String[] args) throws Throwable {
-        String libPath = "target/release/libbrhealth_jni.so"; // ou .dylib / .dll
+        String libPath = "target/release/libbrhealth_ffi.so"; // ou .dylib / .dll
 
         try (BRHealthEngine engine = new BRHealthEngine(libPath)) {
             // 1. Cálculo de DV do IBGE
@@ -536,7 +478,7 @@ $$\text{ROI}_{\text{APS}} = \frac{(\alpha \cdot \text{Custo Evitável}) - \text{
 
 Onde:
 - $\text{Custo Evitável}$: Custo total hospitalar direto gerado por internações CSAP ($\sum \text{VAL\_TOT}$ do SIH-SUS).
-- $\alpha$: Fração de impacto atribuível à Atenção Primária ($0.0 < \alpha \le 1.0$, tipicamente estimada entre $0.30$ e $0.60$ em ensaios econômicos).
+- $\alpha$: Fração de impacto atribuível à Atenção Primária ($0.0 < \alpha \le 1.0$; é uma hipótese de quem faz a conta: cite a referência e mostre mais de um valor ([exemplo](architecture/exemplo_analise_custos_csap.md)).
 - $\text{Investimento}_{\text{APS}}$: Montante orçamentário liquidado no período na Atenção Básica.
 
 ---

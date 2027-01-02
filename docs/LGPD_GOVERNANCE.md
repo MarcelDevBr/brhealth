@@ -31,7 +31,7 @@ Os dados processados pelas fontes integradas (ex: DATASUS SIM, SINASC, SIH-SUS, 
 - As rotinas de harmonização municipal (`harmonize_ibge_code`, `reconcile_historical_ibge_code`) operam estritamente sobre a malha territorial e códigos de municípios (Luhn Modulo 10 DV), sem correlacionar dados identificáveis de indivíduos.
 
 ### 2.3 Rastreabilidade Criptográfica e Auditabilidade FAIR (PROV-O)
-- Todo processamento de lote colunar gera um manifesto **W3C PROV-O** assinado criptograficamente com hashes **SHA-256** dos buffers brutos e carimbos UTC.
+- Todo processamento de lote colunar gera um manifesto **W3C PROV-O** com o **SHA-256** de cada arquivo baixado e a data em UTC. O manifesto não é assinado: o hash mostra se o arquivo mudou, não quem o gerou.
 - Isso assegura a reprodutibilidade científica sem expor conteúdos de identificação pessoal.
 
 ---

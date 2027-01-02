@@ -508,7 +508,8 @@ async fn test_source_global_openaq() {
     assert_rejects_garbage(&source, &params).await;
 }
 
-/// Sem um arquivo real (a exportação exige cadastro), segue o formato documentado pelo IHME.
+/// Linhas no formato de exportações reais de 2021 e 2023. Os termos do IHME não permitem incluir
+/// o arquivo no repositório.
 #[tokio::test]
 async fn test_source_global_ihme_gbd_exported_file() {
     let source = IhmeGbdDataSource::new();
@@ -525,6 +526,17 @@ async fn test_source_global_ihme_gbd_exported_file() {
         assert_eq!(row(&batch, 0, columns), "Brazil|1700000.5|");
         assert_eq!(row(&batch, 1, columns), "Brazil||780.25");
     }
+
+    // Exportação por fator de risco: o valor é a parcela atribuída, não o total
+    let risk = b"measure,location,sex,age,cause,rei,metric,year,val,upper,lower\n\
+        Deaths,Brazil,Both,All ages,All causes,Alcohol use,Percent,2021,0.02,1,1\n\
+        Deaths,Brazil,Both,All ages,All causes,Alcohol use,Number,2021,90000,1,1\n";
+    let batch = fetch(&source, &params, risk.to_vec(), &[]).await.unwrap();
+    assert_eq!(
+        row(&batch, 0, "metric_value risk_factor"),
+        "90000.0|Alcohol use"
+    );
+    assert_eq!(batch.num_rows(), 1);
     assert_rejects_garbage(&source, &params).await;
 }
 
@@ -634,6 +646,7 @@ async fn test_source_sih() {
     assert_eq!(column_sum(&batch, "length_of_stay_days"), 20_411.0);
     assert_eq!(column_sum(&batch, "icu_days"), 1_613.0);
     assert_eq!(count(&batch, "death_outcome", "true"), 210);
+    assert_eq!(count(&batch, "aih_type", "1"), 3977); // nenhuma continuação neste mês
     // DIAG_SECUN vem zerado desde 2014; o diagnóstico está em DIAGSEC1
     assert_eq!(count(&batch, "secondary_diagnosis_icd10", ""), 3977 - 358);
 
@@ -664,6 +677,7 @@ async fn test_source_siasus() {
         .unwrap();
     assert_eq!(batch.num_rows(), 300);
     assert_eq!(column_sum(&batch, "quantity_produced"), 2_704.0);
+    assert_eq!(column_sum(&batch, "quantity_approved"), 2_702.0);
     assert!((column_sum(&batch, "total_paid_amount") - 23_782.23).abs() < 0.01);
     assert_eq!(column_sum(&batch, "patient_age_years"), 11_065.0);
     assert_eq!(count(&batch, "patient_age_years", ""), 16); // idade não exigida ou inexistente

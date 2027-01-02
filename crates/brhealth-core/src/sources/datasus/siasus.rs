@@ -21,10 +21,10 @@ use crate::domain::ports::outbound::PortError;
 use crate::domain::schema::CanonicalSchemas;
 use crate::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceCategory, SourceExecutionContext,
-    SourceMaturity, SourceMetadata,
+    SourceMaturity, SourceMetadata, current_year,
 };
 
-const COLUMNS: [&str; 11] = [
+const COLUMNS: [&str; 12] = [
     "PA_MUNPCN",
     "PA_CODUNI",
     "PA_UFMUN",
@@ -32,6 +32,7 @@ const COLUMNS: [&str; 11] = [
     "PA_CMP",
     "PA_CIDPRI",
     "PA_QTDPRO",
+    "PA_QTDAPR",
     "PA_VALAPR",
     "PA_SEXO",
     "PA_IDADE",
@@ -82,7 +83,13 @@ impl SiasusDataSource {
         require_columns(
             raw,
             "SIA",
-            &["PA_PROC_ID", "PA_CMP", "PA_QTDPRO", "PA_VALAPR"],
+            &[
+                "PA_PROC_ID",
+                "PA_CMP",
+                "PA_QTDPRO",
+                "PA_QTDAPR",
+                "PA_VALAPR",
+            ],
         )?;
         let n = raw.num_rows();
         // PA_FLIDADE: 0 = idade não exigida, 3 = inexistente, 4 = em branco
@@ -107,6 +114,7 @@ impl SiasusDataSource {
                 build_f64_opt_col(raw, "PA_VALAPR", n),
                 build_sex_col(raw, "PA_SEXO", n),
                 age,
+                build_u32_opt_col(raw, "PA_QTDAPR", n),
             ],
         )
     }
@@ -125,7 +133,7 @@ impl HealthDataSourceSPI for SiasusDataSource {
             category: SourceCategory::AssistanceInfrastructure,
             temporal_resolution: "Mensal",
             spatial_resolution: "Município / Estabelecimento (CNES)",
-            supported_years: 2008..=2026,
+            supported_years: 2008..=current_year(),
             requires_authentication: false,
         }
     }

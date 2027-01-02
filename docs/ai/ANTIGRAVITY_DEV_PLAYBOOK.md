@@ -1,5 +1,7 @@
 # Playbook de Desenvolvimento com IA no Antigravity — BRHealth
 
+> ⚠️ **Registro histórico (2026).** Planejamento da versão 0.1.0, não atualizado. Parte do que aparece como pendente já foi feita ou descartada. Para contribuir, siga o [Guia de Contribuição](https://github.com/MarcelDevBr/brhealth/blob/main/CONTRIBUTING.md).
+
 > **Objetivo:** Guia prático e divertido para transformar o **BRHealth** no seu laboratório pessoal de engenharia com Inteligência Artificial no **Antigravity** — dominando **Rules, Skills, Agentes Independentes, MCP Servers, Hooks e Slash Commands** enquanto constrói uma ferramenta real para pesquisadores da saúde.
 >
 > *Copyright (c) 2024-2026 Marcel <MarcelDevBr> and BRHealth Contributors.*  

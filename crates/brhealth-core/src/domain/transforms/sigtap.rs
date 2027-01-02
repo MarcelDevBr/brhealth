@@ -28,15 +28,30 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::ports::outbound::PortError;
 
-/// Procedimentos de Amputação de Membros Inferiores (Complicações graves de Diabetes Mellitus).
-pub const PROCEDIMENTO_AMPUTACAO_ARTELHOS: &str = "0407040080";
-pub const PROCEDIMENTO_AMPUTACAO_PE_TARSO: &str = "0407040098";
-pub const PROCEDIMENTO_AMPUTACAO_PERNA: &str = "0407040101";
-pub const PROCEDIMENTO_AMPUTACAO_COXA: &str = "0407040110";
+/// Amputações de membro inferior fora da oncologia, conforme a SIGTAP de 12/2024.
+///
+/// `0408060042` é "amputação / desarticulação de dedo": a tabela não distingue mão de pé.
+pub const LOWER_LIMB_AMPUTATION_PROCEDURES: [&str; 5] = [
+    "0408040106", // Desarticulação coxofemoral
+    "0408040114", // Desarticulação interílio-abdominal
+    "0408050012", // Amputação / desarticulação de membros inferiores
+    "0408050020", // Amputação / desarticulação de pé e tarso
+    "0408060042", // Amputação / desarticulação de dedo
+];
 
-/// Procedimentos de Terapia Renal Substitutiva (Hemodiálise contínua).
-pub const PROCEDIMENTO_HEMODIALISE_CONTINUA: &str = "0305010107";
-pub const PROCEDIMENTO_HEMODIALISE_MAX_3_SEM: &str = "0305010115";
+/// Hemodiálise e diálise peritoneal, conforme a SIGTAP de 12/2024.
+pub const DIALYSIS_PROCEDURES: [&str; 10] = [
+    "0305010018", // Diálise peritoneal intermitente (1 sessão por semana)
+    "0305010026", // Diálise peritoneal intermitente (máximo 2 sessões por semana)
+    "0305010034", // Diálise peritoneal para pacientes renais agudos
+    "0305010042", // Hemodiálise contínua
+    "0305010093", // Hemodiálise (máximo 1 sessão por semana)
+    "0305010107", // Hemodiálise (máximo 3 sessões por semana)
+    "0305010115", // Hemodiálise, sorologia positiva (máximo 3 sessões por semana)
+    "0305010123", // Hemodiálise, sorologia positiva (excepcionalidade)
+    "0305010131", // Hemodiálise para pacientes renais agudos
+    "0305010204", // Hemodiálise pediátrica
+];
 
 /// Representação estruturada e tipada de um código SIGTAP do SUS.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,7 +78,7 @@ impl SigtapCode {
         )
     }
 
-    /// Formata o código SIGTAP no padrão visual do DATASUS (`04.07.04.010-1`).
+    /// Formata o código SIGTAP no padrão visual do DATASUS (`04.08.05.001-2`).
     #[must_use]
     pub fn to_string_formatted(&self) -> String {
         format!(
@@ -75,7 +90,7 @@ impl SigtapCode {
 
 /// Analisa e valida a estrutura de um código SIGTAP de 10 dígitos.
 ///
-/// Aceita códigos com pontuação (`04.07.04.010-1`) ou apenas dígitos (`0407040101`).
+/// Aceita códigos com pontuação (`04.08.05.001-2`) ou apenas dígitos (`0408050012`).
 pub fn parse_sigtap_code(raw: &str) -> Result<SigtapCode, PortError> {
     let mut buf = [0u8; 10];
     let mut len = 0;
@@ -129,30 +144,24 @@ pub fn parse_sigtap_code(raw: &str) -> Result<SigtapCode, PortError> {
     })
 }
 
-/// Identifica se o código do procedimento refere-se a uma cirurgia de amputação de membro inferior.
-///
-/// Monitora eventos evitáveis de descompensação vascular periférica e pé diabético
-/// (Portaria MS/SAS nº 221/2008).
+/// Identifica amputação de membro inferior fora da oncologia
+/// ([`LOWER_LIMB_AMPUTATION_PROCEDURES`]), complicação evitável do diabetes e da doença arterial.
 #[must_use]
 pub fn is_amputation_procedure(code: &str) -> bool {
-    let cleaned: String = code.chars().filter(|c| c.is_ascii_digit()).collect();
-    matches!(
-        cleaned.as_str(),
-        PROCEDIMENTO_AMPUTACAO_ARTELHOS
-            | PROCEDIMENTO_AMPUTACAO_PE_TARSO
-            | PROCEDIMENTO_AMPUTACAO_PERNA
-            | PROCEDIMENTO_AMPUTACAO_COXA
-    )
+    matches_procedure(code, &LOWER_LIMB_AMPUTATION_PROCEDURES)
 }
 
-/// Identifica se o procedimento é uma sessão de terapia renal substitutiva (hemodiálise).
+/// Identifica sessão de hemodiálise ou de diálise peritoneal ([`DIALYSIS_PROCEDURES`]).
+///
+/// Não inclui hemofiltração, ultrafiltração, treinamento nem acompanhamento domiciliar.
 #[must_use]
 pub fn is_dialysis_procedure(code: &str) -> bool {
-    let cleaned: String = code.chars().filter(|c| c.is_ascii_digit()).collect();
-    matches!(
-        cleaned.as_str(),
-        PROCEDIMENTO_HEMODIALISE_CONTINUA | PROCEDIMENTO_HEMODIALISE_MAX_3_SEM
-    )
+    matches_procedure(code, &DIALYSIS_PROCEDURES)
+}
+
+fn matches_procedure(code: &str, list: &[&str]) -> bool {
+    let digits: String = code.chars().filter(char::is_ascii_digit).collect();
+    list.contains(&digits.as_str())
 }
 
 #[cfg(test)]
@@ -161,19 +170,21 @@ mod tests {
 
     #[test]
     fn test_parse_sigtap_valid() {
-        let sigtap = parse_sigtap_code("04.07.04.010-1").unwrap();
+        let sigtap = parse_sigtap_code("04.08.05.001-2").unwrap();
         assert_eq!(sigtap.group, 4);
-        assert_eq!(sigtap.subgroup, 7);
-        assert_eq!(sigtap.form_of_organization, 4);
-        assert_eq!(sigtap.sequential, 10);
-        assert_eq!(sigtap.dv, 1);
-        assert_eq!(sigtap.to_string_unformatted(), "0407040101");
+        assert_eq!(sigtap.subgroup, 8);
+        assert_eq!(sigtap.form_of_organization, 5);
+        assert_eq!(sigtap.sequential, 1);
+        assert_eq!(sigtap.dv, 2);
+        assert_eq!(sigtap.to_string_unformatted(), "0408050012");
     }
 
     #[test]
     fn test_amputation_identification() {
-        assert!(is_amputation_procedure("0407040101")); // Perna
-        assert!(is_amputation_procedure("04.07.04.008-0")); // Artelhos
+        assert!(is_amputation_procedure("0408050012"));
+        assert!(is_amputation_procedure("04.08.06.004-2"));
+        assert!(!is_amputation_procedure("0407040102")); // Hernioplastia inguinal
+        assert!(!is_amputation_procedure("0416090010")); // Em oncologia
         assert!(!is_amputation_procedure("0305010107")); // Hemodiálise
     }
 
@@ -181,6 +192,6 @@ mod tests {
     fn test_dialysis_identification() {
         assert!(is_dialysis_procedure("0305010107"));
         assert!(is_dialysis_procedure("03.05.01.011-5"));
-        assert!(!is_dialysis_procedure("0407040101"));
+        assert!(!is_dialysis_procedure("0408050012"));
     }
 }
