@@ -2,8 +2,8 @@
 # Licensed under the GNU Affero General Public License v3 (AGPLv3)
 # or a commercial license agreement directly with the author.
 
-site_name: BRHealth Documentation
-site_description: Motor Analítico Colunar de Alta Performance para Saúde Coletiva e Determinantes Sociais
+site_name: BRHealth
+site_description: Dados do DATASUS, do IBGE e de outras fontes de saúde do Brasil em Python, R e linha de comando.
 site_author: Marcel <MarcelDevBr>
 site_url: https://marceldevbr.github.io/brhealth/
 repo_name: MarcelDevBr/brhealth
@@ -14,6 +14,7 @@ docs_dir: docs
 
 theme:
   name: material
+  custom_dir: docs-theme
   language: pt-BR
   palette:
     - scheme: default
@@ -41,6 +42,14 @@ theme:
     - content.code.copy
     - content.action.edit
     - content.action.view
+
+# Título e descrição de cada página nos buscadores
+hooks:
+  - docs-theme/seo.py
+
+extra:
+  # Código da "Tag HTML" do Google Search Console
+  google_site_verification: ""
 
 markdown_extensions:
   - md_in_html
@@ -85,6 +94,10 @@ nav:
   - Primeiros Passos:
       - Instalação Modular: INSTALLATION.md
       - Manual Prático Geral: USAGE_GUIDE.md
+  - Guias Práticos:
+      - Baixar Dados do DATASUS em Python: guias/baixar-dados-datasus-python.md
+      - Ler Arquivos .dbc: guias/ler-arquivo-dbc.md
+      - Internações por Município (SIH): guias/internacoes-sih-por-municipio.md
   - 🐍 Python:
       - ⚡ Guia Rápido (Quickstart): PYTHON_QUICKSTART.md
       - 📘 Guia Definitivo: PYTHON_GUIDE.md

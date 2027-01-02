@@ -2,7 +2,7 @@
 
 # BRHealth
 
-**Motor Analítico Colunar de Alta Performance para Saúde Coletiva e Determinantes Sociais**
+**Dados do DATASUS, do IBGE e de outras fontes de saúde do Brasil em Python, R e linha de comando**
 
 [![CI/CD](https://github.com/MarcelDevBr/brhealth/actions/workflows/ci.yml/badge.svg)](https://github.com/MarcelDevBr/brhealth/actions)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL_3.0--or--later-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
@@ -19,21 +19,27 @@
 
 | Guia | Público-Alvo | Descrição |
 | :--- | :--- | :--- |
-| 🏥 **[Portal de Documentação (com Menus)](docs/README.md)** | **Todos** | **Portal central com menus interativos por tópicos, mapa de leitura e catálogo unificado.** |
-| ⚡ **[Guia Rápido de Python (Quickstart)](docs/PYTHON_QUICKSTART.md)** | Cientistas de Dados | Receitas práticas "como faço para...", cookbook e **Cheat Sheet de Bolso** com todas as funções. |
-| 📖 **[Guia de Instalação Modular](docs/INSTALLATION.md)** | Pesquisadores, Devs | Instalação desacoplada: Core (Rust puro), Python (Polars/PyTorch), R, C++20 e Java 22+. |
-| 🚀 **[Manual de Utilização Geral](docs/USAGE_GUIDE.md)** | Bioestatísticos, Gestores | Manual prático completo: CLI, Python, R, Rust e formulações científicas em LaTeX. |
-| 🧩 **[Guia de Extensão e SPI](docs/EXTENDING_BRHEALTH.md)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
-| 📐 **[Documento de Design de Software (SDD)](docs/architecture/sdd_brhealth.md)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
-| 📐 **[Decisões Metodológicas](docs/DECISOES_METODOLOGICAS.md)** | Pesquisadores | Regra de cálculo, referência oficial e conferência de cada indicador, e o que falta conferir. |
-| 📚 **[Catálogo das 27 Bases](docs/CATALOGO_BASES.md)** | **Todos** | Origem, anos disponíveis e limites de cada fonte. |
-| 🤖 **[Servidor MCP](docs/ai/BRHEALTH_MCP_SPEC.md)** | Quem usa assistentes de IA | Consulta de internações, óbitos e nascimentos, cálculos, como ligar a um assistente e os limites. |
+| 🏥 **[Portal de Documentação (com Menus)](https://marceldevbr.github.io/brhealth/)** | **Todos** | **Portal central com menus interativos por tópicos, mapa de leitura e catálogo unificado.** |
+| ⚡ **[Guia Rápido de Python (Quickstart)](https://marceldevbr.github.io/brhealth/PYTHON_QUICKSTART/)** | Cientistas de Dados | Receitas práticas "como faço para...", cookbook e **Cheat Sheet de Bolso** com todas as funções. |
+| 📖 **[Guia de Instalação Modular](https://marceldevbr.github.io/brhealth/INSTALLATION/)** | Pesquisadores, Devs | Instalação desacoplada: Core (Rust puro), Python (Polars/PyTorch), R, C++20 e Java 22+. |
+| 🚀 **[Manual de Utilização Geral](https://marceldevbr.github.io/brhealth/USAGE_GUIDE/)** | Bioestatísticos, Gestores | Manual prático completo: CLI, Python, R, Rust e formulações científicas em LaTeX. |
+| 🧩 **[Guia de Extensão e SPI](https://marceldevbr.github.io/brhealth/EXTENDING_BRHEALTH/)** | Engenheiros, Arquitetos | Como criar novos adaptadores `HealthDataSourceSPI`, Country Packs e decodificadores. |
+| 📐 **[Documento de Design de Software (SDD)](https://marceldevbr.github.io/brhealth/architecture/sdd_brhealth/)** | Arquitetos de Sistemas | Modelo C4, especificação matemática, layout de memória contígua e W3C PROV-O. |
+| 📐 **[Decisões Metodológicas](https://marceldevbr.github.io/brhealth/DECISOES_METODOLOGICAS/)** | Pesquisadores | Regra de cálculo, referência oficial e conferência de cada indicador, e o que falta conferir. |
+| 📚 **[Catálogo das 27 Bases](https://marceldevbr.github.io/brhealth/CATALOGO_BASES/)** | **Todos** | Origem, anos disponíveis e limites de cada fonte. |
+| 🤖 **[Servidor MCP](https://marceldevbr.github.io/brhealth/ai/BRHEALTH_MCP_SPEC/)** | Quem usa assistentes de IA | Consulta de internações, óbitos e nascimentos, cálculos, como ligar a um assistente e os limites. |
 
 ---
 
 ## Visão Geral
 
-O **BRHealth** é um motor analítico colunar de alta performance desenvolvido em Rust para ingestão, harmonização, análise bioestatística e modelagem econômica de dados do Sistema Único de Saúde (SUS) e determinantes sociais brasileiros.
+O **BRHealth** baixa, padroniza e analisa dados públicos de saúde do Brasil: óbitos (SIM), internações (SIH), nascimentos (SINASC), agravos (SINAN), produção ambulatorial (SIA), estabelecimentos (CNES), Censo, PNAD e outras, num total de 27 bases. Ele lê os arquivos `.dbc` do DATASUS sem programas externos e calcula indicadores como CSAP, APVP e taxas padronizadas. O motor é escrito em Rust, sobre o Apache Arrow.
+
+**Comece por aqui:**
+
+- [Como baixar dados do DATASUS em Python](https://marceldevbr.github.io/brhealth/guias/baixar-dados-datasus-python/)
+- [Como ler arquivos .dbc do DATASUS](https://marceldevbr.github.io/brhealth/guias/ler-arquivo-dbc/)
+- [Internações do SUS por município (SIH) em Python](https://marceldevbr.github.io/brhealth/guias/internacoes-sih-por-municipio/)
 
 O projeto é **modular por design**: o núcleo colunar em Rust opera de forma puramente independente, oferecendo interfaces de primeira classe para **Python** e **R** (para epidemiologia e ciência de dados), além de bindings nativos para **C++20** e **Java 22+/Kotlin (Project Panama FFM)** para microsserviços e sistemas hospitalares.
 
@@ -98,7 +104,7 @@ O projeto é **modular por design**: o núcleo colunar em Rust opera de forma pu
 ### 1. Descompressor DATASUS Blast PKWARE DCL 100% Nativo
 - Decodificação limpa em Rust seguro sem binários externos (`dbc2dbf`) ou bibliotecas C legadas.
 - Cada arquivo é conferido pelo CRC-32; os corrompidos são recusados.
-- Tempos medidos e comparação com outras ferramentas em [Benchmarks](docs/BENCHMARKS.md).
+- Tempos medidos e comparação com outras ferramentas em [Benchmarks](https://marceldevbr.github.io/brhealth/BENCHMARKS/).
 
 ### 2. Harmonização Territorial IBGE (1970–2026)
 - Validação e cálculo canônico do Dígito Verificador (DV) via **Luhn Módulo 10**.
@@ -153,7 +159,7 @@ pip install polars pyarrow pandas   # opcionais, para converter as tabelas
 ```
 
 > [!WARNING]
-> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
+> A versão 0.1.0 do PyPI e do GitHub Releases é de setembro de 2026 e **não tem** as correções descritas no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md): datas do SIM como 1970, óbitos do SIH zerados, lista de CSAP incompleta, entre outras. Até a próxima versão ser publicada, instale a partir do repositório.
 
 No Google Colab ou no Jupyter, coloque `!` antes de cada comando. A instalação compila o código e exige [Rust](https://rustup.rs).
 
@@ -178,7 +184,7 @@ print(f"Valor pago: R$ {metricas['avoidable_cost']:,.2f}")
 sih.export_fair_manifest("manifesto.jsonld")
 ```
 
-> Para a documentação exaustiva com todos os exemplos executáveis em Google Colab e Jupyter, consulte o [Guia Completo de Python](docs/PYTHON_GUIDE.md) e a pasta [`examples/`](examples/README.md).
+> Para a documentação exaustiva com todos os exemplos executáveis em Google Colab e Jupyter, consulte o [Guia Completo de Python](https://marceldevbr.github.io/brhealth/PYTHON_GUIDE/) e a pasta [`examples/`](https://github.com/MarcelDevBr/brhealth/blob/main/examples/README.md).
 
 ---
 

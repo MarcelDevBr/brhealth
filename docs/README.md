@@ -4,10 +4,10 @@ Licensed under the GNU Affero General Public License v3 (AGPLv3)
 or a commercial license agreement directly with the author.
 -->
 
-# 🏥 BRHealth
+# BRHealth: dados do DATASUS e do IBGE em Python e R
 
 <p align="center">
-  <strong>Motor Analítico Colunar de Alta Performance para Saúde Coletiva e Determinantes Sociais</strong>
+  <strong>Baixe e analise óbitos (SIM), internações (SIH), nascimentos (SINASC) e outras 24 bases de saúde, ambiente e população, sem converter arquivos .dbc.</strong>
 </p>
 
 <p align="center">
@@ -24,6 +24,15 @@ or a commercial license agreement directly with the author.
   <a href="INSTALLATION.md" class="md-button">📦 Instalação</a>
   <a href="https://github.com/MarcelDevBr/brhealth" class="md-button">⭐ Repositório no GitHub</a>
 </p>
+
+---
+
+## Guias práticos
+
+- [Como baixar dados do DATASUS em Python](guias/baixar-dados-datasus-python.md)
+- [Como ler arquivos .dbc do DATASUS](guias/ler-arquivo-dbc.md)
+- [Internações do SUS por município (SIH) em Python](guias/internacoes-sih-por-municipio.md)
+- [Perguntar a um assistente de IA sobre dados do DATASUS (MCP)](ai/BRHEALTH_MCP_SPEC.md)
 
 ---
 
