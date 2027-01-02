@@ -125,7 +125,7 @@ brhealth fetch --source datasus.sih --uf RR --year 2023 --month 5 --enrich-csap 
 
 > [!IMPORTANT]
 > **Persistência do Cache Analítico na Pasta HOME**:  
-> O BRHealth salva seus snapshots particionados por padrão em `~/.brhealth/cache` (Linux/macOS) ou `%USERPROFILE%\.brhealth\cache` (Windows), e **nunca em diretórios temporários como `/tmp`**. Isso assegura que reinicializações da máquina ou rotinas de limpeza automática do sistema operacional não excluam seus microdados baixados.
+> O BRHealth salva seus snapshots particionados por padrão em `~/.brhealth/cache` (Linux/macOS) ou `%USERPROFILE%\.brhealth\cache` (Windows), e **nunca em diretórios temporários como `/tmp`**. Isso assegura que reinicializações da máquina ou rotinas de limpeza automática do sistema operacional não excluam seus microdados baixados. Em Python e R, a gravação é automática; na linha de comando, use `--persist-cache`.
 
 ---
 
@@ -247,7 +247,7 @@ climate_batch = engine.global_climate.fetch_reanalysis(year=2023, month=6)
 
 ### 3.1 Pacote nativo
 
-Exige R 4.2 ou mais novo e Rust. Testado no Linux; no Windows ainda não funciona.
+Exige R 4.2 ou mais novo e Rust. Testado no Linux e no macOS; no Windows ainda não funciona.
 
 ```r
 install.packages(c("jsonlite", "nanoarrow"))

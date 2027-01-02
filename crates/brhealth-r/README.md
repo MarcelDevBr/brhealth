@@ -49,6 +49,9 @@ dengue <- fetch_source("datasus.sinan", "AC", 2022, filters = c(disease = "DENG"
 
 # 4. Where the data came from: address, SHA-256 and download date of every file
 provenance(sih_ac)$sources
+
+# 5. Downloads are kept in ~/.brhealth/cache for 30 days; list the Parquet files to open them elsewhere
+cached_files("datasus.sih")
 ```
 
 ## Tests
@@ -58,7 +61,7 @@ cd crates/brhealth-r/tests
 NOT_CRAN=true BRHEALTH_ONLINE_TESTS=true Rscript testthat.R   # also downloads from DATASUS
 ```
 
-Built and tested on Linux. macOS should work with the same `Makevars` but was not tested; Windows
+Built and tested on Linux and macOS. Windows
 needs a `Makevars.win` that does not exist yet.
 
 ## License

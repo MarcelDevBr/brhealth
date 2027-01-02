@@ -34,7 +34,7 @@ Em pull requests e tags, os testes em Rust rodam no Linux, no macOS e no Windows
 Mudanças que só tocam `docs/`, arquivos `.md` da raiz ou notebooks não disparam esse workflow. Um push novo cancela a execução anterior do mesmo branch.
 
 !!! note "Os testes não acessam a internet"
-    Eles usam trechos de arquivos reais guardados no repositório, para não falhar quando o DATASUS está fora do ar. Por isso, **não mostram se um endereço mudou**. Para isso, rode `python3 scripts/check_sources.py`.
+    Eles usam trechos de arquivos reais guardados no repositório, para não falhar quando o DATASUS está fora do ar. Por isso, **não mostram se um endereço mudou**. Para isso, há o teste semanal da seção 5; no seu computador, rode `python3 scripts/check_sources.py`.
 
 O Clippy do GitHub usa sempre a versão estável mais nova do Rust e pode apontar avisos que a sua versão local não tem. Rode `rustup update` antes de enviar.
 
@@ -79,6 +79,10 @@ Baixa uma base, grava em Parquet e gera `manifest.sha256` e `index.json`. O resu
 
 Sem parâmetros, usa o SIM do Acre de dois anos atrás, o mais recente que costuma ter dado final. Na execução manual, escolha fonte, UF, ano e mês. O envio ao Cloudflare R2 ou ao Hugging Face só ocorre se as credenciais estiverem cadastradas no repositório.
 
-## 5. Falhas de segurança em dependências
+## 5. Status das fontes (`fontes.yml`)
+
+Toda segunda-feira, baixa e lê uma amostra de cada base. Se alguma falhar, tenta de novo depois de 10 minutos. Se a falha continuar, a execução fica vermelha e o resumo mostra qual fonte mudou. Também pode ser iniciado à mão. O IHME não é testado, porque exige cadastro.
+
+## 6. Falhas de segurança em dependências
 
 Se o `cargo audit` acusar uma falha, atualize a dependência. Só registre uma exceção em `.cargo/audit.toml` se não houver correção, com o motivo e o prazo no próprio arquivo.

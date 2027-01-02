@@ -1,6 +1,6 @@
 # BRHealth — Plano Mestre de Melhorias (5 Frentes Estratégicas)
 
-> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O estado atual está em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
+> ⚠️ **Registro histórico (dezembro de 2026).** Uma revisão posterior encontrou erros em módulos dados aqui como concluídos. O que falta hoje está em [O que vem a seguir](ROADMAP.md), e o estado atual, em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md) e no [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md).
 
 > **Missão:** Tornar o **BRHealth** inquestionavelmente a melhor ferramenta de dados de saúde coletiva do Brasil — deixando todos os concorrentes para trás sem perder o foco no que realmente importa: **disponibilidade dos dados, desempenho extremo, usabilidade radical para quem não sabe TI nem estatística, segurança e consistência à prova de dados inventados, inovação de ponta e utilidade prática imediata.**
 >

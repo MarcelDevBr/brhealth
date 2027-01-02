@@ -84,7 +84,7 @@ batch_censo = engine.demographics.fetch(source="CENSO", year=2022)
 
 ### 2.3 Gestão e Inspeção do Cache Hive-Parquet
 
-A camada de cache Hive-Parquet opera de forma totalmente transparente e em Zero-Copy:
+O que é baixado fica em `~/.brhealth/cache`, em Parquet, e é reaproveitado por 30 dias. Cada cópia é conferida pelo SHA-256 antes do uso; se foi alterada, o dado é baixado de novo. Arquivos informados por `local_file` não são copiados.
 
 ```python
 engine = brhealth.Engine()
@@ -94,6 +94,29 @@ print(f"Diretório: {status['base_path']}")
 print(f"Volume ocupado: {status['total_bytes'] / 1024:.1f} KB")
 print(f"Snapshots em cache: {status['snapshot_count']}")
 ```
+
+Para trabalhar com muitos estados ou anos sem carregar tudo na memória, baixe cada recorte uma vez e abra os arquivos do cache no Polars ou no DuckDB:
+
+```python
+import polars as pl
+
+for uf in ["AC", "RR"]:
+    brhealth.fetch("datasus.sih", uf, 2022, month=1)
+
+arquivos = [f["path"] for f in engine.cache.files("datasus.sih") if f["year"] == 2022 and f["month"] == 1]
+csap = (
+    pl.scan_parquet(arquivos)
+    .filter(pl.col("is_csap"))
+    .group_by("municipality_residence")
+    .agg(pl.len())
+    .collect()
+)
+```
+
+`files()` lista **todas** as consultas guardadas. Filtre por `uf`, `year`, `month` e `filters`, para não somar o mesmo dado duas vezes (por exemplo, o ano inteiro e um mês dele).
+
+!!! warning "O cache contém microdados"
+    Em computador compartilhado, apague-o ao terminar com `engine.cache.clear()` ou mude a pasta pela variável `BRHEALTH_CACHE_DIR`. Veja [Governança e LGPD](LGPD_GOVERNANCE.md).
 
 ---
 
