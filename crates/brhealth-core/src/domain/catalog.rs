@@ -242,8 +242,28 @@ pub fn source_dictionary(source_id: &str, column: &str) -> Result<Vec<Dictionary
     let registry = SourceRegistry::standard();
     let _ = registry.get(source_id)?;
 
-    let normalized = normalize_dictionary_column(column);
+    let normalized = match (source_id, normalize_dictionary_column(column)) {
+        ("datasus.sih", Some("RACACOR")) => Some("RACA_COR"),
+        ("datasus.sih", Some("SEXO")) => Some("SEXO_SIH"),
+        (_, other) => other,
+    };
     match normalized {
+        // Tabelas SEXO.CNV e RACACOR.CNV do TabWin do SIH; os códigos diferem dos do SIM
+        Some("SEXO_SIH") => Ok(vec![
+            DictionaryEntry::new("1", "Masculino", "Male", "Masculino"),
+            DictionaryEntry::new("2", "Feminino", "Female", "Femenino"),
+            DictionaryEntry::new("3", "Feminino", "Female", "Femenino"),
+            DictionaryEntry::new("0", "Ignorado", "Unknown", "Ignorado"),
+            DictionaryEntry::new("9", "Ignorado", "Unknown", "Ignorado"),
+        ]),
+        Some("RACA_COR") => Ok(vec![
+            DictionaryEntry::new("01", "Branca", "White", "Blanca"),
+            DictionaryEntry::new("02", "Preta", "Black", "Negra"),
+            DictionaryEntry::new("03", "Parda", "Brown (Parda / Mixed)", "Parda (Mestiza)"),
+            DictionaryEntry::new("04", "Amarela", "Asian (Yellow)", "Amarilla (Asiática)"),
+            DictionaryEntry::new("05", "Indígena", "Indigenous", "Indígena"),
+            DictionaryEntry::new("99", "Sem informação", "Unknown", "Sin información"),
+        ]),
         Some("SEXO") => Ok(vec![
             DictionaryEntry::new("1", "Masculino", "Male", "Masculino"),
             DictionaryEntry::new("2", "Feminino", "Female", "Femenino"),
@@ -348,6 +368,9 @@ pub fn source_dictionary(source_id: &str, column: &str) -> Result<Vec<Dictionary
 /// assert_eq!(decode_sus_label("RACACOR", "5", Locale::Es), Some("Indígena"));
 /// assert_eq!(decode_sus_label("CAR_INT", "02", Locale::En), Some("Urgency / Emergency"));
 /// assert_eq!(decode_sus_label("SEXO", "99", Locale::PtBr), None);
+/// // No SIH a coluna é RACA_COR, e a ordem dos códigos é outra
+/// assert_eq!(decode_sus_label("RACA_COR", "03", Locale::PtBr), Some("Parda"));
+/// assert_eq!(decode_sus_label("RACACOR", "3", Locale::PtBr), Some("Amarela"));
 /// ```
 #[must_use]
 pub fn decode_sus_label(column: &str, raw_code: &str, locale: Locale) -> Option<&'static str> {
@@ -355,10 +378,35 @@ pub fn decode_sus_label(column: &str, raw_code: &str, locale: Locale) -> Option<
     let code = raw_code.trim();
 
     match col {
+        // O SIH usa 3 para feminino; nos outros sistemas esse código não existe
         "SEXO" => match code {
             "1" | "M" | "m" => Some(translate(locale, "Masculino", "Male", "Masculino")),
-            "2" | "F" | "f" => Some(translate(locale, "Feminino", "Female", "Femenino")),
+            "2" | "3" | "F" | "f" => Some(translate(locale, "Feminino", "Female", "Femenino")),
             "0" | "9" | "I" | "i" => Some(translate(locale, "Ignorado", "Unknown", "Ignorado")),
+            _ => None,
+        },
+        "RACA_COR" => match code.trim_start_matches('0') {
+            "1" => Some(translate(locale, "Branca", "White", "Blanca")),
+            "2" => Some(translate(locale, "Preta", "Black", "Negra")),
+            "3" => Some(translate(
+                locale,
+                "Parda",
+                "Brown (Parda / Mixed)",
+                "Parda (Mestiza)",
+            )),
+            "4" => Some(translate(
+                locale,
+                "Amarela",
+                "Asian (Yellow)",
+                "Amarilla (Asiática)",
+            )),
+            "5" => Some(translate(locale, "Indígena", "Indigenous", "Indígena")),
+            "99" => Some(translate(
+                locale,
+                "Sem informação",
+                "Unknown",
+                "Sin información",
+            )),
             _ => None,
         },
         "RACACOR" => match code {
@@ -506,8 +554,9 @@ fn normalize_dictionary_column(column: &str) -> Option<&'static str> {
         || trimmed.eq_ignore_ascii_case("patient_sex")
     {
         Some("SEXO")
+    } else if trimmed.eq_ignore_ascii_case("RACA_COR") {
+        Some("RACA_COR") // coluna do SIH, com ordem própria: 03 é parda e 04, amarela
     } else if trimmed.eq_ignore_ascii_case("RACACOR")
-        || trimmed.eq_ignore_ascii_case("RACA_COR")
         || trimmed.eq_ignore_ascii_case("race_ethnicity")
     {
         Some("RACACOR")
@@ -776,9 +825,9 @@ fn describe_variable(source_id: &str, canonical_name: &str) -> (String, String, 
         ),
         "sex" | "patient_sex" => (
             "SEXO".to_string(),
-            "Sexo biológico registrado (1=Masculino, 2=Feminino, 0/9=Ignorado).".to_string(),
-            "Recorded biological sex (1=Male, 2=Female, 0/9=Unknown).".to_string(),
-            "Sexo biológico registrado (1=Masculino, 2=Femenino, 0/9=Ignorado).".to_string(),
+            "Sexo biológico registrado (1=Masculino, 2=Feminino, 0/9=Ignorado; no SIH, feminino é 3).".to_string(),
+            "Recorded biological sex (1=Male, 2=Female, 0/9=Unknown; in SIH, female is 3).".to_string(),
+            "Sexo biológico registrado (1=Masculino, 2=Femenino, 0/9=Ignorado; en el SIH, femenino es 3).".to_string(),
         ),
         "race_ethnicity" => (
             "RACACOR".to_string(),
@@ -946,6 +995,17 @@ mod tests {
         // Alias canônico
         let race_entries = source_dictionary("datasus.sim", "race_ethnicity").unwrap();
         assert_eq!(race_entries.len(), 6);
+
+        // No SIH, parda e amarela têm os códigos trocados em relação ao SIM
+        for column in ["RACA_COR", "race_ethnicity"] {
+            let sih = source_dictionary("datasus.sih", column).unwrap();
+            assert!(sih.iter().any(|e| e.code == "03" && e.label_pt == "Parda"));
+        }
+        let sex = source_dictionary("datasus.sih", "SEXO").unwrap();
+        assert!(
+            sex.iter()
+                .any(|e| e.code == "3" && e.label_pt == "Feminino")
+        );
 
         // Coluna sem dicionário ou fonte inválida
         assert!(source_dictionary("datasus.sim", "COLUNA_INEXISTENTE").is_err());

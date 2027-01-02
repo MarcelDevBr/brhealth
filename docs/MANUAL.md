@@ -171,6 +171,7 @@ obitos <- do.call(rbind, lapply(c("AC", "RR", "AP"), sim_data, year = 2022))
 - **SIH: cada linha é uma AIH, não uma internação.** Para contar internações, exclua `aih_type == "5"` (continuação de internação longa). Para somar valores e dias, mantenha todas.
 - **SIH: o arquivo é o da UF do hospital.** Moradores internados em outro estado estão no arquivo daquele estado.
 - **SIH: o ano é o do processamento da conta**, não o da internação.
+- **SIH: sexo e idade vêm em `sex` e `age_years`.** Menores de 1 ano têm idade 0. Raça/cor (`race_ethnicity`) só existe a partir de 2008 e pode faltar em muitas internações: informe quantas ficaram sem ela.
 - **SIM e SINASC são por UF de residência.**
 - **Anos recentes podem ser preliminares** e mudar na próxima publicação do DATASUS.
 

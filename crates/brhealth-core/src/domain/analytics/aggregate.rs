@@ -71,8 +71,7 @@ impl HealthDataset {
 
     const fn age_column(self) -> Option<&'static str> {
         match self {
-            Self::Admissions => None,
-            Self::Deaths => Some("age_years"),
+            Self::Admissions | Self::Deaths => Some("age_years"),
             Self::Births => Some("mother_age_years"),
         }
     }
@@ -91,11 +90,11 @@ pub enum GroupBy {
     Chapter,
     /// Grupo da lista CSAP (1 a 19), só para internações.
     CsapGroup,
-    /// Sexo, só para óbitos e nascimentos.
+    /// Sexo do paciente, do falecido ou do recém-nascido.
     Sex,
-    /// Faixa etária do falecido ou da mãe.
+    /// Faixa etária do paciente, do falecido ou da mãe.
     AgeBand,
-    /// Raça/cor, só para óbitos e nascimentos.
+    /// Raça/cor. No SIH, existe a partir de 2008.
     Race,
     /// Tipo de parto, só para nascimentos.
     DeliveryType,
@@ -157,11 +156,11 @@ pub struct AggregateFilter {
     pub causes: Vec<CidRange>,
     /// Só condições sensíveis à atenção primária (internações).
     pub csap_only: bool,
-    /// `M` ou `F` (óbitos e nascimentos).
+    /// `M` ou `F`.
     pub sex: Option<String>,
-    /// Idade mínima, inclusive, do falecido ou da mãe.
+    /// Idade mínima, inclusive, do paciente, do falecido ou da mãe.
     pub age_min: Option<u16>,
-    /// Idade máxima, inclusive, do falecido ou da mãe.
+    /// Idade máxima, inclusive, do paciente, do falecido ou da mãe.
     pub age_max: Option<u16>,
     /// Só óbitos maternos.
     pub maternal_only: bool,
@@ -291,7 +290,6 @@ struct HospitalColumns<'a> {
 impl<'a> Columns<'a> {
     fn new(batch: &'a RecordBatch, dataset: HealthDataset) -> Result<Self, PortError> {
         let admissions = dataset == HealthDataset::Admissions;
-        let personal = |name| (!admissions).then(|| column(batch, name)).transpose();
         Ok(Self {
             municipality: column(batch, dataset.municipality_column())?,
             date: column(batch, dataset.date_column())?,
@@ -304,8 +302,8 @@ impl<'a> Columns<'a> {
                 (HealthDataset::Births, Some(name)) => Some(AgeColumn::U8(column(batch, name)?)),
                 (_, Some(name)) => Some(AgeColumn::U16(column(batch, name)?)),
             },
-            sex: personal("sex")?,
-            race: personal("race_ethnicity")?,
+            sex: Some(column(batch, "sex")?),
+            race: Some(column(batch, "race_ethnicity")?),
             delivery: (dataset == HealthDataset::Births)
                 .then(|| column(batch, "delivery_type"))
                 .transpose()?,
@@ -436,17 +434,6 @@ fn validate(
             "CSAP",
         ),
         (
-            filter.sex.is_some() || by(GroupBy::Sex),
-            !admissions,
-            "Sexo",
-        ),
-        (
-            filter.age_min.is_some() || filter.age_max.is_some() || by(GroupBy::AgeBand),
-            !admissions,
-            "Idade",
-        ),
-        (by(GroupBy::Race), !admissions, "Raça/cor"),
-        (
             by(GroupBy::DeliveryType),
             dataset == HealthDataset::Births,
             "Tipo de parto",
@@ -552,6 +539,9 @@ mod tests {
                 Arc::new(BooleanArray::from_iter(rows.iter().map(|r| Some(r.3)))),
                 Arc::new(BooleanArray::from_iter(csap)),
                 strings(|r| Some(r.2.into())),
+                strings(|r| r.0.map(|_| "F".into())),
+                Arc::new(UInt16Array::from(vec![Some(40); n])),
+                strings(|_| None),
             ],
         )
         .expect("lote de teste")
@@ -596,18 +586,41 @@ mod tests {
     }
 
     #[test]
-    fn filters_the_source_does_not_have_are_refused() {
-        let sex = AggregateFilter {
-            sex: Some("F".into()),
+    fn admissions_can_be_split_by_sex_and_age() {
+        let batch = admissions(&[
+            (Some("1200401"), Some("J459"), "1", false, 1.0),
+            (None, Some("J459"), "1", false, 1.0), // sexo não informado
+        ]);
+        let filter = |sex: &str, age_min| AggregateFilter {
+            sex: Some(sex.into()),
+            age_min: Some(age_min),
             ..AggregateFilter::default()
         };
+        let run = |filter| {
+            aggregate(
+                std::slice::from_ref(&batch),
+                HealthDataset::Admissions,
+                &filter,
+                Some(GroupBy::AgeBand),
+            )
+            .expect("agregação")
+        };
+        let women = run(filter("F", 40));
+        assert_eq!((women.total.events, women.undetermined), (1, 1));
+        assert_eq!(women.groups[0].0.as_deref(), Some("40-49"));
+        assert_eq!(run(filter("M", 40)).total.events, 0);
+        assert_eq!(run(filter("F", 41)).total.events, 0);
+    }
+
+    #[test]
+    fn filters_the_source_does_not_have_are_refused() {
         let maternal = AggregateFilter {
             maternal_only: true,
             ..AggregateFilter::default()
         };
         let none = AggregateFilter::default();
         for (dataset, filter, group) in [
-            (HealthDataset::Admissions, &sex, None),
+            (HealthDataset::Admissions, &maternal, None),
             (HealthDataset::Births, &maternal, None),
             (HealthDataset::Births, &none, Some(GroupBy::Cause)),
             (HealthDataset::Deaths, &none, Some(GroupBy::CsapGroup)),

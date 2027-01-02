@@ -41,7 +41,8 @@ use crate::infrastructure::transport::RecordingTransport;
 ///
 /// - Até a v2, os dados tinham valores inventados no lugar dos ausentes e não traziam a procedência.
 /// - Na v3, faltavam colunas (como `aih_type`) e a temperatura do ERA5 vinha ajustada pela altitude.
-const CACHE_FORMAT: &str = "v4";
+/// - Na v4, o SIH não trazia sexo, idade e raça/cor.
+const CACHE_FORMAT: &str = "v5";
 
 /// Opções de configuração para o pipeline analítico de ponta a ponta.
 #[derive(Debug, Clone, Default)]

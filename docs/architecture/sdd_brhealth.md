@@ -202,6 +202,9 @@ Os schemas canônicos definem a estrutura formal unificada para cada domínio te
 - `death_outcome`: Boolean (Desfecho em óbito)
 - `is_csap`: Boolean (Indicador de Condição Sensível à Atenção Primária)
 - `aih_type`: Utf8 (Tipo da AIH; `5` é continuação de internação longa)
+- `sex`: Utf8 (`M` ou `F`)
+- `age_years`: UInt16 (anos completos; 0 para menores de 1 ano)
+- `race_ethnicity`: Utf8 (a partir de 2008)
 - `csap_group_id` e `csap_group_name`: grupo de CSAP, de 1 a 19 (com `enrich_csap`)
 
 ---
