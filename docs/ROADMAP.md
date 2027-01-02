@@ -7,7 +7,7 @@ Lista curta do que falta, em 2027-01-01. O que já foi feito está no [CHANGELOG
 - **Publicar a versão 0.2.0.** O PyPI ainda distribui a 0.1.0, que tem erros de datas, óbitos e CSAP já corrigidos aqui.
 - **Variáveis originais no `fetch`.** Hoje ele só traz as harmonizadas; as originais exigem baixar o arquivo e usar `read_dbc`.
 - **Pacote R no Windows.**
-- **Tabela por município e ano**, juntando internações, população e cobertura da atenção primária.
+- **Mais colunas na tabela municipal:** leitos, renda e clima.
 - **MCP:** taxas por habitante e mais bases na consulta.
 
 ## Conferências em aberto

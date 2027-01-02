@@ -71,3 +71,7 @@ test_that("neighbours start at 1", {
   expect_equal(result$morans_i, 4 / 6 * 2 * (x[1] * x[2] + x[2] * x[3] + x[3] * x[4]) / sum(x^2))
   expect_length(empirical_bayes_rates(c(1, 2), c(100, 200))$values, 2)
 })
+
+test_that("the municipal table refuses an unknown state", {
+  expect_error(municipal_table("XX", 2022), "XX")
+})

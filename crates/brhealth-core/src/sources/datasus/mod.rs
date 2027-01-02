@@ -7,6 +7,7 @@
 pub mod bps;
 pub mod cnes;
 pub mod helpers;
+pub mod popsvs;
 pub mod siasus;
 pub mod sih;
 pub mod sim;
@@ -19,6 +20,7 @@ pub mod sisvan;
 
 pub use bps::BpsDataSource;
 pub use cnes::CnesDataSource;
+pub use popsvs::PopSvsDataSource;
 pub use siasus::SiasusDataSource;
 pub use sih::SihDataSource;
 pub use sim::SimDataSource;

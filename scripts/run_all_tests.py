@@ -72,7 +72,7 @@ def main() -> int:
             ["cargo", "test", "--doc"],
         ),
         (
-            "Validação Granular das 27 Fontes Oficiais",
+            "Validação Granular das 28 Fontes Oficiais",
             ["cargo", "test", "-p", "brhealth-core", "--test", "test_each_source", "--test", "test_real_excerpts"],
         ),
         (

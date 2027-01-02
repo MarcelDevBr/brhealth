@@ -127,7 +127,7 @@ impl SourceCatalogInfo {
 
 /// Retorna os metadados auto-documentados completos de uma fonte registrada no BRHealth.
 ///
-/// Suporta todas as 27 fontes do [`SourceRegistry::standard()`] (incluindo aliases com `.` ou `_`),
+/// Suporta todas as 28 fontes do [`SourceRegistry::standard()`] (incluindo aliases com `.` ou `_`),
 /// fornecendo ressalvas metodológicas trilíngues e citação científica recomendada.
 ///
 /// # Erros
@@ -626,6 +626,12 @@ fn source_caveats_and_citation(
             "Registro mensual de establecimientos, camas y equipos; se recomienda filtrar por competencia (año/mes) y distinguir camas SUS de camas no SUS.".to_string(),
             "Brasil. Ministério da Saúde. DATASUS. Cadastro Nacional de Estabelecimentos de Saúde (CNES). Brasília: MS.".to_string(),
         ),
+        "datasus.popsvs" => (
+            "Estimativas para 1º de julho, ajustadas às projeções do IBGE: diferem da contagem do Censo. A idade 80 reúne 80 anos ou mais. Menos precisas em municípios pequenos.".to_string(),
+            "Estimates for July 1st, adjusted to IBGE projections: they differ from the Census count. Age 80 means 80 or older. Less precise in small municipalities.".to_string(),
+            "Estimaciones al 1 de julio, ajustadas a las proyecciones del IBGE: difieren del conteo del Censo. La edad 80 reúne 80 años o más. Menos precisas en municipios pequeños.".to_string(),
+            "Brasil. Ministério da Saúde. SVSA. População residente: estudo de estimativas populacionais para os municípios, desagregadas por sexo e idade. Brasília: MS.".to_string(),
+        ),
         "ibge.censo" => (
             "Censos demográficos possuem periodicidade decenal (com adiamento do Censo 2020 para 2022); para anos intercensitários utilize estimativas populacionais ou projeções oficiais.".to_string(),
             "Demographic censuses are decennial (with the 2020 Census postponed to 2022); use official population estimates or projections for intercensal years.".to_string(),
@@ -702,7 +708,9 @@ fn describe_variable(source_id: &str, canonical_name: &str) -> (String, String, 
             "Código del país en formato ISO 3166-1 alpha-3 (ej.: BRA).".to_string(),
         ),
         "jurisdiction_code" | "municipality_code" => (
-            if source_id.starts_with("datasus.") {
+            if source_id == "datasus.popsvs" {
+                "COD_MUN"
+            } else if source_id.starts_with("datasus.") {
                 "CODMUNRES"
             } else {
                 canonical_name
@@ -906,10 +914,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_source_info_covers_all_27_standard_sources() {
+    fn test_source_info_covers_all_28_standard_sources() {
         let registry = SourceRegistry::standard();
         let all_sources = registry.list_all();
-        assert_eq!(all_sources.len(), 27);
+        assert_eq!(all_sources.len(), 28);
 
         for meta in all_sources {
             let info = source_info(meta.id).unwrap();

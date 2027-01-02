@@ -424,6 +424,41 @@ pub fn sih(
     )
 }
 
+/// Tabela por município e ano: população, internações, CSAP e cobertura da atenção primária.
+///
+/// `hospital_ufs` lista os estados em que se procuram internações dos moradores (padrão: só o
+/// próprio; `["BR"]` lê todos). O ano precisa ter os 12 meses do SIH publicados.
+#[pyfunction]
+#[pyo3(signature = (uf, year, hospital_ufs=None, max_cache_days=None))]
+pub fn municipal_table(
+    py: Python<'_>,
+    uf: String,
+    year: u16,
+    hospital_ufs: Option<Vec<String>>,
+    max_cache_days: Option<u32>,
+) -> PyResult<RecordBatchWrapper> {
+    let engine = get_global_engine()?;
+    let (app, rt) = (engine.app_service.clone(), engine.rt.clone());
+    let options = PipelineExecutionOptions {
+        persist_to_cache: true,
+        max_cache_days,
+        ..PipelineExecutionOptions::default()
+    };
+    let hospital_ufs = hospital_ufs.unwrap_or_default();
+    let table = py
+        .detach(move || rt.block_on(app.municipal_table(&uf, year, &hospital_ufs, &options)))
+        .map_err(map_port_error)?;
+    for note in &table.notes {
+        PyErr::warn(
+            py,
+            &py.get_type::<PyUserWarning>(),
+            &CString::new(format!("municipal_table: {note}"))?,
+            1,
+        )?;
+    }
+    Ok(RecordBatchWrapper::new(table.batch, Some(table.manifest)))
+}
+
 /// Atalho ergonômico de 1 linha para ingestão do SISAB (Atenção Primária / e-SUS APS).
 #[pyfunction]
 #[pyo3(signature = (uf=None, year=2023, month=None, harmonize_ibge=true, assign_h3=None))]

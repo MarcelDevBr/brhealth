@@ -4,7 +4,7 @@
 # or a commercial license agreement directly with the author.
 
 """
-Script multiplataforma (Linux, macOS, Windows) para teste das 27 fontes de dados do BRHealth.
+Script multiplataforma (Linux, macOS, Windows) para teste das 28 fontes de dados do BRHealth.
 Permite testar todas as fontes, por grupo ou individualmente.
 
 Estes testes usam dados simulados e não acessam a rede. Para saber se as fontes estão no ar,
@@ -33,9 +33,9 @@ RESET = "\033[0m" if SUPPORTS_COLOR else ""
 
 ROOT_DIR = pathlib.Path(__file__).resolve().parent.parent
 
-# Catálogo canônico das 27 fontes do BRHealth: (função de teste, ID formal, Nome amigável, Grupo)
+# Catálogo canônico das 28 fontes do BRHealth: (função de teste, ID formal, Nome amigável, Grupo)
 SOURCES = [
-    # DATASUS (11)
+    # DATASUS (12)
     ("datasus_sim", "datasus.sim", "Mortalidade (SIM)", "datasus"),
     ("datasus_sinasc", "datasus.sinasc", "Nascidos Vivos (SINASC)", "datasus"),
     ("datasus_sih", "datasus.sih", "Internações Hospitalares (SIH/RD)", "datasus"),
@@ -47,6 +47,7 @@ SOURCES = [
     ("datasus_siscan", "datasus.siscan", "Câncer / Mamografia / Colo (SISCAN)", "datasus"),
     ("datasus_bps", "datasus.bps", "Preços em Saúde e Fármacos (BPS/CMED)", "datasus"),
     ("datasus_sisab", "datasus.sisab", "Atenção Básica (SISAB / e-SUS APS)", "datasus"),
+    ("datasus_popsvs", "datasus.popsvs", "População por Município, Sexo e Idade (POPSVS)", "datasus"),
     # IBGE (5)
     ("ibge_censo", "ibge.censo", "Censo Demográfico", "ibge"),
     ("ibge_pnad", "ibge.pnad", "PNAD Contínua", "ibge"),
@@ -109,13 +110,13 @@ def run_single_test(test_fn: str, source_id: str, source_name: str) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Executor multiplataforma de testes das 27 fontes oficiais do BRHealth."
+        description="Executor multiplataforma de testes das 28 fontes oficiais do BRHealth."
     )
     parser.add_argument(
-        "-l", "--list", action="store_true", help="Lista todas as 27 fontes oficiais cadastradas"
+        "-l", "--list", action="store_true", help="Lista todas as 28 fontes oficiais cadastradas"
     )
     parser.add_argument(
-        "-a", "--all", action="store_true", help="Executa o teste de todas as 27 fontes oficiais"
+        "-a", "--all", action="store_true", help="Executa o teste de todas as 28 fontes oficiais"
     )
     parser.add_argument(
         "-p",
@@ -132,7 +133,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.list:
-        print(f"{BOLD}{CYAN}=== Catálogo Oficial das 27 Fontes do BRHealth ==={RESET}\n")
+        print(f"{BOLD}{CYAN}=== Catálogo Oficial das 28 Fontes do BRHealth ==={RESET}\n")
         groups = {
             "datasus": "Fontes Nacionais - DATASUS (11)",
             "ibge": "Fontes Nacionais - IBGE (5)",

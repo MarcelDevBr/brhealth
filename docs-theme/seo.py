@@ -60,8 +60,8 @@ PAGES = {
         "Exemplo com dados reais do SIH 2024: internações por condições sensíveis à atenção primária (Portaria 221/2008) e seu custo em Campinas, SP.",
     ),
     "CATALOGO_BASES.md": (
-        "Bases de dados de saúde do Brasil: 27 fontes oficiais",
-        "Catálogo de 27 bases de saúde: SIM, SIH, SINASC, SINAN, SIA, CNES, SISVAN, Censo, PNAD, INMET, OMS e outras, com anos disponíveis e limites.",
+        "Bases de dados de saúde do Brasil: 28 fontes oficiais",
+        "Catálogo de 28 bases de saúde: SIM, SIH, SINASC, SINAN, SIA, CNES, SISVAN, Censo, PNAD, INMET, OMS e outras, com anos disponíveis e limites.",
     ),
     "ALTERNATIVAS.md": (
         "PySUS, microdatasus, healthbR ou BRHealth: qual usar",

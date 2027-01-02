@@ -134,6 +134,12 @@ def sih(
     assign_h3: Optional[int] = None,
     enrich_csap: bool = True,
 ) -> RecordBatchWrapper: ...
+def municipal_table(
+    uf: str,
+    year: int,
+    hospital_ufs: Optional[List[str]] = None,
+    max_cache_days: Optional[int] = None,
+) -> RecordBatchWrapper: ...
 def sisab(
     uf: Optional[str] = None,
     year: int = 2023,

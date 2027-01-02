@@ -19,6 +19,7 @@ use brhealth_core::domain::catalog::{
     source_variables as core_source_variables,
 };
 use brhealth_core::domain::i18n::Locale;
+use brhealth_core::domain::ports::outbound::PortError;
 use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::transforms::ibge::validate_ibge_code as core_validate_ibge;
@@ -211,6 +212,33 @@ fn fetch_source(
     ))
 }
 
+/// Tabela por município e ano. Retorna `list(data, manifest, notes)`.
+#[extendr]
+fn municipal_table_r(uf: &str, year: i32, hospital_ufs: Vec<String>) -> extendr_api::Result<List> {
+    let to_error = |e: PortError| Error::Other(e.to_string());
+    let year =
+        u16::try_from(year).map_err(|_| Error::Other(format!("Ano inválido: {year}")))?;
+    let rt = tokio::runtime::Runtime::new()
+        .map_err(|e| Error::Other(format!("Falha ao inicializar runtime Tokio: {e}")))?;
+    let app = BRHealthApplicationService::standard_in_memory().map_err(to_error)?;
+    let options = PipelineExecutionOptions {
+        persist_to_cache: true,
+        ..PipelineExecutionOptions::default()
+    };
+    let table = rt
+        .block_on(app.municipal_table(uf, year, &hospital_ufs, &options))
+        .map_err(to_error)?;
+    let manifest = table
+        .manifest
+        .to_json()
+        .map_err(|e| Error::Other(e.to_string()))?;
+    Ok(list!(
+        data = table.batch.into_arrow_robj()?,
+        manifest = manifest,
+        notes = table.notes
+    ))
+}
+
 /// Lê um `.dbc` ou `.dbf` local e retorna `list(data, manifest, warnings)`.
 ///
 /// `columns` vazio lê todas as colunas; `encoding` vazio usa a declarada no arquivo.
@@ -319,6 +347,7 @@ extendr_module! {
     fn source_variables_json;
     fn source_dictionary_json;
     fn fetch_source;
+    fn municipal_table_r;
     fn read_dbc_file;
     fn cached_files_json;
     fn is_csap_r;

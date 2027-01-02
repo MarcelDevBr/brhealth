@@ -48,7 +48,7 @@ const IBGE_DV_EXCEPTIONS: [(&str, u8); 9] = [
 ];
 
 /// Siglas e códigos IBGE das 27 Unidades da Federação.
-const UF_IBGE_CODES: [(&str, &str); 27] = [
+pub const UF_IBGE_CODES: [(&str, &str); 27] = [
     ("RO", "11"),
     ("AC", "12"),
     ("AM", "13"),

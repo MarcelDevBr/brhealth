@@ -14,8 +14,9 @@ pub mod tabular;
 use std::sync::Arc;
 
 pub use datasus::{
-    BpsDataSource, CnesDataSource, SiasusDataSource, SihDataSource, SimDataSource, SinanDataSource,
-    SinascDataSource, SipniDataSource, SisabDataSource, SiscanDataSource, SisvanDataSource,
+    BpsDataSource, CnesDataSource, PopSvsDataSource, SiasusDataSource, SihDataSource,
+    SimDataSource, SinanDataSource, SinascDataSource, SipniDataSource, SisabDataSource,
+    SiscanDataSource, SisvanDataSource,
 };
 pub use environmental::{
     BdQueimadasDataSource, InmetDataSource, ProdesDataSource, SisaguaDataSource,
@@ -49,6 +50,7 @@ pub fn create_pack_brasil() -> Vec<Arc<dyn HealthDataSourceSPI>> {
         Arc::new(SiscanDataSource::new()),
         Arc::new(BpsDataSource::new()),
         Arc::new(SisabDataSource::new()),
+        Arc::new(PopSvsDataSource::new()),
         // 2. IBGE - Demografia, Condições de Vida, Orçamentos e Gestão
         Arc::new(IbgeCensoDataSource::new()),
         Arc::new(IbgePnadDataSource::new()),

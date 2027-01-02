@@ -19,7 +19,7 @@ O BRHealth oferece três formas equivalentes e independentes de executar os test
 
 ## 1. Execução Completa da Suíte de Testes
 
-Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule), doc-tests matemáticos, testes granulares das 27 fontes e testes da CLI binária.
+Executa o pipeline completo de validação do workspace: compilação estática, clippy rigoroso com `-D warnings`, testes unitários, testes de integração dos country packs, bindings Python (PyCapsule), doc-tests matemáticos, testes granulares das 28 fontes e testes da CLI binária.
 
 ```bash
 # Universal (Linux, macOS, Windows)
@@ -84,16 +84,16 @@ brhealth status                            # o mesmo, pela linha de comando
 
 Resultados: `OK` (baixou e leu), `SUSPEITA`, `VAZIA`, `ERRO` e `CADASTRO` (a fonte exige cadastro, caso do IHME). `OK` não quer dizer que todos os valores foram conferidos: veja [Decisões Metodológicas](../docs/DECISOES_METODOLOGICAS.md).
 
-## 4. Testes por Fonte sem Internet (27 Fontes)
+## 4. Testes por Fonte sem Internet (28 Fontes)
 
 Usa trechos gravados no repositório. Não mostra se a fonte está no ar.
 
-Permite testar de forma isolada, por grupo ou exaustiva cada uma das **27 fontes oficiais** suportadas pelo motor analítico BRHealth (DATASUS, IBGE, MDS, órgãos ambientais e fontes globais/supranacionais).
+Permite testar de forma isolada, por grupo ou exaustiva cada uma das **28 fontes oficiais** suportadas pelo motor analítico BRHealth (DATASUS, IBGE, MDS, órgãos ambientais e fontes globais/supranacionais).
 
 ```bash
 # Universal (Linux, macOS, Windows)
-python3 scripts/test_sources.py --list               # Listar todas as 27 fontes
-python3 scripts/test_sources.py --all                # Testar todas as 27 fontes
+python3 scripts/test_sources.py --list               # Listar todas as 28 fontes
+python3 scripts/test_sources.py --all                # Testar todas as 28 fontes
 python3 scripts/test_sources.py --pack brasil        # Testar 21 fontes nacionais
 python3 scripts/test_sources.py --pack global        # Testar 6 fontes globais
 python3 scripts/test_sources.py datasus.sim          # Testar fonte individual SIM

@@ -39,7 +39,7 @@ Run-Step "Linter de Alta Rigidez (cargo clippy)" { cargo clippy --workspace --al
 Run-Step "Testes Unitários e de Integração" { cargo test -p brhealth-core -p brhealth-ffi -p brhealth-cli }
 Run-Step "Testes do Módulo Python" { cargo test -p brhealth-python }
 Run-Step "Doc-tests da Documentação Formal (LaTeX)" { cargo test --doc }
-Run-Step "Validação Granular das 27 Fontes Oficiais" { cargo test -p brhealth-core --test test_each_source --test test_real_excerpts }
+Run-Step "Validação Granular das 28 Fontes Oficiais" { cargo test -p brhealth-core --test test_each_source --test test_real_excerpts }
 Run-Step "Testes da Interface CLI Nativa" { cargo test --test test_cli }
 
 $TotalTimer.Stop()

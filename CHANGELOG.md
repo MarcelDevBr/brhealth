@@ -31,6 +31,8 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Tabela por município e ano:** `municipal_table()` em Python e R junta população, internações, CSAP e cobertura da atenção primária. Traz a taxa com intervalo e a razão padronizada por sexo e idade, igual à do R nos 295 municípios de Santa Catarina.
+- **População por município, sexo e idade:** nova base `datasus.popsvs`, de 2000 em diante. É a 28ª base.
 - **SIH com sexo, idade e raça/cor:** colunas `sex`, `age_years` e `race_ethnicity`, também como filtro e grupo na consulta do MCP. Iguais ao TabNet nas internações por asma de Campinas, 2024.
 - **Medidas epidemiológicas em Python e R:** taxa, proporção, razão de taxas, risco relativo, odds ratio, diferença de riscos, frações atribuíveis e taxa padronizada, todas com intervalo de confiança e conferidas com o R em 109 casos. RMP, excesso de mortalidade, semana epidemiológica, I de Moran e taxas suavizadas, que só existiam em Rust, também chegaram às duas linguagens.
 - **Fórmulas e rastro:** `formula()` em Python e `formula_info()` em R devolvem equação em LaTeX, suposições, quando não usar e referências. Cada resultado traz os valores de entrada e a versão do programa. Veja [docs/FORMULAS.md](docs/FORMULAS.md).

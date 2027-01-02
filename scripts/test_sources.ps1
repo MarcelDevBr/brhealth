@@ -27,6 +27,7 @@ $Sources = @(
     @{ Fn="datasus_siscan"; Id="datasus.siscan"; Name="Câncer / Mamografia / Colo (SISCAN)"; Group="datasus" },
     @{ Fn="datasus_bps"; Id="datasus.bps"; Name="Preços em Saúde e Fármacos (BPS/CMED)"; Group="datasus" },
     @{ Fn="datasus_sisab"; Id="datasus.sisab"; Name="Atenção Básica (SISAB / e-SUS APS)"; Group="datasus" },
+    @{ Fn="datasus_popsvs"; Id="datasus.popsvs"; Name="População por Município, Sexo e Idade (POPSVS)"; Group="datasus" },
     # IBGE
     @{ Fn="ibge_censo"; Id="ibge.censo"; Name="Censo Demográfico"; Group="ibge" },
     @{ Fn="ibge_pnad"; Id="ibge.pnad"; Name="PNAD Contínua"; Group="ibge" },
@@ -50,7 +51,7 @@ $Sources = @(
 )
 
 if ($List) {
-    Write-Host "=== Catálogo Oficial das 27 Fontes do BRHealth (PowerShell) ===" -ForegroundColor Cyan
+    Write-Host "=== Catálogo Oficial das 28 Fontes do BRHealth (PowerShell) ===" -ForegroundColor Cyan
     $Sources | Group-Object Group | ForEach-Object {
         Write-Host "`n▶ Grupo: $($_.Name.ToUpper()) ($($_.Count) fontes)" -ForegroundColor Magenta
         $_.Group | ForEach-Object {

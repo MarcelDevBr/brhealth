@@ -19,7 +19,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${ROOT_DIR}"
 
-# Lista canônica das 27 fontes oficiais suportadas pelo BRHealth
+# Lista canônica das 28 fontes oficiais suportadas pelo BRHealth
 DATASUS_SOURCES=(
     "datasus_sim:datasus.sim:Mortalidade (SIM)"
     "datasus_sinasc:datasus.sinasc:Nascidos Vivos (SINASC)"
@@ -32,6 +32,7 @@ DATASUS_SOURCES=(
     "datasus_siscan:datasus.siscan:Câncer / Mamografia / Colo (SISCAN)"
     "datasus_bps:datasus.bps:Preços em Saúde e Fármacos (BPS/CMED)"
     "datasus_sisab:datasus.sisab:Atenção Básica (SISAB / e-SUS APS)"
+    "datasus_popsvs:datasus.popsvs:População por Município, Sexo e Idade (POPSVS)"
 )
 
 IBGE_SOURCES=(
@@ -65,8 +66,8 @@ GLOBAL_SOURCES=(
 print_help() {
     echo -e "${BOLD}Uso:${RESET} ./scripts/test_sources.sh [OPÇÕES | FONTE]"
     echo -e "\n${BOLD}Exemplos de uso:${RESET}"
-    echo -e "  ./scripts/test_sources.sh --all                Testa todas as 27 fontes oficiais"
-    echo -e "  ./scripts/test_sources.sh --list               Lista todas as 27 fontes disponíveis"
+    echo -e "  ./scripts/test_sources.sh --all                Testa todas as 28 fontes oficiais"
+    echo -e "  ./scripts/test_sources.sh --list               Lista todas as 28 fontes disponíveis"
     echo -e "  ./scripts/test_sources.sh --pack brasil        Testa todas as 20 fontes nacionais do Pack Brasil"
     echo -e "  ./scripts/test_sources.sh --pack global        Testa as 6 fontes do Pack Global"
     echo -e "  ./scripts/test_sources.sh --pack datasus       Testa as 10 fontes do DATASUS"
@@ -182,7 +183,7 @@ case "$1" in
         ;;
     -a|--all)
         echo -e "${BOLD}${CYAN}================================================================${RESET}"
-        echo -e "${BOLD}${CYAN}       BRHealth - Teste Exaustivo de Todas as 27 Fontes         ${RESET}"
+        echo -e "${BOLD}${CYAN}       BRHealth - Teste Exaustivo de Todas as 28 Fontes         ${RESET}"
         echo -e "${BOLD}${CYAN}================================================================${RESET}"
         
         test_source_group "DATASUS" "${DATASUS_SOURCES[@]}" || TOTAL_FAILED=$((TOTAL_FAILED + $?))

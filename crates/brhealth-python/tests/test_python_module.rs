@@ -14,7 +14,7 @@ fn test_python_engine_initialization_and_methods() {
     Python::initialize();
     Python::attach(|_py| {
         let engine = brhealth::Engine::new().unwrap();
-        assert_eq!(engine.source_count(), 27);
+        assert_eq!(engine.source_count(), 28);
         let sources = engine.list_sources();
         assert!(sources.contains(&"datasus.sim".to_string()));
         assert!(sources.contains(&"datasus.sisab".to_string()));
