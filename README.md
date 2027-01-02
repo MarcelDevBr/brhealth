@@ -229,7 +229,7 @@ Para R, C++ e Java, veja a [Instalação](https://marceldevbr.github.io/brhealth
 | Entender a arquitetura e as tecnologias | [Arquitetura](https://marceldevbr.github.io/brhealth/architecture/sdd_brhealth/) |
 | Acrescentar uma base | [Guia de extensão](https://marceldevbr.github.io/brhealth/EXTENDING_BRHEALTH/) |
 | Contribuir | [CONTRIBUTING.md](https://github.com/MarcelDevBr/brhealth/blob/main/CONTRIBUTING.md) |
-| Ver o que mudou e o que vem | [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md) · [Próximos passos](https://marceldevbr.github.io/brhealth/ROADMAP/) |
+| Ver o que mudou e o que vem | [CHANGELOG](https://github.com/MarcelDevBr/brhealth/blob/main/CHANGELOG.md) · [Planejamento](https://marceldevbr.github.io/brhealth/PLANEJAMENTO/) |
 
 Dúvida ou erro? [Abra uma issue](https://github.com/MarcelDevBr/brhealth/issues).
 

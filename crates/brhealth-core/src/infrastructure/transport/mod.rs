@@ -7,12 +7,14 @@
 pub mod ftp;
 pub mod health_check;
 pub mod http;
+pub mod inspecting;
 pub mod recording;
 mod stream;
 
 pub use ftp::{AsyncFtpTransport, FtpClientConfig};
 pub use health_check::{HealthReport, SourceHealthChecker, SourceHealthEntry, SourceStatus};
 pub use http::{AsyncHttpTransport, HttpClientConfig};
+pub use inspecting::InspectingTransport;
 pub use recording::RecordingTransport;
 
 use std::collections::HashMap;

@@ -71,7 +71,7 @@ print(internacoes[["admission_date", "main_diagnosis_icd10", "is_csap"]].head())
 - [Rust, C++ e Java](DESENVOLVEDORES.md)
 - [Acrescentar uma base](EXTENDING_BRHEALTH.md)
 - [Testes e publicação](CICD_AND_WORKFLOWS.md)
-- [O que vem a seguir](ROADMAP.md)
+- [Planejamento e andamento](PLANEJAMENTO.md)
 
 ## Registros históricos
 

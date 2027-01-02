@@ -109,6 +109,7 @@ MOVED = {
     "BRHealth_API_Python_Ciencia_de_Dados": "PYTHON_GUIDE.md",
     "BRHealth_Analise_Tecnica": "historico/BRHealth_Analise_Tecnica.md",
     "ROADMAP_MELHORIAS": "historico/ROADMAP_MELHORIAS.md",
+    "ROADMAP": "PLANEJAMENTO.md",
     "STATUS_BOARD": "historico/STATUS_BOARD.md",
     "academic/AGENTIC_FRAMEWORK_PLAYBOOK": "historico/AGENTIC_FRAMEWORK_PLAYBOOK.md",
     "academic/QA_AUDIT_REPORT": "historico/QA_AUDIT_REPORT.md",

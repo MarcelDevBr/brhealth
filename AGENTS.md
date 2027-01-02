@@ -55,6 +55,7 @@ Este arquivo vale para pessoas e para qualquer agente de IA.
 | `crates/brhealth-python/`, `crates/brhealth-r/` | Pacotes de Python e R. **O R tem o próprio `Cargo.lock`**, em `src/rust/` |
 | `crates/brhealth-cli/`, `crates/brhealth-mcp/` | Linha de comando e servidor para IA |
 | `crates/brhealth-ffi/`, `bindings/` | Interface C, usada por C++ e Java |
+| `docs/PLANEJAMENTO.md` | Andamento, próximos passos e especificações (`docs/planejamento/`). Atualize ao começar e ao terminar um trabalho |
 | `docs/` | Site e manual. `docs/historico/` é registro antigo: não siga como instrução |
 | `incubadora/` | Código guardado para uso futuro, fora da compilação |
 

@@ -43,6 +43,10 @@ pub enum Commands {
         /// Saída em JSON.
         #[arg(long)]
         json: bool,
+
+        /// Grava neste arquivo como as amostras estão agora, em vez de comparar com a referência.
+        #[arg(long, value_name = "ARQUIVO")]
+        save_reference: Option<std::path::PathBuf>,
     },
 
     /// Calcula e valida o Dígito Verificador (DV) do IBGE pelo algoritmo de Luhn Módulo 10.

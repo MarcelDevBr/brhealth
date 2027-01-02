@@ -31,6 +31,8 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Integridade das fontes:** `brhealth status` compara cada amostra com um retrato guardado e mostra `MUDOU` quando uma coluna some, fica vazia ou com um único valor, ou quando faltam linhas. `--save-reference` grava um retrato novo.
+- **Planejamento:** [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) reúne andamento, próximos passos e especificações.
 - **Tabela por município e ano:** `municipal_table()` em Python e R junta população, internações, CSAP e cobertura da atenção primária. Traz a taxa com intervalo e a razão padronizada por sexo e idade, igual à do R nos 295 municípios de Santa Catarina.
 - **População por município, sexo e idade:** nova base `datasus.popsvs`, de 2000 em diante. É a 28ª base.
 - **SIH com sexo, idade e raça/cor:** colunas `sex`, `age_years` e `race_ethnicity`, também como filtro e grupo na consulta do MCP. Iguais ao TabNet nas internações por asma de Campinas, 2024.
@@ -58,7 +60,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - `engine.cache.files()` no Python e `cached_files()` no R, para abrir o cache no Polars, DuckDB ou Arrow sem carregá-lo inteiro.
 - Andamento do download, quando o programa roda num terminal.
 - Teste semanal de todas as fontes no GitHub (`fontes.yml`).
-- Páginas [Quando usar outra ferramenta](docs/ALTERNATIVAS.md) e [O que vem a seguir](docs/ROADMAP.md).
+- Páginas [Quando usar outra ferramenta](docs/ALTERNATIVAS.md) e [Planejamento e andamento](docs/PLANEJAMENTO.md).
 - `examples/nova_fonte.rs`, um exemplo compilado de como acrescentar uma fonte.
 - Pacote R com `fetch_source()` e `provenance()`, testado no CI.
 
@@ -66,6 +68,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Arquivos `.dbc`:** lidos em blocos. No SIA de São Paulo de dezembro de 2011 (4,5 milhões de linhas), o pico de memória caiu de 2,4 GB para 0,75 GB, com o mesmo resultado.
 
 ### Corrigido
+- **SISAGUA com `row_limit`:** os coliformes e a *E. coli* vinham vazios. Agora a leitura vai até o fim do arquivo para completar cada amostra. Sem `row_limit`, já estava certo.
 - **Dicionário de raça/cor do SIH:** trocava parda e amarela, porque usava os códigos do SIM. No SIH, 3 é parda e 4 é amarela.
 - **Documentação:** fórmulas, avisos, menus e links internos que apareciam quebrados no GitHub ou no site. `scripts/check_markdown.py` confere isso em cada pull request.
 - **Cache em Python, R e C:** era lido, mas nunca gravado, e cada consulta baixava tudo de novo. Agora a cópia é gravada, compactada e conferida pelo SHA-256 antes do uso.

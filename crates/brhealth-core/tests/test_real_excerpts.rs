@@ -199,6 +199,23 @@ async fn test_source_environmental_sisagua() {
     assert_rejects_garbage(&source, &params).await;
 }
 
+/// Os parâmetros de uma amostra ficam espalhados pelo arquivo: o limite não pode esvaziá-los.
+#[tokio::test]
+async fn test_sisagua_row_limit_keeps_every_parameter() {
+    let source = SisaguaDataSource::new();
+    let file = zipped(&[("agua.csv", excerpt!("sisagua_2022.csv"))]);
+    let columns = "free_residual_chlorine_mg_l turbidity_ntu total_coliforms_detected escherichia_coli_detected fluoride_mg_l";
+    let all = fetch(&source, &query(2022, None, &[]), file.clone(), &[])
+        .await
+        .unwrap();
+    assert_eq!(all.num_rows(), 2);
+    assert_eq!(row(&all, 1, columns), "0.18|3.0|true|true|0.06");
+    let limited = query(2022, None, &[("row_limit", "1")]);
+    let first = fetch(&source, &limited, file, &[]).await.unwrap();
+    assert_eq!(first.num_rows(), 1);
+    assert_eq!(row(&first, 0, columns), "1.84|1.2|false|false|");
+}
+
 #[tokio::test]
 async fn test_source_environmental_bdqueimadas() {
     let source = BdQueimadasDataSource::new();

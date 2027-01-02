@@ -18,6 +18,7 @@ O arquivo real manda. Baixe e abra antes de mudar o código: nem o dicionário n
 | Falha às vezes | Servidor do órgão instável. Tente mais tarde antes de mexer |
 | Erro de coluna | O layout mudou naquele ano. Compare um ano antigo e um recente |
 | CRC-32 ou fim inesperado | Download incompleto. Apague o cache e repita |
+| `MUDOU` | A origem mudou ou o leitor quebrou. Abra o arquivo original antes de aceitar com `--save-reference` |
 | `SUSPEITA` ou coluna toda nula | Nome ou formato do campo mudou |
 | Acentos trocados | Codificação: o DATASUS usa CP850 em parte dos arquivos |
 
@@ -33,6 +34,7 @@ Siga `docs/EXTENDING_BRHEALTH.md`, que tem o contrato, um exemplo compilado e a 
 - Trecho pequeno do arquivo **real** em `tests/fixtures/`, com linhas e soma de uma coluna conferidas por **outro programa**.
 - Teste de campo vazio (`null`) e de coluna ausente (erro).
 - `brhealth status` mostra `OK`. Isso só diz que leu: confira também um total com o publicado (skill `conferir-resultado`).
+- Fonte nova: amostra em `crates/brhealth-cli/src/status/samples.rs` e retrato gravado com `brhealth status <id> --save-reference crates/brhealth-cli/src/status/reference.json`. Coluna vazia no retrato precisa de motivo escrito na fonte.
 - `docs/CATALOGO_BASES.md` e `CHANGELOG.md` atualizados.
 
 ## Leitores de .dbc e .dbf

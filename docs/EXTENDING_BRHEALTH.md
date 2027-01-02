@@ -110,6 +110,13 @@ registry.register(SimFetalSource);
 
 Para incluí-la no BRHealth, crie o arquivo em `crates/brhealth-core/src/sources/<órgão>/`, declare-o no `mod.rs` da pasta e acrescente-o a `create_pack_brasil` ou `create_pack_global`, em `sources/mod.rs`. Python, R, linha de comando, C e Java passam a enxergá-la sem mais mudanças.
 
+Por fim, defina a amostra da verificação semanal em `crates/brhealth-cli/src/status/samples.rs` e grave o retrato dela:
+
+```bash
+cargo run --release -p brhealth-cli -- status datasus.sim_fetal \
+  --save-reference crates/brhealth-cli/src/status/reference.json
+```
+
 ## 4. Fonte declarativa, sem Rust
 
 Se os dados já estão em **Arrow IPC (formato stream)**, basta um manifesto YAML:

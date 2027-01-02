@@ -656,7 +656,7 @@ Consulta internações, óbitos e nascimentos. O guia [Servidor MCP](ai/BRHEALTH
 | Comando | O que faz |
 |---|---|
 | `brhealth sources` | Lista as 28 fontes |
-| `brhealth status [texto]` | Baixa uma amostra de cada fonte e mostra quais respondem |
+| `brhealth status [texto]` | Baixa uma amostra de cada fonte, mostra quais respondem e avisa se colunas ou linhas mudaram |
 | `brhealth fetch` | Baixa uma base e, com `--out-parquet`, grava o resultado |
 | `brhealth convert ARQUIVO -o SAIDA` | Converte `.dbc` ou `.dbf` para CSV ou Parquet |
 | `brhealth csap CID` | Diz se um CID-10 é internação evitável e o grupo |

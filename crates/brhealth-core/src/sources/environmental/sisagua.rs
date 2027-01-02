@@ -147,7 +147,7 @@ impl HealthDataSourceSPI for SisaguaDataSource {
             // O número da amostra se repete entre municípios e coletas
             let mut positions: HashMap<String, usize> = HashMap::new();
             let mut samples: Vec<Sample> = Vec::new();
-            while samples.len() < limit && table.advance()? {
+            while table.advance()? {
                 if uf.is_some_and(|(sigla, _)| !table.equals(state, sigla)) {
                     continue;
                 }
@@ -173,23 +173,30 @@ impl HealthDataSourceSPI for SisaguaDataSource {
                     &field(point),
                 ]
                 .join("|");
-                let position = *positions.entry(key).or_insert_with(|| {
-                    samples.push(Sample {
-                        id: id.to_string(),
-                        date: collected.as_deref().and_then(parse_iso_date),
-                        city: table
-                            .text(city)
-                            .and_then(|code| harmonize_ibge_code(&code).ok()),
-                        system: table.text(system).map(Into::into),
-                        point: table.text(point).map(Into::into),
-                        coliforms: None,
-                        e_coli: None,
-                        chlorine: None,
-                        turbidity: None,
-                        fluoride: None,
-                    });
-                    samples.len() - 1
-                });
+                let position = match positions.get(&key) {
+                    Some(position) => *position,
+                    // Os parâmetros de uma amostra ficam espalhados pelo arquivo: o limite impede
+                    // amostras novas, mas a leitura segue até o fim para completar as que entraram
+                    None if samples.len() >= limit => continue,
+                    None => {
+                        samples.push(Sample {
+                            id: id.to_string(),
+                            date: collected.as_deref().and_then(parse_iso_date),
+                            city: table
+                                .text(city)
+                                .and_then(|code| harmonize_ibge_code(&code).ok()),
+                            system: table.text(system).map(Into::into),
+                            point: table.text(point).map(Into::into),
+                            coliforms: None,
+                            e_coli: None,
+                            chlorine: None,
+                            turbidity: None,
+                            fluoride: None,
+                        });
+                        positions.insert(key, samples.len() - 1);
+                        samples.len() - 1
+                    }
+                };
                 if let (Some(parameter), Some(result)) = (table.text(parameter), table.text(result))
                 {
                     samples[position].record(&parameter, &result);
