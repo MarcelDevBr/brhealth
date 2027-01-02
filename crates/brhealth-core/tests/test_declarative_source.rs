@@ -7,13 +7,13 @@
 use std::sync::Arc;
 
 use arrow::record_batch::RecordBatch;
-use async_trait::async_trait;
 use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::declarative::DeclarativeDataSource;
-use brhealth_core::domain::ports::outbound::{PortError, TransportPort};
+use brhealth_core::domain::ports::outbound::PortError;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
+use brhealth_core::infrastructure::transport::MockTransport;
 
 const SAMPLE_YAML: &str = r#"
 source_id: "who_gho_mortality"
@@ -33,19 +33,15 @@ schema_columns:
     data_type: "float32"
 "#;
 
-struct FixedTransport(Vec<u8>);
-
-#[async_trait]
-impl TransportPort for FixedTransport {
-    async fn fetch_bytes(&self, _uri: &str) -> Result<Vec<u8>, PortError> {
-        Ok(self.0.clone())
-    }
-}
-
 async fn fetch(bytes: Vec<u8>) -> Result<Vec<RecordBatch>, PortError> {
     let source = DeclarativeDataSource::from_yaml_str(SAMPLE_YAML)?;
+    let transport = MockTransport::new();
+    transport.register_response(
+        "https://ghoapi.azureedge.net/api/WHOSIS_000001?year=2023",
+        bytes,
+    );
     let context = SourceExecutionContext {
-        transport: Arc::new(FixedTransport(bytes)),
+        transport: Arc::new(transport),
         decompressor: Arc::new(DbcDecompressor::default()),
     };
     let params = DataQueryParams {

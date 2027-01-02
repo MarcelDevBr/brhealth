@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== BRHealth: Pipeline Analítico Completo SIM / DATASUS ===");
 
     // 1. Localizar arquivo de fixture real DATASUS (.dbc)
-    let fixture_path = PathBuf::from("crates/brhealth-core/tests/fixtures/doac2022.dbc");
+    let fixture_path = PathBuf::from("crates/brhealth-core/tests/fixtures/fontes/doac2022.dbc");
     if !fixture_path.exists() {
         eprintln!("Fixture não encontrada em: {:?}. Encerrando.", fixture_path);
         return Ok(());

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 #[test]
 fn test_decompress_real_datasus_dbc_fixture() {
     let mut fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    fixture_path.push("tests/fixtures/doac2022.dbc");
+    fixture_path.push("tests/fixtures/fontes/doac2022.dbc");
 
     if !fixture_path.exists() {
         eprintln!(
@@ -110,7 +110,7 @@ fn test_chunked_reading_matches_whole_file() {
     use brhealth_core::decoders::dbf::{DbfDecoder, reader::DbfStreamReader};
     use brhealth_core::domain::ports::outbound::DecompressorPort;
 
-    let dbc = include_bytes!("fixtures/RDAC2201.dbc");
+    let dbc = include_bytes!("fixtures/fontes/RDAC2201.dbc");
     let decompressor = DbcDecompressor::new().unwrap();
     let dbf = decompressor.decompress(dbc).unwrap();
     let columns = ["N_AIH", "DT_INTER", "VAL_TOT", "MORTE"];

@@ -18,43 +18,31 @@ use brhealth_core::application::{
     BRHealthApplicationService, MunicipalTable, PipelineExecutionOptions,
 };
 use brhealth_core::decoders::dbc::DbcDecompressor;
-use brhealth_core::domain::ports::outbound::{PortError, TransportPort};
+use brhealth_core::domain::ports::outbound::PortError;
 use brhealth_core::domain::source_spi::{
     DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
 };
 use brhealth_core::infrastructure::state::MemorySyncState;
+use brhealth_core::infrastructure::transport::MockTransport;
 use brhealth_core::sources::datasus::PopSvsDataSource;
 
 const POPULATION: &str = "ftp://ftp.datasus.gov.br/dissemin/publicos/IBGE/POPSVS/POPSBR22.zip";
 const COVERAGE: &str = "https://relatorioaps-prd.saude.gov.br/cobertura/aps?unidadeGeografica=MUNICIPIO&coUf=12&nuCompInicio=202201&nuCompFim=202212";
 
-struct Files(HashMap<String, Vec<u8>>);
-
-#[async_trait::async_trait]
-impl TransportPort for Files {
-    async fn fetch_bytes(&self, uri: &str) -> Result<Vec<u8>, PortError> {
-        self.0
-            .get(uri)
-            .cloned()
-            .ok_or_else(|| PortError::ResourceNotFound(uri.to_string()))
-    }
-}
-
 fn context(months: u8) -> Arc<SourceExecutionContext> {
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fontes");
     let read = |name: &str| std::fs::read(fixtures.join(name)).unwrap();
-    let mut files = HashMap::from([
-        (POPULATION.to_string(), read("POPSBR22.zip")),
-        (COVERAGE.to_string(), read("fontes/sisab_aps_ac_2022.json")),
-    ]);
+    let transport = MockTransport::new();
+    transport.register_response(POPULATION, read("POPSBR22.zip"));
+    transport.register_response(COVERAGE, read("sisab_aps_ac_2022.json"));
     for month in 1..=months {
-        files.insert(
-            format!("ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDAC22{month:02}.dbc"),
+        transport.register_response(
+            &format!("ftp://ftp.datasus.gov.br/dissemin/publicos/SIHSUS/200801_/Dados/RDAC22{month:02}.dbc"),
             read("RDAC2201.dbc"),
         );
     }
     Arc::new(SourceExecutionContext {
-        transport: Arc::new(Files(files)),
+        transport: Arc::new(transport),
         decompressor: Arc::new(DbcDecompressor::new().unwrap()),
     })
 }

@@ -2,7 +2,7 @@
 # Licensed under the GNU Affero General Public License v3 (AGPLv3)
 # or a commercial license agreement directly with the author.
 #
-# Gera crates/brhealth-core/tests/fixtures/measures_r.csv, com que os testes comparam os
+# Gera crates/brhealth-core/tests/fixtures/referencia/measures_r.csv, com que os testes comparam os
 # cálculos do BRHealth. Uso: Rscript scripts/reference_measures.R PASTA_DOS_PACOTES > arquivo.csv
 # Precisa do pacote epitools. Colunas: função, entradas, resultados.
 .libPaths(c(commandArgs(TRUE)[1], .libPaths())); library(epitools)

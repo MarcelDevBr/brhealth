@@ -76,7 +76,7 @@ fn bench_blast_noop(c: &mut Criterion) {
 /// e decodificação completa DBF CP1252 para Apache Arrow `RecordBatch`.
 fn bench_dbc_blast_and_dbf_cp1252(c: &mut Criterion) {
     let mut fixture_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    fixture_path.push("tests/fixtures/doac2022.dbc");
+    fixture_path.push("tests/fixtures/fontes/doac2022.dbc");
 
     let Ok(compressed_bytes) = fs::read(&fixture_path) else {
         eprintln!(

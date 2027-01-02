@@ -2,18 +2,12 @@
 // Licensed under the GNU Affero General Public License v3 (AGPLv3)
 // or a commercial license agreement directly with the author.
 
-//! Testes de integração exaustivos para todos os Country Packs (Brasil e Global).
+//! O que vale para o catálogo inteiro: identificadores, endereços e recusa de arquivo inválido.
 
-use std::collections::HashMap;
-use std::sync::Arc;
-
-use brhealth_core::decoders::dbc::DbcDecompressor;
 use brhealth_core::domain::registry::SourceRegistry;
-use brhealth_core::domain::source_spi::{
-    DataQueryParams, GeographicScope, HealthDataSourceSPI, SourceExecutionContext,
-};
-use brhealth_core::infrastructure::transport::MockTransport;
-use brhealth_core::{create_pack_brasil, create_pack_global};
+use brhealth_core::domain::source_spi::GeographicScope;
+
+use crate::common::*;
 
 /// Troca o ano pedido pelo último coberto pela fonte, quando ele passa do período dela.
 fn within_coverage(source: &dyn HealthDataSourceSPI, params: &DataQueryParams) -> DataQueryParams {

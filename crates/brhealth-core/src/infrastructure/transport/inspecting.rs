@@ -78,7 +78,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_describes_datasus_tables_only() {
-        let dbc = include_bytes!("../../../tests/fixtures/RDAC2201.dbc");
+        let dbc = include_bytes!("../../../tests/fixtures/fontes/RDAC2201.dbc");
         let mock = MockTransport::new();
         for uri in ["ftp://x/RDAC2201.dbc", "https://x/dados.json"] {
             mock.register_response(uri, dbc.to_vec());

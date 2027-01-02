@@ -26,7 +26,7 @@ test_that("SIH returns rows, missing values and provenance", {
 })
 
 test_that("read_dbc keeps the original columns of a local file", {
-  path <- test_path("../../../brhealth-core/tests/fixtures/RDAC2201.dbc")
+  path <- test_path("../../../brhealth-core/tests/fixtures/fontes/RDAC2201.dbc")
   skip_if_not(file.exists(path), "needs the repository files")
   sih <- read_dbc(path)
   expect_equal(dim(sih), c(3977, 113))

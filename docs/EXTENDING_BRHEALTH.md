@@ -180,7 +180,7 @@ Passe a sua implementação em `SourceExecutionContext` ou `BRHealthApplicationS
 
 ## 7. O que um pull request precisa ter
 
-- [ ] **Arquivo real de teste**, pequeno, em `crates/brhealth-core/tests/fixtures/`, com total de linhas e de ao menos uma coluna conferidos por outra ferramenta.
+- [ ] **Arquivo real de teste**, pequeno, em `crates/brhealth-core/tests/fixtures/fontes/`, com total de linhas e de ao menos uma coluna conferidos por outra ferramenta.
 - [ ] **Teste de ausência:** campo vazio resulta em `null`.
 - [ ] **Teste de falha:** arquivo ou coluna inexistente resulta em erro.
 - [ ] **Regra de cálculo nova** documentada em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md), com fórmula e fonte oficial.

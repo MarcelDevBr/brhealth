@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn test_cells_match_an_independent_library() {
         // Gerado com s2sphere 0.2.5, porte em Python da biblioteca original do Google
-        let expected = include_str!("../../../tests/fixtures/s2_cells_s2sphere.csv");
+        let expected = include_str!("../../../tests/fixtures/referencia/s2_cells_s2sphere.csv");
         let mut checked = 0;
         for line in expected.lines().skip(1) {
             let f: Vec<&str> = line.split(',').collect();

@@ -9,6 +9,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS.md](docs/DECISOES_METODOLOGICAS.md), com a lista de resultados que precisam ser refeitos.
 
 ### Mudanças incompatíveis
+- **Scripts:** saem `clean_cache.*` (use `brhealth clean-cache`), `test_sources.*` (use `cargo test -p brhealth-core --test sources`) e as versões `.sh` e `.ps1` de `run_all_tests`.
 - **Colunas:** o que falta na origem é nulo. Antes havia códigos fictícios (`R99`, `Z00`, `U`, `0000000`).
 - **SIA e CNES:** o mês é obrigatório.
 - **Proporções** de CSAP e de custo evitável: sempre de 0 a 1.

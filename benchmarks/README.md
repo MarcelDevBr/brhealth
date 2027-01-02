@@ -47,4 +47,4 @@ Medem só o processamento, com o arquivo já na memória:
 cargo bench -p brhealth-core --bench core_benchmarks
 ```
 
-O arquivo usado é o SIM do Acre de 2022 (`crates/brhealth-core/tests/fixtures/doac2022.dbc`), com SHA-256 `04a015b690068baeb42e7e83165e3b9de43f2881bebdf46f0eea5ad0b9984a51`.
+O arquivo usado é o SIM do Acre de 2022 (`crates/brhealth-core/tests/fixtures/fontes/doac2022.dbc`), com SHA-256 `04a015b690068baeb42e7e83165e3b9de43f2881bebdf46f0eea5ad0b9984a51`.

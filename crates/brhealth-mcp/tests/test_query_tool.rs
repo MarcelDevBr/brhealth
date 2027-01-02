@@ -36,7 +36,8 @@ impl TransportPort for Files {
 }
 
 fn state(remote: bool) -> (McpServerState, TempDir) {
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../brhealth-core/tests/fixtures");
+    let fixtures =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../brhealth-core/tests/fixtures/fontes");
     let read = |name: &str| std::fs::read(fixtures.join(name)).expect("fixture");
     let files = Files(HashMap::from([
         (SIH_JAN, read("RDAC2201.dbc")),

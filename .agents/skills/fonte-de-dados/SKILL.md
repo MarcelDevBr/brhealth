@@ -9,7 +9,7 @@ O arquivo real manda. Baixe e abra antes de mudar o código: nem o dicionário n
 
 ## Fonte que parou
 
-1. **Veja o erro real:** `brhealth status` ou `python3 scripts/check_sources.py`. Os `scripts/test_sources.*` usam dados simulados e não servem para isso.
+1. **Veja o erro real:** `brhealth status` ou `python3 scripts/check_sources.py`. `cargo test --test sources` usa arquivos guardados e não serve para isso.
 2. **Descubra a camada:**
 
 | Sintoma | Provável causa |
@@ -31,7 +31,7 @@ Siga `docs/EXTENDING_BRHEALTH.md`, que tem o contrato, um exemplo compilado e a 
 
 ## Antes de concluir
 
-- Trecho pequeno do arquivo **real** em `tests/fixtures/`, com linhas e soma de uma coluna conferidas por **outro programa**.
+- Teste no arquivo do órgão, em `tests/sources/`. Trecho pequeno do arquivo **real** em `tests/fixtures/fontes/`, com linhas e soma de uma coluna conferidas por **outro programa**.
 - Teste de campo vazio (`null`) e de coluna ausente (erro).
 - `brhealth status` mostra `OK`. Isso só diz que leu: confira também um total com o publicado (skill `conferir-resultado`).
 - Fonte nova: amostra em `crates/brhealth-cli/src/status/samples.rs` e retrato gravado com `brhealth status <id> --save-reference crates/brhealth-cli/src/status/reference.json`. Coluna vazia no retrato precisa de motivo escrito na fonte.
@@ -39,4 +39,4 @@ Siga `docs/EXTENDING_BRHEALTH.md`, que tem o contrato, um exemplo compilado e a 
 
 ## Leitores de .dbc e .dbf
 
-Ficam em `decoders/blast`, `decoders/dbc.rs` e `decoders/dbf`. O `.dbc` é um DBF comprimido com PKWARE DCL (janela de até 4.096 bytes), e o CRC-32 é conferido. Entrada vazia, truncada ou aleatória devolve `Err`, sem pânico nem laço infinito. Confira a mudança com `tests/test_real_excerpts.rs`.
+Ficam em `decoders/blast`, `decoders/dbc.rs` e `decoders/dbf`. O `.dbc` é um DBF comprimido com PKWARE DCL (janela de até 4.096 bytes), e o CRC-32 é conferido. Entrada vazia, truncada ou aleatória devolve `Err`, sem pânico nem laço infinito. Confira a mudança com `tests/sources/`.

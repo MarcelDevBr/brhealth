@@ -17,10 +17,10 @@ Especificação: [Integridade das fontes e organização do repositório](planej
 - [x] Tabela por município e ano
 - [x] Perceber coluna que sumiu, ficou vazia ou com um único valor, e linhas perdidas
 - [x] Retrato de referência das 27 fontes abertas
-- [ ] Uma só versão de cada script
-- [ ] Testes separados por órgão, com simulador e trechos de arquivos em comum
+- [x] Uma só versão de cada script
+- [x] Testes separados por órgão, com simulador e trechos de arquivos em comum
 - [ ] Dividir os arquivos grandes do núcleo
-- [ ] Teste que confere a separação entre as camadas
+- [x] Teste que confere a separação entre as camadas
 
 ## 2. Especificações
 
