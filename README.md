@@ -172,6 +172,8 @@ O total é igual ao do [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?si
 - **AIH não é internação.** No SIH, uma internação longa pode gerar várias linhas. Veja [como contar](https://marceldevbr.github.io/brhealth/MANUAL/#24-cuidados-ao-contar).
 - **Dados administrativos** têm sub-registro e erros de codificação, que nenhum programa corrige.
 - **Colunas:** cada base traz uma seleção padronizada. Para todas as originais, use `read_dbc`.
+- **Renda e leitos por município:** a renda é só a do Censo 2022, e o leito conta na cidade do hospital, não na do morador.
+- **Conferência:** nem toda base pôde ser comparada com um total oficial. Veja [os limites, um a um, e o que fazer](https://marceldevbr.github.io/brhealth/MANUAL/#95-limites-que-você-precisa-conhecer).
 - **Revisão estatística:** os cálculos foram conferidos com o R, mas ainda não passaram pela revisão de um estatístico externo.
 - **R no Windows** não é suportado.
 - Conforme a tarefa, [outra ferramenta](https://marceldevbr.github.io/brhealth/ALTERNATIVAS/) pode servir melhor.

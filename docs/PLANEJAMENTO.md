@@ -38,7 +38,10 @@ Em ordem de prioridade.
 
 ## 4. Conferências em aberto
 
+Os usuários encontram estes limites no [Manual, seção 9.5](MANUAL.md#95-limites-que-você-precisa-conhecer).
+
 - CID-9 para CID-10: a tabela é parcial. Não use em séries que cruzam 1996.
+- Leitos de UTI: falta comparar com o TabNet.
 - CadÚnico: falta um total oficial aberto para comparar.
 - Campinas, 2024: duas internações estão no arquivo do DATASUS e não aparecem no TabNet.
 - Irineópolis (SC), 2023: a razão padronizada de CSAP é 7,8. A contagem confere com o arquivo; a causa não foi investigada.

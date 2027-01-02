@@ -252,6 +252,8 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 | População municipal | Total de cada município em 2024, 2025 e 2026 | 212.583.750, 213.421.037 e 214.211.951 pessoas | **Igual** à [tabela 6579 do IBGE](https://sidra.ibge.gov.br/tabela/6579) em todos os municípios |
 | Tabela municipal, cálculo | 295 municípios de Santa Catarina, 2023 | Contagens, esperado, razão e intervalo da taxa | **Igual** à conta feita no R 4.6.2 com o epitools 0.5.10.1, a partir dos arquivos originais |
 | Tabela municipal, internações | Moradores de Santa Catarina em hospitais de SC, PR e RS, 2023 | 581.226 internações e 23.562 óbitos | [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?sih/cnv/nrsc.def), com hospitais de todo o país: 582.577 e 23.610. Nenhum município acima do TabNet |
+| Tabela municipal, leitos de internação | 295 municípios de Santa Catarina, cada mês de 2023 | Soma dos 12 meses: 189.386 existentes e 135.565 do SUS | **Igual** ao [TabNet](http://tabnet.datasus.gov.br/cgi/deftohtm.exe?cnes/cnv/leiintsc.def) em todos os municípios |
+| Tabela municipal, renda | 295 municípios de Santa Catarina, Censo 2022 | Média e mediana | **Igual** à [tabela 10295 do SIDRA](https://sidra.ibge.gov.br/tabela/10295) |
 | CSAP, classificação | 28.600 códigos, de A00 a Z99.9, com e sem subcategoria | 19 grupos | **Igual** ao [csapAIH 0.0.5.1](https://github.com/fulvionedel/csapAIH), código a código |
 | CSAP, contagem | Moradores de Campinas internados em 2024 | 60.039 internações, 9.200 por CSAP | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp): 60.039 e 9.190. Veja 9.2 |
 | MUNIC | 2021 | Plano de saúde em 5.487 municípios, fundo em 5.548 e conselho em 5.526 | **Igual** às [tabelas 131, 133 e 139 do IBGE](https://ftp.ibge.gov.br/Perfil_Municipios/2021/Tabelas_de_Resultados/xls/) |
@@ -273,6 +275,9 @@ Consultas de 2027-01-01. "Arquivo bruto" é a leitura do mesmo arquivo por um pr
 ### 9.3 O que continua sem conferência externa
 
 - **CadÚnico:** em 12/2022, a leitura dá 41.293.865 famílias e 93.626.078 pessoas. Não achamos total oficial em formato aberto para comparar.
+- **Leitos de UTI:** iguais ao arquivo bruto nos 295 municípios de Santa Catarina em 2023. Não foram comparados com o TabNet.
+- **Irineópolis (SC), 2023:** a razão padronizada de CSAP é 7,8. A contagem confere com o arquivo; a causa não foi investigada.
+- **CID-9 para CID-10:** a tabela é parcial e não serve para séries que cruzam 1996.
 - **INMET e OpenAQ:** não há total oficial publicado. A igualdade com o arquivo bruto mostra que a leitura está certa, não que os sensores estejam.
 - **Pacote R no Windows:** não é suportado. No Linux e no macOS, é testado a cada mudança.
 

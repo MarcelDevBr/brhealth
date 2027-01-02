@@ -38,6 +38,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Planejamento:** [docs/PLANEJAMENTO.md](docs/PLANEJAMENTO.md) reúne andamento, próximos passos e especificações.
 - **Tabela por município e ano:** `municipal_table()` em Python e R junta população, internações, CSAP e cobertura da atenção primária. Traz a taxa com intervalo e a razão padronizada por sexo e idade, igual à do R nos 295 municípios de Santa Catarina.
 - **Leitos e renda na tabela municipal:** leitos de internação e de UTI (média dos 12 meses), leitos do SUS por mil habitantes, conforme o indicador E.3 da RIPSA, e renda domiciliar per capita do Censo 2022. Leitos de internação iguais aos do TabNet nos 295 municípios de Santa Catarina em 2023.
+- **Limites para o usuário:** a seção 9.5 do Manual reúne o que os números não mostram e o que fazer em cada caso.
 - **CNES:** colunas `total_inpatient_beds` e `total_inpatient_beds_sus`. Hospital que só aparece no arquivo de leitos entra no resultado, para nenhum leito sumir do total.
 - **Censo 2022:** renda domiciliar per capita média e mediana por município.
 - **População por município, sexo e idade:** nova base `datasus.popsvs`, de 2000 em diante. É a 28ª base.

@@ -50,7 +50,7 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `ibge.censo` | IBGE Censo Demográfico | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Stable` | Decenal | 1970–2022 | Periodicidade decenal (Censo 2020 adiado para 2022); utilize estimativas ou projeções oficiais para denominadores intercensitários. Renda domiciliar per capita e domicílios, só em 2022. |
+| `ibge.censo` | IBGE Censo Demográfico | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Stable` | Decenal | 1970–2022 | Periodicidade decenal (Censo 2020 adiado para 2022); utilize estimativas ou projeções oficiais para denominadores intercensitários. Renda domiciliar per capita e domicílios, só em 2022; a renda está em reais daquele ano. |
 | `ibge.pnad` | IBGE PNAD Contínua - Pesquisa Nacional por Amostra de Domicílios | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Trimestral | 2012–atual | Uma linha por domicílio; a edição trimestral só tem renda do trabalho. Use o peso amostral e considere o desenho da amostra. |
 | `ibge.pof` | Pesquisa de Orçamentos Familiares (POF) | Instituto Brasileiro de Geografia e Estatística (IBGE) | `Beta` | Quinquenal | 2017–2018 | Uma linha por família. Gastos mensais em reais de janeiro de 2018; use o peso amostral. |
 | `ibge.pense` | Pesquisa Nacional de Saúde do Escolar (PeNSE) | IBGE / Ministério da Saúde | `Beta` | Trienal | 2015 e 2019 | O público muda entre as edições: 9º ano em 2015, 13 a 17 anos em 2019. Use o peso amostral. |
@@ -60,7 +60,7 @@ or a commercial license agreement directly with the author.
 
 | ID Canônico | Nome Oficial (`display_name`) | Órgão Mantenedor | Maturidade | Resolução Temporal | Série Suportada | Principais Ressalvas Metodológicas (`caveats`) |
 | :--- | :--- | :--- | :---: | :--- | :---: | :--- |
-| `mds.cadunico` | CadÚnico - Cadastro Único para Programas Sociais | Ministério do Desenvolvimento e Assistência Social (MDS) | `Beta` | Mensal | 2003–atual | Totais mensais por município, não famílias individuais. Averiguações cadastrais afetam as contagens. |
+| `mds.cadunico` | CadÚnico - Cadastro Único para Programas Sociais | Ministério do Desenvolvimento e Assistência Social (MDS) | `Beta` | Mensal | 2003–atual | Totais mensais por município, não famílias individuais. Averiguações cadastrais afetam as contagens. Sem total oficial aberto para comparar: confira antes de publicar. |
 
 ### 2.4 Clima, Meio Ambiente e Saúde Planetária no Brasil (4 Fontes)
 

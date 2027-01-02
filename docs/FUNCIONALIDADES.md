@@ -94,6 +94,7 @@ As duas linguagens têm parte das funções: dígito verificador do IBGE, CSAP, 
 - As conversões entre CID-9, CID-10, CID-11, SNOMED, ATC e RxNorm são **parciais**. Sem correspondência segura, o resultado é vazio.
 - O pacote de R funciona no Linux e no macOS, não no Windows.
 - No MCP, a consulta aos dados cobre só internações, óbitos e nascimentos.
+- Na tabela por município, a renda é só a do Censo 2022, e o leito conta na cidade do hospital.
 - Validar um código confere o formato e o dígito, não se o cadastro está ativo.
 
-As regras de cálculo e as referências oficiais estão em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md).
+A lista completa, com o que fazer em cada caso, está no [Manual, seção 9.5](MANUAL.md#95-limites-que-você-precisa-conhecer). As regras de cálculo e as referências oficiais estão em [Decisões Metodológicas](DECISOES_METODOLOGICAS.md).

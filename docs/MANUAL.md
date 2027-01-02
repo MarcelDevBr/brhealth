@@ -19,6 +19,7 @@ Este manual mostra, tarefa por tarefa, como usar o BRHealth em **Python**, em **
 | Trabalhar com municípios e mapas | [7](#7-municípios-e-mapas) |
 | Converter códigos de doenças, procedimentos e remédios | [8](#8-doenças-procedimentos-e-medicamentos) |
 | Conferir a qualidade, rastrear um valor até a fonte e citar | [9](#9-qualidade-e-origem-dos-dados) |
+| Saber o que os números não mostram, antes de publicar | [9.5](#95-limites-que-você-precisa-conhecer) |
 | Gerenciar os arquivos baixados | [10](#10-arquivos-guardados-no-computador) |
 | Perguntar a um assistente de IA | [11](#11-usar-com-um-assistente-de-ia) |
 | Ver todos os comandos do terminal | [12](#12-comandos-do-terminal) |
@@ -445,7 +446,7 @@ head(tabela[c("municipality_name", "population", "csap_rate_10k", "csap_ratio")]
 - **A renda é de 2022, para qualquer ano a partir dele.** Antes de 2022, fica vazia: o Censo 2010 mediu de outro jeito. O valor não é corrigido pela inflação.
 - **O ano precisa estar completo.** Com menos de 12 meses publicados, a função dá erro.
 
-Método e limites: [Decisões Metodológicas, 5.7](DECISOES_METODOLOGICAS.md#57-tabela-por-município-e-ano).
+Antes de publicar, veja os [limites](#95-limites-que-você-precisa-conhecer). Método: [Decisões Metodológicas, 5.7](DECISOES_METODOLOGICAS.md#57-tabela-por-município-e-ano).
 
 ### 6.10 Ver e citar a fórmula
 
@@ -611,6 +612,32 @@ import brhealth
 
 print(brhealth.info("datasus.sih")["citation"])
 ```
+
+### 9.5 Limites que você precisa conhecer
+
+Leia antes de publicar um resultado. Se algum se aplica ao seu estudo, declare no texto.
+
+**Tabela por município** ([seção 6.9](#69-comparar-municípios))
+
+| Limite | O que fazer |
+|---|---|
+| A renda existe só para 2022. Anos seguintes repetem o valor; anteriores ficam vazios | Informe que é do Censo 2022, sem correção pela inflação |
+| O leito conta na cidade do hospital, que também atende gente de fora | Não use como medida de acesso dos moradores |
+| Leitos dependem de cada hospital manter o cadastro (CNES) em dia | Investigue saltos de um ano para outro |
+| Os leitos de UTI conferem com o arquivo do DATASUS, mas não foram comparados com o TabNet | Compare com o TabNet se a UTI for central no estudo |
+| Por padrão, só entram internações em hospitais do próprio estado | Em cidade de divisa, inclua os estados vizinhos |
+| Um valor extremo pode vir do jeito como o hospital registra. Em Irineópolis (SC), 2023, `csap_ratio` é 7,8: a contagem está certa, mas a causa não foi investigada | Verifique o hospital local antes de concluir algo sobre a atenção primária |
+
+**Bases e códigos**
+
+| Limite | O que fazer |
+|---|---|
+| CadÚnico: não achamos um total oficial aberto para comparar | Confira o total com o órgão antes de publicar |
+| Conversão de CID-9 para CID-10: é parcial | Não use em séries que cruzam 1996; compare por grupos de causas |
+| SIH: em Campinas, 2024, duas internações em 60.452 estão no arquivo do DATASUS e não no TabNet, sem motivo conhecido | Diferenças muito pequenas podem não ser erro seu |
+| INMET e OpenAQ: não há total oficial. A leitura está certa, mas isso não garante os sensores | Procure falhas e valores estranhos na série |
+
+A lista completa do que foi e do que não foi conferido está em [Decisões Metodológicas, seção 9](DECISOES_METODOLOGICAS.md#9-conferências-e-limites).
 
 ---
 
