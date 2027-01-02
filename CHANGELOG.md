@@ -31,6 +31,7 @@ O método e as referências de cada regra estão em [docs/DECISOES_METODOLOGICAS
 - **Cache:** formato novo. A primeira consulta de cada base baixa de novo.
 
 ### Adicionado
+- **Arquivos locais:** `read_dbc()` em Python e R e `brhealth convert` na linha de comando abrem um `.dbc` ou `.dbf` que já está no computador, com todas as colunas originais. Em Rust, `infrastructure::storage::local_table::read_local_table`.
 - **Guias:** como baixar dados do DATASUS em Python, ler arquivos `.dbc` e contar internações por município.
 - **Buscadores:** título e descrição próprios nas páginas principais (`docs-theme/seo.py`), links do projeto no PyPI e registros internos antigos fora do índice.
 - **MCP:** `query_health_data` conta internações, óbitos e nascidos vivos direto dos arquivos do DATASUS e devolve só totais, com o SHA-256 de cada arquivo.

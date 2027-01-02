@@ -7,6 +7,7 @@ Type stubs para o pacote brhealth.
 Fornece suporte a autocompletar e tipagem estática para VS Code, PyCharm, MyPy e Google Colab.
 """
 
+import os
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 __version__: str
@@ -84,6 +85,11 @@ def fetch(
     assign_h3: Optional[int] = None,
     enrich_csap: bool = False,
     extra_filters: Optional[Dict[str, str]] = None,
+) -> RecordBatchWrapper: ...
+def read_dbc(
+    path: Union[str, os.PathLike[str]],
+    columns: Optional[List[str]] = None,
+    encoding: Optional[str] = None,
 ) -> RecordBatchWrapper: ...
 def sim(
     uf: Optional[str] = None,

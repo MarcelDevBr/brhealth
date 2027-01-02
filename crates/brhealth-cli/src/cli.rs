@@ -123,6 +123,24 @@ pub enum Commands {
         out_parquet: Option<PathBuf>,
     },
 
+    /// Converte um arquivo .dbc ou .dbf do DATASUS que já está no computador para CSV ou Parquet.
+    Convert {
+        /// Arquivo .dbc ou .dbf.
+        input: PathBuf,
+
+        /// Arquivo de saída; a extensão (.csv ou .parquet) define o formato.
+        #[arg(short, long)]
+        output: PathBuf,
+
+        /// Só estas colunas, separadas por vírgula (ex: SEXO,CAUSABAS).
+        #[arg(short, long, value_delimiter = ',')]
+        columns: Option<Vec<String>>,
+
+        /// Codificação do texto (cp850 ou cp1252), se os acentos saírem trocados.
+        #[arg(long)]
+        encoding: Option<String>,
+    },
+
     /// Calcula os Anos Potenciais de Vida Perdidos (APVP / YLL) para idades de óbito prematuro.
     Apvp {
         /// Idades de óbito separadas por espaço (ex: 35 42 18 55).

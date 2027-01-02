@@ -5,3 +5,4 @@
 //! Adaptadores de armazenamento colunar persistente.
 
 pub mod hive_parquet;
+pub mod local_table;

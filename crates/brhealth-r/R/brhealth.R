@@ -37,6 +37,32 @@ fetch_source <- function(source_id, uf = NULL, year, month = NULL,
   data
 }
 
+#' Read a DATASUS .dbc or .dbf file from your computer
+#'
+#' Keeps every column with its original name and codes, with no harmonization. Damaged or
+#' incomplete files are an error. Values that do not match the declared type become `NA`, with a
+#' warning.
+#'
+#' @param path Path to the `.dbc` or `.dbf` file.
+#' @param columns Optional character vector with the columns to read.
+#' @param encoding Optional text encoding, `"cp850"` or `"cp1252"`, to replace the one declared in
+#'   the file when accents come out wrong.
+#' @return A `data.frame`. [provenance()] gives the file name and its SHA-256.
+#' @export
+read_dbc <- function(path, columns = NULL, encoding = NULL) {
+  result <- .Call(
+    wrap__read_dbc_file,
+    path.expand(path),
+    as.character(columns),
+    if (is.null(encoding)) "" else as.character(encoding)
+  )
+  if (inherits(result, "error")) stop(result)
+  for (text in result$warnings) warning(basename(path), ": ", text, call. = FALSE)
+  data <- as.data.frame(result$data)
+  attr(data, "brhealth_manifest") <- result$manifest
+  data
+}
+
 #' List the local Parquet files of a source
 #'
 #' Every download is kept in the local cache (`~/.brhealth/cache`). Use the paths to open the data
@@ -56,7 +82,7 @@ cached_files <- function(source_id) {
 #'
 #' Subsetting or transforming a `data.frame` may drop the manifest; read it from the original.
 #'
-#' @param data A `data.frame` returned by [fetch_source()] or its shortcuts.
+#' @param data A `data.frame` returned by [fetch_source()], its shortcuts or [read_dbc()].
 #' @return A list with the engine version, the source files (address, SHA-256, download date) and
 #'   the processing steps.
 #' @export

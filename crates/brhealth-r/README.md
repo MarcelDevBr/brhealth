@@ -52,6 +52,9 @@ provenance(sih_ac)$sources
 
 # 5. Downloads are kept in ~/.brhealth/cache for 30 days; list the Parquet files to open them elsewhere
 cached_files("datasus.sih")
+
+# 6. A .dbc or .dbf file already on your computer, with every original column
+df <- read_dbc("RDAC2201.dbc")
 ```
 
 ## Tests

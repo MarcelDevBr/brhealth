@@ -78,4 +78,4 @@ A primeira consulta baixa os arquivos. As seguintes usam o cache em `~/.brhealth
 
 ## Quando usar outra ferramenta
 
-O BRHealth entrega um conjunto de colunas padronizadas, não todas as do arquivo original. Se você precisa de todos os campos, veja [quando usar outra ferramenta](../ALTERNATIVAS.md), como PySUS e microdatasus.
+Estas funções entregam um conjunto de colunas padronizadas. Para ter todas as do arquivo original, baixe o `.dbc` e [abra com `read_dbc`](ler-arquivo-dbc.md), ou veja [quando usar outra ferramenta](../ALTERNATIVAS.md), como PySUS e microdatasus.

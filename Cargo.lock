@@ -542,6 +542,7 @@ dependencies = [
  "clap",
  "parquet",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

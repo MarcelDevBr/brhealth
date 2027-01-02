@@ -38,6 +38,7 @@ O binário `brhealth` oferece ferramentas analíticas completas acessíveis dire
 | `brhealth mcp` | Inicia o servidor MCP, para agentes de IA. |
 | `brhealth clean-cache` | Apaga o cache gravado pelo BRHealth. |
 | `brhealth fetch` | Executa o pipeline colunar completo (ingestão, harmonização, H3, CSAP e Parquet). |
+| `brhealth convert` | Converte um `.dbc` ou `.dbf` que já está no computador para CSV ou Parquet. |
 
 ---
 

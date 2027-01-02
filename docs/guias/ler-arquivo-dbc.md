@@ -13,38 +13,70 @@ O `.dbc` é o formato em que o DATASUS publica microdados como SIM, SIH, SINASC 
 >
 > Existem outros formatos com a extensão `.dbc`, como os de redes CAN de veículos e os do Visual FoxPro. Esta página trata só do `.dbc` do DATASUS.
 
-## Se você quer os dados, não precisa abrir o arquivo
+## Abrir um arquivo que já está no computador
 
-O BRHealth baixa o `.dbc`, confere se ele está íntegro, descomprime e devolve uma tabela. Informe a base, a UF e o ano:
+Em Python:
+
+<!-- sem-teste: usa um arquivo do leitor -->
+```python
+import brhealth
+
+tabela = brhealth.read_dbc("DOAC2022.dbc")
+df = tabela.to_pandas()  # ou .to_polars()
+```
+
+Em R:
+
+```r
+library(brhealth)
+df <- read_dbc("DOAC2022.dbc")
+```
+
+Veja como [instalar o BRHealth](../INSTALLATION.md). A função também lê `.dbf` e mantém **todas as colunas, com os nomes e os códigos originais**. Para ler só algumas, o que economiza memória em arquivos grandes:
+
+<!-- sem-teste: usa um arquivo do leitor -->
+```python
+tabela = brhealth.read_dbc("DOAC2022.dbc", columns=["SEXO", "CAUSABAS"])
+```
+
+## Converter .dbc para CSV ou Excel
+
+Pela linha de comando, sem programar:
+
+```bash
+brhealth convert DOAC2022.dbc -o obitos.csv
+brhealth convert DOAC2022.dbc -o obitos.parquet
+```
+
+O Excel em português espera ponto e vírgula e vírgula decimal. Para abrir com dois cliques, grave assim em Python:
+
+<!-- sem-teste: usa um arquivo do leitor -->
+```python
+df.to_csv("obitos.csv", sep=";", decimal=",", encoding="utf-8-sig", index=False)
+```
+
+> [!WARNING]
+> O Excel apaga os zeros à esquerda de códigos como `01` e mostra no máximo 1.048.576 linhas. Use-o para consultar, não para guardar os dados.
+
+## Baixar e ler de uma vez
+
+Se você ainda não tem o arquivo, informe a base, a UF e o ano. O BRHealth baixa do DATASUS e lê:
 
 ```python
 import brhealth
 
-tabela = brhealth.fetch("datasus.sim", jurisdiction="AC", year=2022)
-df = tabela.to_pandas()  # ou .to_polars()
-df.to_csv("obitos_ac_2022.csv", index=False)
+df = brhealth.sim("AC", 2022).to_pandas()
 ```
 
-O `.csv` abre no Excel e em qualquer outro programa. Veja como [instalar e baixar outras bases](baixar-dados-datasus-python.md).
-
-Pela linha de comando, o resultado sai em Parquet:
-
-```bash
-brhealth fetch --source datasus.sim --uf AC --year 2022 --out-parquet obitos_ac_2022.parquet
-```
-
-## Se você já tem o arquivo no computador
-
-O BRHealth ainda não abre um `.dbc` avulso pelo Python, pelo R nem pela linha de comando. Para isso, use:
-
-| Linguagem | Ferramenta |
-|---|---|
-| Python | [readdbc](https://pypi.org/project/readdbc/) ou [PySUS](https://github.com/AlertaDengue/PySUS) |
-| R | [read.dbc](https://cran.r-project.org/package=read.dbc) |
-| Windows | [TabWin](https://datasus.saude.gov.br/transferencia-de-arquivos/), do próprio DATASUS |
+Neste caso as colunas vêm **padronizadas**, com nomes como `underlying_cause_icd10` e municípios com 7 dígitos. Veja [como baixar dados do DATASUS](baixar-dados-datasus-python.md).
 
 ## Problemas comuns
 
-- **Acentos trocados:** o arquivo pode estar em CP850 ou em CP1252. O BRHealth usa a página de código indicada no próprio arquivo.
-- **Arquivo corrompido:** downloads por FTP podem ser interrompidos. O BRHealth confere o CRC-32 gravado no arquivo e o recusa se não bater.
-- **Falta de memória:** meses grandes do SIA e do SIH ocupam muito depois de abertos. O BRHealth lê o `.dbc` em blocos.
+- **Acentos trocados:** o arquivo pode declarar a codificação errada ou nenhuma. Tente `encoding="cp850"` ou `encoding="cp1252"`.
+- **Arquivo corrompido ou incompleto:** o BRHealth confere o CRC-32 gravado no `.dbc` e recusa o arquivo se não bater. Baixe-o de novo.
+- **Aviso de valores ilegíveis:** um campo numérico ou de data continha outra coisa. O valor fica vazio, e o aviso diz a coluna e a quantidade.
+- **Falta de memória:** peça só as colunas de que precisa, com `columns`.
+
+## Como foi conferido
+
+Três arquivos reais (óbitos do Acre em 2022, internações do Acre em janeiro de 2022 e botulismo em 2022) foram lidos também com o `datasus-dbc` e o `dbfread`, que não usam código do BRHealth. Os 816.896 valores são iguais.

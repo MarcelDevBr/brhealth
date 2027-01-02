@@ -6,9 +6,11 @@
 //! `brhealth-core` (Hexagonal DOD + Apache Arrow) ao ecossistema R/Bioconductor.
 
 use std::collections::HashMap;
+use std::path::Path;
 
 use arrow_extendr::IntoArrowRobj;
 use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::decoders::dbf::header::DbfEncoding;
 use brhealth_core::domain::analytics::csap::is_csap as core_is_csap;
 use brhealth_core::domain::catalog::{
     source_dictionary as core_source_dictionary, source_info as core_source_info,
@@ -19,6 +21,7 @@ use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::transforms::ibge::validate_ibge_code as core_validate_ibge;
 use brhealth_core::domain::transforms::validators::validate_cns as core_validate_cns;
+use brhealth_core::infrastructure::storage::local_table::read_local_table;
 use extendr_api::prelude::*;
 use serde::Serialize;
 
@@ -206,6 +209,31 @@ fn fetch_source(
     ))
 }
 
+/// Lê um `.dbc` ou `.dbf` local e retorna `list(data, manifest, warnings)`.
+///
+/// `columns` vazio lê todas as colunas; `encoding` vazio usa a declarada no arquivo.
+#[extendr]
+fn read_dbc_file(path: &str, columns: Vec<String>, encoding: &str) -> extendr_api::Result<List> {
+    let encoding = if encoding.is_empty() {
+        None
+    } else {
+        Some(DbfEncoding::from_name(encoding).map_err(|e| Error::Other(e.to_string()))?)
+    };
+    let names: Vec<&str> = columns.iter().map(String::as_str).collect();
+    let selected = (!names.is_empty()).then_some(names.as_slice());
+    let table = read_local_table(Path::new(path), selected, encoding)
+        .map_err(|e| Error::Other(e.to_string()))?;
+    let manifest = table
+        .manifest
+        .to_json()
+        .map_err(|e| Error::Other(e.to_string()))?;
+    Ok(list!(
+        data = table.batch.into_arrow_robj()?,
+        manifest = manifest,
+        warnings = table.warnings
+    ))
+}
+
 /// Lista em JSON os arquivos Parquet de uma fonte no cache local.
 #[extendr]
 fn cached_files_json(source_id: &str) -> extendr_api::Result<String> {
@@ -254,6 +282,7 @@ extendr_module! {
     fn source_variables_json;
     fn source_dictionary_json;
     fn fetch_source;
+    fn read_dbc_file;
     fn cached_files_json;
     fn is_csap_r;
     fn validate_ibge_r;

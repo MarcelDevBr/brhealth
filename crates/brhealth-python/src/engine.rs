@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::ffi::CString;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use arrow::record_batch::RecordBatch;
@@ -15,11 +16,13 @@ use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::decoders::dbf::header::DbfEncoding;
 use brhealth_core::domain::analytics::csap::compute_csap_metrics;
 use brhealth_core::domain::ports::outbound::PortError;
 use brhealth_core::domain::provenance::DataFreshness;
 use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::transforms::ontology::{BiologicalSex, MedicalOntologyHarmonizer};
+use brhealth_core::infrastructure::storage::local_table::read_local_table;
 
 use crate::accessors::{
     AmbulatoryAccessor, CacheManager, DemographicsAccessor, EnvironmentalAccessor,
@@ -266,6 +269,45 @@ impl Engine {
     pub fn version(&self) -> String {
         env!("CARGO_PKG_VERSION").to_string()
     }
+}
+
+/// Lê um arquivo `.dbc` ou `.dbf` do DATASUS que já está no computador.
+///
+/// Devolve todas as colunas com os nomes e os códigos originais, sem harmonização. `columns` lê só
+/// as colunas pedidas. `encoding` (`"cp850"` ou `"cp1252"`) substitui a codificação declarada no
+/// arquivo, se os acentos saírem trocados. Valores ilegíveis ficam vazios e geram um `UserWarning`.
+#[pyfunction]
+#[pyo3(signature = (path, columns=None, encoding=None))]
+pub fn read_dbc(
+    py: Python<'_>,
+    path: PathBuf,
+    columns: Option<Vec<String>>,
+    encoding: Option<&str>,
+) -> PyResult<RecordBatchWrapper> {
+    let encoding = encoding
+        .map(DbfEncoding::from_name)
+        .transpose()
+        .map_err(map_port_error)?;
+    let table = py
+        .detach(|| {
+            let names: Option<Vec<&str>> = columns
+                .as_ref()
+                .map(|c| c.iter().map(String::as_str).collect());
+            read_local_table(&path, names.as_deref(), encoding)
+        })
+        .map_err(|e| match e {
+            PortError::IoError(io) => io.into(),
+            other => map_port_error(other),
+        })?;
+    for warning in &table.warnings {
+        PyErr::warn(
+            py,
+            &py.get_type::<PyUserWarning>(),
+            &CString::new(format!("{}: {warning}", path.display()))?,
+            1,
+        )?;
+    }
+    Ok(RecordBatchWrapper::new(table.batch, Some(table.manifest)))
 }
 
 fn map_port_error(err: PortError) -> PyErr {

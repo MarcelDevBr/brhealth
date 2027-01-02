@@ -5,10 +5,11 @@
 //! Handlers de execução para cada subcomando da CLI do BRHealth.
 
 use std::fs::File;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use brhealth_core::application::{BRHealthApplicationService, PipelineExecutionOptions};
+use brhealth_core::decoders::dbf::header::DbfEncoding;
 use brhealth_core::domain::analytics::csap::{
     classify_cid10, compute_csap_metrics, compute_primary_care_roi,
 };
@@ -17,6 +18,7 @@ use brhealth_core::domain::source_spi::{DataQueryParams, GeographicScope};
 use brhealth_core::domain::spatial::s2::{coord_to_s2_cell, s2_cell_to_coord};
 use brhealth_core::domain::transforms::ibge::{calculate_ibge_dv, harmonize_ibge_code};
 use brhealth_core::domain::transforms::ontology::MedicalOntologyHarmonizer;
+use brhealth_core::infrastructure::storage::local_table::read_local_table;
 use brhealth_core::sources::{create_pack_brasil, create_pack_global};
 
 use crate::cli::Commands;
@@ -58,6 +60,12 @@ pub async fn dispatch(command: Commands) -> Result<(), Box<dyn std::error::Error
             investment,
             attributable_fraction,
         } => handle_roi(avoidable_cost, investment, attributable_fraction),
+        Commands::Convert {
+            input,
+            output,
+            columns,
+            encoding,
+        } => handle_convert(&input, &output, columns.as_deref(), encoding.as_deref())?,
         Commands::Fetch {
             source,
             uf,
@@ -618,5 +626,44 @@ async fn handle_mcp(stdio: bool, http: Option<String>) -> Result<(), Box<dyn std
         );
         std::process::exit(1);
     }
+    Ok(())
+}
+
+fn handle_convert(
+    input: &Path,
+    output: &Path,
+    columns: Option<&[String]>,
+    encoding: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let extension = output
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let to_csv = match extension.as_deref() {
+        Some("csv") => true,
+        Some("parquet") => false,
+        _ => return Err("A saída deve terminar em .csv ou .parquet".into()),
+    };
+    let encoding = encoding.map(DbfEncoding::from_name).transpose()?;
+    let names: Option<Vec<&str>> = columns.map(|c| c.iter().map(String::as_str).collect());
+    let table = read_local_table(input, names.as_deref(), encoding)?;
+    for warning in &table.warnings {
+        eprintln!("⚠ {warning}");
+    }
+
+    let file = File::create(output)?;
+    if to_csv {
+        arrow::csv::Writer::new(file).write(&table.batch)?;
+    } else {
+        let mut writer =
+            parquet::arrow::arrow_writer::ArrowWriter::try_new(file, table.batch.schema(), None)?;
+        writer.write(&table.batch)?;
+        writer.close()?;
+    }
+    println!(
+        "✓ {} linhas e {} colunas gravadas em {}",
+        table.batch.num_rows(),
+        table.batch.num_columns(),
+        output.display()
+    );
     Ok(())
 }

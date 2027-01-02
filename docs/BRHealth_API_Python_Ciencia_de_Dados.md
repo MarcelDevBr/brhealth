@@ -16,6 +16,7 @@ Referência curta do que cada consulta devolve e de como trabalhar com isso. Par
 | `brhealth.sih(uf, year, month)` | Internações, com CSAP. Sem mês, traz o ano todo |
 | `brhealth.sisab(uf, year, month)` | Atenção primária |
 | `brhealth.fetch(source_id, jurisdiction, year, month, ...)` | Qualquer uma das [27 fontes](CATALOGO_BASES.md) |
+| `brhealth.read_dbc(path, columns=None, encoding=None)` | Um `.dbc` ou `.dbf` do seu computador, com todas as [colunas originais](guias/ler-arquivo-dbc.md) |
 
 Parâmetros de `fetch()`:
 

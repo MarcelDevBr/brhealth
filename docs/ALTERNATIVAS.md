@@ -4,10 +4,10 @@ O BRHealth não é a melhor escolha para tudo. Esta página ajuda a decidir. As 
 
 | Se você precisa de… | Considere | Por quê |
 |---|---|---|
-| Todas as variáveis originais do DATASUS | [microdatasus](https://github.com/rfsaldanha/microdatasus), [healthbR](https://github.com/SidneyBissoli/healthbR) ou [PySUS](https://github.com/AlertaDengue/PySUS) | O BRHealth entrega só um conjunto harmonizado, de 11 a 15 colunas por base |
+| Todas as variáveis originais do DATASUS, já com rótulos ou de muitos arquivos de uma vez | [microdatasus](https://github.com/rfsaldanha/microdatasus), [healthbR](https://github.com/SidneyBissoli/healthbR) ou [PySUS](https://github.com/AlertaDengue/PySUS) | O `fetch` do BRHealth entrega só um conjunto harmonizado. As colunas originais vêm com `read_dbc`, um arquivo por vez e sem rótulos |
 | Códigos traduzidos em rótulos, em R | [microdatasus](https://github.com/rfsaldanha/microdatasus) | É o foco do pacote |
 | ANS, ANVISA ou VIGITEL | [healthbR](https://github.com/SidneyBissoli/healthbR) | O BRHealth não lê essas bases |
-| Só ler um `.dbc`, com o mínimo de dependências | [datasus-rs](https://github.com/StrategicProjects/datasus-rs) ou [read_dbc](https://github.com/GustavoDorow/read_dbc) | São leitores dedicados; o segundo funciona dentro do DuckDB |
+| Só ler um `.dbc`, com o mínimo de dependências | [datasus-rs](https://github.com/StrategicProjects/datasus-rs) ou [read_dbc](https://github.com/GustavoDorow/read_dbc) | O BRHealth também [lê](guias/ler-arquivo-dbc.md), mas estes são leitores dedicados; o segundo funciona dentro do DuckDB |
 | Perguntar sobre décadas de internações, ou o país inteiro, num assistente de IA | [sih-br-mcp](https://github.com/SidneyBissoli/sih-br-mcp) | Traz os totais prontos. O MCP do BRHealth consulta uma UF e um ano por vez, e baixa os arquivos na primeira pergunta |
 | Classificar CSAP no seu próprio banco, em R | [csapAIH](https://github.com/fulvionedel/csapAIH) | Referência da área; também exclui partos e longa permanência |
 | Só tabelas de CID-10, SIGTAP ou TUSS | [br-health-kit](https://github.com/arielff3/br-health-kit) | Tabelas de referência em TypeScript |
